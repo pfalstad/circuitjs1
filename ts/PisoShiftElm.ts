@@ -24,6 +24,7 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { EditInfo } from "./EditInfo";
 import { queueSizeEditInfo, parseQueueSizeEdit, disableOptimizationEditInfo } from "./GateElm";
+import { Checkbox } from "./Checkbox";
 import { StringTokenizer } from "./StringTokenizer";
 import { appendInfoLine, digitalStateTextForOutput } from "./digital/DigitalGraphBuilder";
 import type { DigitalInitialState, DigitalSynthesis } from "./digital/DigitalGraphBuilder";
@@ -32,6 +33,13 @@ import type { ChipDesc, ChipLogic } from "./digital/chip_desc";
 
 export class PisoShiftElm extends ChipElm implements DigitalInitialState {
     static readonly FLAG_NEW_BEHAVIOR = 2;
+    // Options below need FLAG_NEW_BEHAVIOR.  Their pins go after the D inputs, so the
+    // existing post numbers (LD, CLK, Q, SER, D*) never move.
+    static readonly FLAG_SYNC_LOAD  = 4;   // /LD sampled on the clock edge (74166, 74195)
+    static readonly FLAG_PAR_OUT    = 8;   // parallel outputs Q0..Q(n-1)
+    static readonly FLAG_INV_OUT    = 16;  // inverted serial output /Q(n-1)
+    static readonly FLAG_CLEAR      = 32;  // async active-low /CLR
+    static readonly FLAG_CLK_INHIBIT = 64; // INH high blocks the clock (74166)
 
     data: boolean[] = [];
     dataIndex: number = 0;
@@ -87,6 +95,18 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
     needsBits(): boolean { return true; }
     defaultBitCount(): number { return 8; }
     hasNewBhvr(): boolean { return (this.flags & PisoShiftElm.FLAG_NEW_BEHAVIOR) !== 0; }
+    private opt(f: number): boolean { return this.hasNewBhvr() && (this.flags & f) !== 0; }
+    syncLoad(): boolean { return this.opt(PisoShiftElm.FLAG_SYNC_LOAD); }
+    hasParOut(): boolean { return this.opt(PisoShiftElm.FLAG_PAR_OUT); }
+    hasInvOut(): boolean { return this.opt(PisoShiftElm.FLAG_INV_OUT); }
+    hasClear(): boolean { return this.opt(PisoShiftElm.FLAG_CLEAR); }
+    hasClkInhibit(): boolean { return this.opt(PisoShiftElm.FLAG_CLK_INHIBIT); }
+
+    // post indices of the optional pins (-1 if absent)
+    parOutPinIndex = -1;
+    invOutPinIndex = -1;
+    clearPinIndex = -1;
+    inhibitPinIndex = -1;
 
     reset(): void {
         super.reset();
@@ -94,21 +114,23 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
     }
 
     setupPins(): void {
+        const extraW = (this.hasClkInhibit() ? 1 : 0) + (this.hasClear() ? 1 : 0);
         this.sizeX = this.bits + 2;
-        this.sizeY = 3;
+        this.sizeY = 3 + extraW;
         this.pins = new Array(this.getPostCount());
 
-        this.pins[0] = new Pin(this, 1, ChipElm.SIDE_W, "LD");
+        this.pins[0] = new Pin(this, 1, ChipElm.SIDE_W, this.syncLoad() ? "/LD" : "LD");
+        this.pins[0].fixName();
         this.pins[1] = new Pin(this, 2, ChipElm.SIDE_W, "");
         this.pins[1].clock = true;
 
-        this.pins[2] = new Pin(this, 1, ChipElm.SIDE_E, "Q" + (this.hasNewBhvr() ? this.bits - 1 : this.bits));
+        // with parallel outputs, Q(n-1) moves to the end of the Q row rather than appearing twice
+        this.pins[2] = this.hasParOut() ? new Pin(this, this.bits, ChipElm.SIDE_S, "Q" + (this.bits - 1)) :
+            new Pin(this, 1, ChipElm.SIDE_E, "Q" + (this.hasNewBhvr() ? this.bits - 1 : this.bits));
         this.pins[2].output = true;
 
         if (this.hasNewBhvr()) {
             this.pins[3] = new Pin(this, 0, ChipElm.SIDE_W, "SER");
-            if (this.data && this.data.length > 0)
-                this.pins[2].value = this.data[0];
             this.dataPinIndex = 4;
         } else {
             this.dataPinIndex = 3;
@@ -117,11 +139,62 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
         for (let i = 0; i < this.bits; i++)
             this.pins[this.dataPinIndex + i] = new Pin(this, this.bits - i, ChipElm.SIDE_N, "D" + (this.bits - (i + 1)));
 
+        let n = this.dataPinIndex + this.bits;
+        this.parOutPinIndex = this.invOutPinIndex = this.clearPinIndex = this.inhibitPinIndex = -1;
+        if (this.hasParOut()) {
+            // Q0..Q(n-2), each under its D input; Q(n-1) is post 2
+            this.parOutPinIndex = n;
+            for (let k = 0; k < this.bits - 1; k++) {
+                const p = this.pins[n + k] = new Pin(this, k + 1, ChipElm.SIDE_S, "Q" + k);
+                p.output = true;
+            }
+            n += this.bits - 1;
+        }
+        if (this.hasInvOut()) {
+            this.invOutPinIndex = n;
+            const p = this.pins[n++] = new Pin(this, this.hasParOut() ? 1 : 2, ChipElm.SIDE_E, "/Q" + (this.bits - 1));
+            p.fixName();
+            p.output = true;
+        }
+        let w = 3;
+        if (this.hasClkInhibit()) {
+            this.inhibitPinIndex = n;
+            this.pins[n++] = new Pin(this, w++, ChipElm.SIDE_W, "INH");
+        }
+        if (this.hasClear()) {
+            this.clearPinIndex = n;
+            const p = this.pins[n++] = new Pin(this, w++, ChipElm.SIDE_W, "/CLR");
+            p.fixName();
+        }
+
+        this.writeOutputs();
         this.allocNodes();
     }
 
-    getPostCount(): number { return (this.hasNewBhvr() ? 4 : 3) + this.bits; }
-    getVoltageSourceCount(): number { return 1; }
+    /** value of stage k (k=0 next to SER, k=bits-1 drives Q) in the circular buffer */
+    stage(k: number): boolean {
+        if (!this.hasNewBhvr())
+            return this.data[this.dataIndex] ?? false;
+        return this.data[(this.dataIndex + this.bits - 1 - k) % this.bits] ?? false;
+    }
+
+    writeOutputs(): void {
+        if (!this.hasNewBhvr() || !this.data || this.data.length !== this.bits || !this.pins[2])
+            return;
+        const last = this.stage(this.bits - 1);
+        this.pins[2].value = last;
+        if (this.parOutPinIndex >= 0)
+            for (let k = 0; k < this.bits - 1; k++)
+                this.pins[this.parOutPinIndex + k].value = this.stage(k);
+        if (this.invOutPinIndex >= 0)
+            this.pins[this.invOutPinIndex].value = !last;
+    }
+
+    getPostCount(): number {
+        return (this.hasNewBhvr() ? 4 : 3) + this.bits + (this.hasParOut() ? this.bits - 1 : 0) +
+            (this.hasInvOut() ? 1 : 0) + (this.hasClkInhibit() ? 1 : 0) + (this.hasClear() ? 1 : 0);
+    }
+    getVoltageSourceCount(): number { return 1 + (this.hasParOut() ? this.bits - 1 : 0) + (this.hasInvOut() ? 1 : 0); }
 
     // Pin numbers (chip_desc space, post index + 1 - see digitalSynthesis() below): LD and CLK
     // are always posts 0/1, Q is always post 2, so these three never move regardless of bits/
@@ -221,6 +294,11 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
     }
 
     execute(): void {
+        if (this.hasNewBhvr() && (this.syncLoad() || this.parOutPinIndex >= 0 || this.clearPinIndex >= 0 ||
+                this.invOutPinIndex >= 0 || this.inhibitPinIndex >= 0)) {
+            this.executeExtended();
+            return;
+        }
         // LOAD raised
         if (this.pins[0].value !== this.loadState) {
             this.loadState = this.pins[0].value;
@@ -249,13 +327,71 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
         }
     }
 
+    private load(): void {
+        for (let i = 0; i < this.data.length; i++)
+            this.data[i] = this.pins[this.dataPinIndex + i].value;
+        this.dataIndex = 0;
+    }
+
+    /** Behavior with any of the optional pins/modes enabled (new behavior only). */
+    private executeExtended(): void {
+        // internal clock = CLK OR INH, as on the 74166
+        const clk = this.pins[1].value || (this.inhibitPinIndex >= 0 && this.pins[this.inhibitPinIndex].value);
+        const rising = clk && !this.clockState;
+        this.clockState = clk;
+        if (this.clearPinIndex >= 0 && !this.pins[this.clearPinIndex].value) {
+            this.data.fill(false);
+            this.dataIndex = 0;
+        } else if (this.syncLoad()) {
+            if (rising) {
+                if (!this.pins[0].value)
+                    this.load();
+                else
+                    this.shift();
+            }
+        } else {
+            if (this.pins[0].value !== this.loadState) {
+                this.loadState = this.pins[0].value;
+                if (this.loadState)
+                    this.load();
+            }
+            if (rising)
+                this.shift();
+        }
+        this.writeOutputs();
+    }
+
+    private shift(): void {
+        // the slot holding Q's value is reused for the new stage 0
+        this.data[this.dataIndex] = this.pins[3].value;
+        this.dataIndex = (this.dataIndex + 1) % this.data.length;
+    }
+
     showPropertiesOnCreate(): boolean { return false; }
+    static readonly OPTIONS: [number, string][] = [
+        [PisoShiftElm.FLAG_SYNC_LOAD,   "Synchronous Load (/LD)"],
+        [PisoShiftElm.FLAG_PAR_OUT,     "Parallel Outputs"],
+        [PisoShiftElm.FLAG_INV_OUT,     "Inverted Output"],
+        [PisoShiftElm.FLAG_CLEAR,       "Clear Pin"],
+        [PisoShiftElm.FLAG_CLK_INHIBIT, "Clock Inhibit Pin"],
+    ];
+
+    /** edit index of "Event Queue Size" ("Disable Optimization" is next): after the options,
+     * which only new-behavior elements have */
+    private queueEditIndex(): number { return this.hasNewBhvr() ? PisoShiftElm.OPTIONS.length + 1 : 1; }
+
     getChipEditInfo(n: number): EditInfo | null {
         if (n === 0)
             return new EditInfo("# of Bits", this.bits, 1, 1).setDimensionless().setStructural();
-        if (n === 1)
+        if (this.hasNewBhvr() && n >= 1 && n <= PisoShiftElm.OPTIONS.length) {
+            const [f, label] = PisoShiftElm.OPTIONS[n - 1];
+            const ei = new EditInfo("", 0, -1, -1);
+            ei.checkbox = new Checkbox(label, (this.flags & f) !== 0);
+            return ei.setStructural();
+        }
+        if (n === this.queueEditIndex())
             return queueSizeEditInfo(this.queueSize);
-        if (n === 2)
+        if (n === this.queueEditIndex() + 1)
             return disableOptimizationEditInfo(this.optimizationDisabled);
         return null;
     }
@@ -264,14 +400,20 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
         if (n === 0 && ei.value !== this.bits && ei.value >= 1) {
             this.bits = Math.trunc(ei.value);
             this.data = new Array<boolean>(this.bits).fill(false);
+            this.dataIndex = 0;
             this.setupPins();
             this.setPoints();
         }
-        if (n === 1) {
+        if (this.hasNewBhvr() && n >= 1 && n <= PisoShiftElm.OPTIONS.length) {
+            this.flags = ei.changeFlag(this.flags, PisoShiftElm.OPTIONS[n - 1][0]);
+            this.setupPins();
+            this.setPoints();
+        }
+        if (n === this.queueEditIndex()) {
             const qs = parseQueueSizeEdit(ei);
             if (qs !== null) this.queueSize = qs;
         }
-        if (n === 2)
+        if (n === this.queueEditIndex() + 1)
             this.optimizationDisabled = ei.checkbox!.getState();
     }
 }
