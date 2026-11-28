@@ -694,6 +694,7 @@ export class Menus {
             "Add Ganged Multiplexer (74157/74158)", "GangedMultiplexerElm",
             "Add SIPO shift register",  "SipoShiftElm",
             "Add PISO shift register",  "PisoShiftElm",
+            "Add Universal Shift Register (74194)", "UniversalShiftElm",
             "Add Counter",              "CounterElm",
             "Add Counter w/ Load (9316)", "Counter2Elm",
             "Add Counter w/ Load (74177)", "Counter74177Elm",
