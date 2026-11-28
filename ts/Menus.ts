@@ -800,6 +800,7 @@ export class Menus {
             "Add Up/Down Counter w/ Load (74193/74192)", "Counter193Elm",
             "Add Ring Counter",         "DecadeElm",
             "Add Latch/Register",       "LatchElm",
+            "Add Addressable Latch (74259)", "AddressableLatchElm",
             "Add Sequence generator",   "SeqGenElm",
             "Add Adder",                "FullAdderElm",
             "Add Half Adder",           "HalfAdderElm",
