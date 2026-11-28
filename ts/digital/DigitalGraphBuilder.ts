@@ -217,6 +217,13 @@ export function isDigitalPassSwitch(elm: any): elm is DigitalPassSwitch {
     return elm != null && typeof elm.digitalPassPairs === "function";
 }
 
+/** A node's name for messages: a label on it if there is one, else the elements on it. */
+function describeNode(node: any): string {
+    const links: any[] = node?.links ?? [];
+    for (const l of links) if (typeof l.elm?.text === "string" && l.elm.getClassName?.() === "LabeledNodeElm") return l.elm.text;
+    return links.slice(0, 3).map(l => (l.elm?.getClassName?.() ?? "?") + "." + l.num).join("+") || "?";
+}
+
 /** Most inputs one group's resolver cell may have: each cell is a lookup table of 2^inputs bits,
  * and every node in the group gets one. */
 const MAX_PASS_GROUP_INPUTS = 16;
@@ -269,6 +276,175 @@ function cellOf(inputs: PinRef[], logic: (v: number[]) => number, name: string, 
     extra.push(CHIP(name, desc));
     inputs.forEach((src, k) => extra.push(CONNECTION(src.name, src.pin, name, k + 1)));
     return { name, pin: outPin, desc };
+}
+
+/** Are a group's switches a tree: no loops (parallel switches between two nodes count as one)? */
+function isSwitchTree(group: { nodes: any[]; pairs: { na: any; nb: any }[] }): boolean {
+    const edges = new Set<string>();
+    const id = new Map(group.nodes.map((nd, i) => [nd, i]));
+    for (const p of group.pairs) {
+        const a = id.get(p.na), b = id.get(p.nb);
+        if (a == null || b == null) return false;
+        edges.add(a < b ? a + "," + b : b + "," + a);
+    }
+    return edges.size === group.nodes.length - 1;
+}
+
+/** A signal that may be a constant (folded when the cells are built). */
+type Bit = PinRef | 0 | 1;
+
+/**
+ * Reduces terms (s, t), each "t, seen through a switch that's closed when s" (s null: always
+ * closed), to the OR of the terms whose switch is closed (`and` false), or the AND of those
+ * terms (`and` true: an open switch's term counts as 1), through cells of at most
+ * OR_TREE_FANIN inputs.
+ */
+function reduceGated(terms: { s: PinRef | null; t: Bit }[], and: boolean, cellName: () => string, extra: CircuitEntry[]): Bit {
+    const id = and ? 1 : 0;
+    const live: { s: PinRef | null; t: Bit }[] = [];
+    for (const term of terms) {
+        if (term.t === id) continue;                            // contributes nothing
+        if (term.s == null && term.t !== 0 && term.t !== 1) { live.push(term); continue; }
+        if (term.s == null) return term.t;                      // the constant that decides it
+        live.push(term);
+    }
+    let level: { s: PinRef | null; t: Bit }[] = live;
+    if (level.length === 0) return id;
+    if (level.length === 1 && level[0].s == null) return level[0].t;
+    while (level.length > 1 || level[0].s != null) {
+        const next: { s: PinRef | null; t: Bit }[] = [];
+        let i = 0;
+        while (i < level.length) {
+            const inputs: PinRef[] = [], parts: { s: number; t: number }[] = [];
+            const constT = and ? 0 : 1;   // a non-identity constant term
+            while (i < level.length) {
+                const term = level[i];
+                const need = (term.s ? 1 : 0) + (typeof term.t === "object" ? 1 : 0);
+                if (inputs.length && inputs.length + need > OR_TREE_FANIN) break;
+                const sIdx = term.s ? inputs.push(term.s) - 1 : -1;
+                const tIdx = typeof term.t === "object" ? inputs.push(term.t) - 1 : -1;
+                parts.push({ s: sIdx, t: tIdx });
+                i++;
+            }
+            next.push({ s: null, t: cellOf(inputs, (v) => {
+                let r = id;
+                for (const p of parts) {
+                    const closed = p.s < 0 ? 1 : v[p.s];
+                    const t = p.t < 0 ? constT : v[p.t];
+                    if (and) { if (closed && !t) r = 0; } else if (closed && t) r = 1;
+                }
+                return r;
+            }, cellName(), extra) });
+        }
+        level = next;
+    }
+    return level[0].t;
+}
+
+/**
+ * Resolves a switch-connected group whose switches form a tree, with the same rule as the
+ * single-cell resolvers in resolvePassGroups() (every node reads the nodes it reaches through
+ * closed switches: the AND of the enabled drivers' data, ORed with the unknown drivers; with
+ * nothing enabled, the OR of the charge held), but out of small cells, so the group can be any
+ * size.  Each subtree is summed up as four signals - any driver enabled (E), the AND of the
+ * enabled data (A), the OR of the unknown drivers (U), the OR of the charge held (C) - each
+ * child's seen through its switch.  Each node's value combines its own subtree's sum with the
+ * sum of everything outside its subtree, seen through its switch to its parent (so it never
+ * reads its own value back through the tree).  A node holding charge feeds its last value
+ * (one tick later) back as its C.  Returns each node's value.
+ */
+function resolveTreeGroup(nodes: any[], pairs: [number, number, PinRef][],
+        merged: Map<number, { data: PinRef | null; enable: PinRef | null; unknown: PinRef | null }>,
+        caps: Set<number>, prefix: string, cellName: () => string, extra: CircuitEntry[]): PinRef[] {
+    const n = nodes.length;
+    // the switches between each pair of neighbors (closed when any of them is)
+    const adj: Map<number, PinRef[]>[] = nodes.map(() => new Map());
+    for (const [a, b, closed] of pairs) {
+        if (!adj[a].has(b)) { adj[a].set(b, []); adj[b].set(a, []); }
+        adj[a].get(b)!.push(closed); adj[b].get(a)!.push(closed);
+    }
+    const sw = new Map<string, PinRef>();
+    const switchOf = (a: number, b: number): PinRef => {
+        const k = a < b ? a + "," + b : b + "," + a;
+        if (!sw.has(k)) sw.set(k, orTree(adj[a].get(b)!, cellName, extra));
+        return sw.get(k)!;
+    };
+    // root: the node with the most neighbors, so the tree is shallow
+    let root = 0;
+    for (let x = 1; x < n; x++) if (adj[x].size > adj[root].size) root = x;
+    const parent = new Array<number>(n).fill(-1), order: number[] = [root];
+    const seen = new Set([root]);
+    for (let k = 0; k < order.length; k++)
+        for (const y of adj[order[k]].keys()) if (!seen.has(y)) { seen.add(y); parent[y] = order[k]; order.push(y); }
+    const children: number[][] = nodes.map((): number[] => []);
+    for (const x of order) if (parent[x] >= 0) children[parent[x]].push(x);
+
+    // each charged node's last value, through a one-tick buffer (connected below)
+    const hold = new Map<number, PinRef>();
+    for (const x of caps) hold.set(x, { name: prefix + "_h" + x, pin: 2 });
+
+    type Sum = { E: Bit; A: Bit; U: Bit; C: Bit };
+    // a node's own drivers: enabled, its data when enabled (1 otherwise), unknown, held charge
+    const ownCache: Sum[] = new Array(n);
+    const ownSum = (x: number): Sum => {
+        if (ownCache[x]) return ownCache[x];
+        const m = merged.get(x);
+        const E: Bit = m?.data ? (m.enable ?? 1) : 0;
+        const A: Bit = !m?.data ? 1 : m.enable ? cellOf([m.enable, m.data], (v) => v[0] ? v[1] : 1, cellName(), extra) : m.data;
+        return ownCache[x] = { E, A, U: m?.unknown ?? 0, C: hold.get(x) ?? 0 };
+    };
+    const up: Sum[] = new Array(n);
+    for (const x of [...order].reverse()) {
+        const own = ownSum(x);
+        const kids = children[x].map(c => ({ s: switchOf(x, c), sum: up[c] }));
+        const reduce = (k: keyof Sum, and: boolean) =>
+            reduceGated([{ s: null, t: own[k] }, ...kids.map(c => ({ s: c.s, t: c.sum[k] }))], and, cellName, extra);
+        up[x] = { E: reduce("E", false), A: reduce("A", true), U: reduce("U", false), C: reduce("C", false) };
+    }
+
+    // what each node's switch to its parent leads to: the rest of the group outside its subtree
+    // (the parent's own drivers, the parent's own outside, its other children), not yet seen
+    // through that switch.  A node never gets its own value back this way, so closing a switch
+    // can't echo a stale value (say a bit line's last value) back into a cell.
+    const out: (Sum | null)[] = new Array(n).fill(null);
+    for (const x of order) {
+        const p = parent[x];
+        if (p < 0) continue;
+        const own = ownSum(p);
+        const terms = (k: keyof Sum) => [
+            { s: null, t: own[k] },
+            ...(parent[p] >= 0 ? [{ s: switchOf(p, parent[p]), t: out[p]![k] }] : []),
+            ...children[p].filter(c => c !== x).map(c => ({ s: switchOf(p, c), t: up[c][k] })),
+        ];
+        out[x] = { E: reduceGated(terms("E"), false, cellName, extra), A: reduceGated(terms("A"), true, cellName, extra),
+                   U: reduceGated(terms("U"), false, cellName, extra), C: reduceGated(terms("C"), false, cellName, extra) };
+    }
+
+    // each node's value: its subtree's sum together with the outside through its switch,
+    // then E ? A|U : U|C
+    const vals: PinRef[] = new Array(n);
+    for (const x of order) {
+        const S = up[x], O = out[x], p = parent[x];
+        const inputs: PinRef[] = [];
+        const at = (b: Bit) => typeof b === "object" ? inputs.push(b) - 1 : -1 - b;   // -1: 0, -2: 1
+        const get = (v: number[], i: number) => i >= 0 ? v[i] : -1 - i;
+        const iE = at(S.E), iA = at(S.A), iU = at(S.U), iC = at(S.C);
+        const iS = p >= 0 ? at(switchOf(x, p)) : -1;
+        const jE = O ? at(O.E) : -1, jA = O ? at(O.A) : -2, jU = O ? at(O.U) : -1, jC = O ? at(O.C) : -1;
+        vals[x] = cellOf(inputs, (v) => {
+            const s = get(v, iS);
+            const E = get(v, iE) | (s & get(v, jE));
+            const A = get(v, iA) & (s ? get(v, jA) : 1);
+            const U = get(v, iU) | (s & get(v, jU));
+            const C = get(v, iC) | (s & get(v, jC));
+            return E ? (A | U) : (U | C);
+        }, prefix + "_v" + x, extra);
+    }
+    for (const [x, h] of hold) {
+        extra.push(CHIP(h.name, [chipStart((pin) => { pin[2] = pin[1]; }).inputPins(1).outputPin(2)]));
+        extra.push(CONNECTION(vals[x].name, vals[x].pin, h.name, 1));
+    }
+    return vals;
 }
 
 /**
@@ -525,9 +701,12 @@ function resolvePassGroups(synthMap: Map<any, SynthEntry>, candidatesByNode: Map
     // stage's gate output switched into the next stage's input, would otherwise be one group):
     // each such node then reads only its own drivers, so contention through a closed switch
     // between two always-on drivers isn't seen there. Groups that fit keep the full model.
+    // A group too big whose switches form a tree (like a register file's bit line: the cells,
+    // each switched onto the line) keeps its full model, built from small cells instead (see
+    // resolveTreeGroup()); the others are split.
     let groups = buildGroups(() => false);
-    const tooBig = new Set<any>();
-    for (const g of groups) if (!driversOf(g).fits) for (const n of g.nodes) tooBig.add(n);
+    const tooBig = new Set<any>(), treeNodes = new Set<any>();
+    for (const g of groups) if (!driversOf(g).fits) for (const n of g.nodes) (isSwitchTree(g) ? treeNodes : tooBig).add(n);
     if (tooBig.size) groups = buildGroups(n => tooBig.has(n) && hard(n));
 
     let counter = 0, cells = 0;
@@ -540,9 +719,21 @@ function resolvePassGroups(synthMap: Map<any, SynthEntry>, candidatesByNode: Map
         const { driven, caps, shared, fits } = driversOf(group);
         for (const p of driven) for (const c of p.candidates) if (typeof c.elm.highVoltage === "number") high = c.elm.highVoltage;
         if (driven.length === 0) continue;
+        if (treeNodes.has(group.nodes[0])) {
+            const merged = new Map<number, ReturnType<typeof mergeNodeDrivers>>();
+            for (const p of driven) merged.set(p.x, mergeNodeDrivers(p.candidates, true, cellName, extra));
+            const vals = resolveTreeGroup(group.nodes, group.pairs.map(p => [index.get(p.na)!, index.get(p.nb)!, p.closed]),
+                merged, new Set(caps), "_pt" + counter++, cellName, extra);
+            vals.forEach((v, x) => {
+                byNode.set(group.nodes[x], { entry: { name: v.name, desc: v.desc!, pinMap: new Map(), isTie: false }, pin: v.pin });
+                voltage.set(group.nodes[x], high);
+            });
+            continue;
+        }
         if (!fits) {
             console.log("digital wiring: too many switches/drivers in one switch-connected group; its switches act open",
-                `(nodes ${n}, switches ${group.pairs.length}, driven nodes ${driven.length}, caps ${caps.length})`);
+                `(nodes ${n}, switches ${group.pairs.length}, driven nodes ${driven.length}, caps ${caps.length}):`,
+                group.nodes.slice(0, 6).map(describeNode).join(", ") + (n > 6 ? ", ..." : ""));
             continue;
         }
 
