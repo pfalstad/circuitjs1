@@ -218,6 +218,8 @@ export class ChipPinEditor {
         hp.style.alignItems = "center";
         hp.style.gap = "4px";
         hp.style.margin = "8px 0";
+        // rapid clicks on +/- would otherwise double-click-select the labels
+        hp.style.userSelect = "none";
         const addBtn = (label: string, dx: number, dy: number) => {
             const b = document.createElement("button");
             b.textContent = label;
