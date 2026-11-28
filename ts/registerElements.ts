@@ -86,6 +86,8 @@ export function registerElements(): void {
         dumpType: 167, xmlDumpType: "ADC", dumpClass: "ADCElm", shortcut: 0 });
     CirSim.theApp.registerLazy({ name: "AMElm", load: async () => (await import("./AMElm")).AMElm as any, deps: [],
         dumpType: 200, xmlDumpType: "AM", dumpClass: "AMElm", shortcut: 0 });
+    CirSim.theApp.registerLazy({ name: "AddressableLatchElm", load: async () => (await import("./AddressableLatchElm")).AddressableLatchElm as any, deps: [],
+        dumpType: 0, xmlDumpType: "alatch", dumpClass: "AddressableLatchElm", shortcut: 0 });
     CirSim.theApp.registerLazy({ name: "AmmeterElm", load: async () => (await import("./AmmeterElm")).AmmeterElm as any, deps: [],
         dumpType: 370, xmlDumpType: "Ammeter", dumpClass: "AmmeterElm", shortcut: 0 });
     CirSim.theApp.registerLazy({ name: "AnalogMuxElm", load: async () => (await import("./AnalogMuxElm")).AnalogMuxElm as any, deps: [],
