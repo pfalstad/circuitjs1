@@ -1584,6 +1584,7 @@
 "Search components..."="Bauteil suchen…"
 "No matching components"="Keine Treffer"
 "No matches"="Keine Treffer"
+"(or press /)"="(oder / drücken)"
 "Search..."="Suchen…"
 "Search menu..."="Menü durchsuchen…"
 "Search circuits..."="Schaltungen suchen…"

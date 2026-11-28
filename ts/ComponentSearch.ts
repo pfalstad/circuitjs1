@@ -21,21 +21,8 @@ import { CirSim } from "./CirSim";
 import { Locale } from "./Locale";
 import { CommandPalette } from "./CommandPalette";
 import { CommandPaletteRegistry, PaletteCommand } from "./CommandPaletteRegistry";
-
-export type SearchScope = "all" | "components" | "menu" | "circuits";
-
-interface ScopeInfo {
-    scope: SearchScope;
-    label: string;        // entry in the filter popup
-    placeholder: string;  // input placeholder while this scope is active
-}
-
-const SCOPES: ScopeInfo[] = [
-    { scope: "all", label: "Search All", placeholder: "Search..." },
-    { scope: "components", label: "Search Components", placeholder: "Search components..." },
-    { scope: "menu", label: "Search Menu", placeholder: "Search menu..." },
-    { scope: "circuits", label: "Search Circuits Menu", placeholder: "Search circuits..." },
-];
+import { SearchScopeSetting, ScopeFilterButton } from "./SearchScope";
+import type { SearchScope } from "./SearchScope";
 
 // Always-visible search field in the menu bar. Typing filters the element
 // list directly, so placing a part no longer requires walking through
@@ -43,6 +30,7 @@ const SCOPES: ScopeInfo[] = [
 //
 // A filter button inside the field picks what is searched: everything
 // (default), components only, menu actions, or the example circuits. The
+// choice is shared with the command palette (see SearchScope). The
 // entries come from CommandPaletteRegistry, i.e. the same ones the command
 // palette uses, so labels, translations and keywords stay in sync with the
 // menus automatically.
@@ -51,14 +39,11 @@ export class ComponentSearch {
     private root: HTMLDivElement;
     input: HTMLInputElement;
     private list: HTMLDivElement;
-    private filterButton: HTMLButtonElement;
-    private filterMenu: HTMLDivElement;
+    private filter: ScopeFilterButton;
     private results: PaletteCommand[] = [];
     private selected = 0;
-    scope: SearchScope = "all";
 
     private static readonly MAX_RESULTS = 12;
-    private static readonly SCOPE_KEY = "componentSearchScope";
     // Per-section caps in "all" mode, so one group can't crowd out the others.
     private static readonly MAX_ALL_COMPONENTS = 8;
     private static readonly MAX_ALL_MENU = 5;
@@ -82,58 +67,24 @@ export class ComponentSearch {
         this.list.className = "componentSearchList";
         this.list.style.display = "none";
 
-        this.filterButton = document.createElement("button");
-        this.filterButton.type = "button";
-        this.filterButton.className = "componentSearchFilter";
-        this.filterButton.setAttribute("aria-haspopup", "true");
-        this.filterButton.setAttribute("aria-expanded", "false");
-        // Funnel icon
-        this.filterButton.innerHTML =
-            '<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">' +
-            '<path d="M1.5 2h13l-5 6v5l-3 1.5V8z" fill="none" stroke="currentColor" ' +
-            'stroke-width="1.5" stroke-linejoin="round"/></svg>';
-
-        this.filterMenu = document.createElement("div");
-        this.filterMenu.className = "componentSearchFilterMenu";
-        this.filterMenu.setAttribute("role", "menu");
-        this.filterMenu.style.display = "none";
-        for (const info of SCOPES) {
-            const item = document.createElement("div");
-            item.className = "componentSearchFilterItem";
-            item.setAttribute("role", "menuitemradio");
-            item.setAttribute("data-scope", info.scope);
-            item.textContent = Locale.LS(info.label);
-            item.addEventListener("mousedown", (e) => e.preventDefault());
-            item.addEventListener("click", () => {
-                this.setScope(info.scope);
-                ComponentSearch.saveScope(info.scope);
-                this.hideFilterMenu();
-                this.input.focus();
-                this.refresh();
-            });
-            this.filterMenu.appendChild(item);
-        }
+        this.filter = new ScopeFilterButton(this.root, () => {
+            this.input.focus();
+            this.refresh();
+        });
 
         this.root.appendChild(this.input);
-        this.root.appendChild(this.filterButton);
-        this.root.appendChild(this.filterMenu);
+        this.root.appendChild(this.filter.button);
+        this.root.appendChild(this.filter.menu);
         this.root.appendChild(this.list);
         parent.appendChild(this.root);
 
-        this.setScope(ComponentSearch.loadScope());
+        this.applyScope(SearchScopeSetting.get());
+        // The palette's funnel changes the same setting.
+        SearchScopeSetting.subscribe((s) => this.applyScope(s));
 
-        // mousedown + preventDefault keeps focus (and the result list) where it is.
-        this.filterButton.addEventListener("mousedown", (e) => e.preventDefault());
-        this.filterButton.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (this.filterMenu.style.display === "none")
-                this.showFilterMenu();
-            else
-                this.hideFilterMenu();
-        });
-        document.addEventListener("mousedown", (e) => {
-            if (!this.root.contains(e.target as Node))
-                this.hideFilterMenu();
+        this.filter.button.addEventListener("click", () => {
+            if (this.filter.isMenuShowing())
+                this.hide();
         });
 
         this.input.addEventListener("input", () => this.refresh());
@@ -148,53 +99,17 @@ export class ComponentSearch {
         });
     }
 
-    setScope(scope: SearchScope): void {
-        this.scope = scope;
-        const info = SCOPES.find(s => s.scope === scope)!;
-        const placeholder = Locale.LS(info.placeholder);
-        this.input.placeholder = placeholder;
+    private applyScope(scope: SearchScope): void {
+        let placeholder = Locale.LS(SearchScopeSetting.info(scope).placeholder);
         this.input.setAttribute("aria-label", placeholder);
-        this.filterButton.title = Locale.LS(info.label);
-        this.filterButton.setAttribute("aria-label", Locale.LS(info.label));
-        // Highlight the button when the search is narrowed.
-        this.filterButton.classList.toggle("componentSearchFilterActive", scope !== "all");
-        this.filterMenu.querySelectorAll(".componentSearchFilterItem").forEach(el => {
-            const on = el.getAttribute("data-scope") === scope;
-            el.classList.toggle("componentSearchFilterItemChecked", on);
-            el.setAttribute("aria-checked", on ? "true" : "false");
-        });
-    }
-
-    // The chosen scope is remembered across sessions. Storage can be missing
-    // or throw (private mode, blocked site data); fall back to "all".
-    private static loadScope(): SearchScope {
-        try {
-            const s = localStorage.getItem(ComponentSearch.SCOPE_KEY);
-            if (s != null && SCOPES.some(info => info.scope === s))
-                return s as SearchScope;
-        } catch (e) {
-            // ignore
-        }
-        return "all";
-    }
-
-    private static saveScope(scope: SearchScope): void {
-        try {
-            localStorage.setItem(ComponentSearch.SCOPE_KEY, scope);
-        } catch (e) {
-            // ignore
-        }
-    }
-
-    private showFilterMenu(): void {
-        this.hide();
-        this.filterMenu.style.display = "block";
-        this.filterButton.setAttribute("aria-expanded", "true");
-    }
-
-    private hideFilterMenu(): void {
-        this.filterMenu.style.display = "none";
-        this.filterButton.setAttribute("aria-expanded", "false");
+        // Mention the "/" shortcut for the full search (command palette),
+        // unless the user bound "/" to something else or there's no keyboard.
+        const bound = this.app.shortcuts != null ? this.app.shortcuts.get(47) : null;
+        const slashOpensPalette = bound == null || bound === CirSim.COMMAND_PALETTE_SHORTCUT_ACTION;
+        const touchOnly = window.matchMedia != null && window.matchMedia("(pointer: coarse)").matches;
+        if (slashOpensPalette && !touchOnly)
+            placeholder += "  " + Locale.LS("(or press /)");
+        this.input.placeholder = placeholder;
     }
 
     focus(): void {
@@ -215,7 +130,7 @@ export class ComponentSearch {
         } else if (e.key === "Enter") {
             this.select(this.selected);
         } else if (e.key === "Escape") {
-            this.hideFilterMenu();
+            this.filter.hideMenu();
             this.clear();
         }
     }
@@ -226,10 +141,10 @@ export class ComponentSearch {
             this.hide();
             return;
         }
-        this.hideFilterMenu();
+        this.filter.hideMenu();
         const max = ComponentSearch.MAX_RESULTS;
         const sections: { title: string | null; cmds: PaletteCommand[] }[] = [];
-        switch (this.scope) {
+        switch (SearchScopeSetting.get()) {
             case "components":
                 sections.push({ title: null, cmds: CommandPaletteRegistry.searchComponents(query, max) });
                 break;
@@ -266,7 +181,7 @@ export class ComponentSearch {
         if (this.results.length === 0) {
             const empty = document.createElement("div");
             empty.className = "componentSearchEmpty";
-            empty.textContent = Locale.LS(this.scope === "components" ? "No matching components" : "No matches");
+            empty.textContent = Locale.LS(SearchScopeSetting.get() === "components" ? "No matching components" : "No matches");
             this.list.appendChild(empty);
             return;
         }

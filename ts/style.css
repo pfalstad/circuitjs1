@@ -547,6 +547,31 @@ td.gwt-MenuItem.open > .menuDropdown {
     z-index: 10000;
 }
 
+.command-palette-header {
+    position: relative;
+}
+
+.command-palette-header .command-palette-input {
+    padding-right: 40px;
+}
+
+.scopeFilter.command-palette-filter {
+    right: 10px;
+    width: 26px;
+    height: 24px;
+    border-radius: 4px;
+}
+
+.scopeFilter.command-palette-filter svg {
+    width: 14px;
+    height: 14px;
+}
+
+.scopeFilterMenu.command-palette-filterMenu {
+    right: 6px;
+    font-size: 13px;
+}
+
 .command-palette-input {
     width: 100%;
     box-sizing: border-box;
@@ -663,7 +688,7 @@ td.gwt-MenuItem.open > .menuDropdown {
 }
 
 .componentSearchInput {
-    width: 220px;
+    width: 240px;
     height: 22px;
     box-sizing: border-box;
     padding: 0 9px;
@@ -680,7 +705,7 @@ td.gwt-MenuItem.open > .menuDropdown {
     padding-right: 26px;
 }
 
-.componentSearchFilter {
+.scopeFilter {
     position: absolute;
     right: 3px;
     top: 50%;
@@ -699,16 +724,16 @@ td.gwt-MenuItem.open > .menuDropdown {
     justify-content: center;
 }
 
-.componentSearchFilter:hover {
+.scopeFilter:hover {
     background: #e8edf6;
     color: #333;
 }
 
-.componentSearchFilterActive {
+.scopeFilterActive {
     color: #2f6fe0;
 }
 
-.componentSearchFilterMenu {
+.scopeFilterMenu {
     position: absolute;
     top: 100%;
     right: 0;
@@ -722,7 +747,7 @@ td.gwt-MenuItem.open > .menuDropdown {
     z-index: 7;
 }
 
-.componentSearchFilterItem {
+.scopeFilterItem {
     padding: 5px 10px 5px 24px;
     cursor: pointer;
     color: #000;
@@ -730,12 +755,12 @@ td.gwt-MenuItem.open > .menuDropdown {
     position: relative;
 }
 
-.componentSearchFilterItem:hover {
+.scopeFilterItem:hover {
     background: #007bff;
     color: #fff;
 }
 
-.componentSearchFilterItemChecked::before {
+.scopeFilterItemChecked::before {
     content: "\2713";
     position: absolute;
     left: 8px;
@@ -853,20 +878,20 @@ td.gwt-MenuItem.open > .menuDropdown {
         font-size: 12px;
     }
 
-    .componentSearchFilter {
+    .componentSearch .scopeFilter {
         width: 24px;
         height: 22px;
         border-radius: 11px;
     }
 
-    .componentSearchFilterMenu {
+    .componentSearch .scopeFilterMenu {
         position: fixed;
         top: 30px;
         right: 6px;
         font-size: 14px;
     }
 
-    .componentSearchFilterItem {
+    .componentSearch .scopeFilterItem {
         padding: 9px 12px 9px 28px;
     }
 }
