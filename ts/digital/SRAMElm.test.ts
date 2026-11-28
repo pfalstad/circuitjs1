@@ -7,8 +7,8 @@
 // construction and manualSource()/probe()/connect() helpers as DigitalSynthesisPhase3.test.ts
 // (see its header comment for why).
 import { describe, it, expect, vi, beforeEach, beforeAll } from "vitest";
-import { customChipStart } from "./chip_desc";
-import { buildDigitalCircuit, buildDigitalGraph, disposeDigitalGraph } from "./DigitalGraphBuilder";
+import { customChipStart, chipStart } from "./chip_desc";
+import { buildDigitalCircuit, buildDigitalGraph, disposeDigitalGraph, seedDigitalGraph } from "./DigitalGraphBuilder";
 import { loadWasmEngine } from "./wasmEngine";
 import { sourceCell, pushSourceValue } from "./nativeKinds";
 import type { Chip } from "./chip";
@@ -375,6 +375,60 @@ describe("SRAMElm startup", () => {
             const pins = [src(true), src(false), src(false), src(false)];
             pins.forEach((p, k) => connect({ elm: p, num: 0 }, { elm: sram, num: k }));
             const graph = buildDigitalGraph([...pins, sram], engine);
+            graph.circuit.drainZeroDelayEvents();
+            graph.circuit.run(20);
+            disposeDigitalGraph(graph);
+            expect(sram.map.get(0)).toBe(3);
+            expect(sram.map.get(1)).toBe(2);
+        });
+
+        // A graph rebuilt at load carries the state of the one before it (see DigitalStateSnapshot),
+        // which can be from before its gates had run: here the inverter driving /WE carried as 0.
+        // Settling that in (seedCarriedValues()) must not write the data bus over address 0.
+        it(`keeps address 0 when a rebuilt graph carries a stale low /WE (${engine})`, () => {
+            const sram = makeSram(2, 2, [[0, 3], [1, 2]]);
+            const src = (high: boolean) => {
+                const s: any = { nodes: [] };
+                s.digitalSynthesis = () => ({ desc: [sourceCell(() => high).outputPin(1)], pinMap: new Map([[0, 1]]) });
+                return s;
+            };
+            const inv: any = { nodes: [] };
+            inv.digitalSynthesis = () => ({ desc: [chipStart((pin) => { pin[2] = pin[1] ^ 1; }).inputPins(1).outputPin(2)],
+                pinMap: new Map([[0, 1], [1, 2]]) });
+            const low = src(false);
+            connect({ elm: low, num: 0 }, { elm: inv, num: 0 });
+            connect({ elm: inv, num: 1 }, { elm: sram, num: 0 });
+            const pins = [src(false), src(false), src(false)];
+            pins.forEach((p, k) => connect({ elm: p, num: 0 }, { elm: sram, num: k + 1 }));
+            const elms = [low, inv, ...pins, sram];
+            const graph = buildDigitalGraph(elms, engine);
+            seedDigitalGraph(elms, graph, { byElm: new Map([[inv, [0]]]), byPost: new Map() });
+            graph.circuit.drainZeroDelayEvents();
+            graph.circuit.run(20);
+            disposeDigitalGraph(graph);
+            expect(sram.map.get(0)).toBe(3);
+            expect(sram.map.get(1)).toBe(2);
+        });
+
+        // /WE from a gate (here an inverter of a low source): the gate's output starts at 0, and
+        // must be settled to 1 before the SRAM looks at it, or address 0 gets the data bus (0)
+        it(`keeps address 0 when /WE is held high by a gate (${engine})`, () => {
+            const sram = makeSram(2, 2, [[0, 3], [1, 2]]);
+            const src = (high: boolean) => {
+                const s: any = { nodes: [] };
+                s.digitalSynthesis = () => ({ desc: [sourceCell(() => high).outputPin(1)], pinMap: new Map([[0, 1]]) });
+                return s;
+            };
+            const inv: any = { nodes: [] };
+            inv.digitalSynthesis = () => ({ desc: [chipStart((pin) => { pin[2] = pin[1] ^ 1; }).inputPins(1).outputPin(2)],
+                pinMap: new Map([[0, 1], [1, 2]]) });
+            const low = src(false);
+            connect({ elm: low, num: 0 }, { elm: inv, num: 0 });
+            connect({ elm: inv, num: 1 }, { elm: sram, num: 0 });
+            // /OE low, address 0
+            const pins = [src(false), src(false), src(false)];
+            pins.forEach((p, k) => connect({ elm: p, num: 0 }, { elm: sram, num: k + 1 }));
+            const graph = buildDigitalGraph([low, inv, ...pins, sram], engine);
             graph.circuit.drainZeroDelayEvents();
             graph.circuit.run(20);
             disposeDigitalGraph(graph);

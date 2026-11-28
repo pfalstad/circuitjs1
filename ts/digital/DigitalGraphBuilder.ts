@@ -1436,7 +1436,13 @@ export function seedCarriedValues(entries: { chip: Chip; value: number }[]): voi
     }
 
     // Glue has no feedback loops of its own, but bound it like Chip.initialize() does anyway.
+    // SRAM cells don't write while this settles (as in the Circuit constructor's settling pass):
+    // their /WE can still be a carried value from a snapshot whose drivers hadn't settled (a graph
+    // rebuilt at load, before its gates had run), which wrote the data bus over address 0.
     let budget = 1000 * Math.max(1, work.length);
+    const circuit = work.length ? work[0].circuit : null;
+    const wasInitializing = circuit?.initializing ?? false;
+    if (circuit) circuit.initializing = true;
     while (work.length > 0 && budget-- > 0) {
         const chip = work.pop()!;
         queued.delete(chip);
@@ -1447,6 +1453,7 @@ export function seedCarriedValues(entries: { chip: Chip; value: number }[]): voi
         }
         if (chip.initializeOne()) enqueueConsumers(chip);
     }
+    if (circuit) circuit.initializing = wasInitializing;
 
     for (const chip of carried) chip.reevaluate();
 }

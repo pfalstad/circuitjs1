@@ -1821,6 +1821,9 @@ EMSCRIPTEN_KEEPALIVE void circuit_seed_carried(Circuit* c, int n, const int32_t*
     }
 
     size_t budget = 1000 * std::max<size_t>(1, work.size());
+    // SRAM cells don't write while this settles - see seedCarriedValues() (DigitalGraphBuilder.ts)
+    bool wasInitializing = c->initializing;
+    c->initializing = true;
     while (!work.empty() && budget-- > 0) {
         Chip* chip = work.back();
         work.pop_back();
@@ -1832,6 +1835,7 @@ EMSCRIPTEN_KEEPALIVE void circuit_seed_carried(Circuit* c, int n, const int32_t*
         }
         if (chip->initializeOne()) enqueueConsumers(chip);
     }
+    c->initializing = wasInitializing;
 
     for (Chip* chip : carriedList) {
         if (chip->type == CUSTOM_CHIP || chip->pendingEvent != 0) continue;
