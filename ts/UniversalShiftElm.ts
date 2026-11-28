@@ -19,6 +19,10 @@
 
 import { ChipElm, Pin } from "./ChipElm";
 import { EditInfo } from "./EditInfo";
+import { chipStart, POS_EDGE_PIN as posEdge } from "./digital/chip_desc";
+import type { ChipDesc, ChipLogic } from "./digital/chip_desc";
+import { digitalOutputPosts, digitalOutputPin } from "./digital/DigitalGraphBuilder";
+import type { DigitalInitialState, DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 
 /** Bidirectional universal shift register (74194 at 4 bits).  On each rising clock edge,
  *
@@ -30,7 +34,7 @@ import { EditInfo } from "./EditInfo";
  *
  * /CLR is asynchronous and active low.  The register state is the output pins' own values,
  * which ChipElm saves and restores. */
-export class UniversalShiftElm extends ChipElm {
+export class UniversalShiftElm extends ChipElm implements DigitalInitialState {
     // post layout: D0..D(n-1), Q0..Q(n-1), SR, SL, S0, S1, CLK, /CLR
     dPost(k: number): number { return k; }
     qPost(k: number): number { return this.bits + k; }
@@ -97,6 +101,46 @@ export class UniversalShiftElm extends ChipElm {
                 v = k === n - 1 ? this.pins[this.slPost].value : q[k + 1];
             this.pins[this.qPost(k)].value = v;
         }
+    }
+
+    /** One cell per bit, holding its own state, clocked by CLK's rising edge: it picks its own
+     * value (hold), its left neighbor or SR (shift right), its right neighbor or SL (shift
+     * left) or its D input (load) by S1/S0, and /CLR low clears it asynchronously.  A neighbor
+     * is read at the edge before its own cell's output has changed (every cell has the same
+     * delay), so the whole register shifts at once.  Each cell reads at most 7 inputs plus the
+     * clock event and its previous output. */
+    digitalSynthesis(): DigitalSynthesis {
+        const n = this.bits;
+        const pinMap = new Map<number, number>();
+        for (let i = 0; i < this.getPostCount(); i++) pinMap.set(i, i + 1);
+        const clk = this.clkPost + 1, clr = this.clrPost + 1, s0 = this.s0Post + 1, s1 = this.s1Post + 1;
+        const desc: ChipDesc[] = [];
+        for (let k = 0; k < n; k++) {
+            const out = this.qPost(k) + 1, d = this.dPost(k) + 1;
+            const fromLeft = k === 0 ? this.srPost + 1 : this.qPost(k - 1) + 1;
+            const fromRight = k === n - 1 ? this.slPost + 1 : this.qPost(k + 1) + 1;
+            const logic: ChipLogic = (pin, prevPin, eventPin) => {
+                let v = prevPin[out];
+                if (!pin[clr]) v = 0;
+                else if (posEdge(pin, eventPin, clk)) {
+                    if (pin[s0] && pin[s1]) v = pin[d];
+                    else if (pin[s0]) v = pin[fromLeft];
+                    else if (pin[s1]) v = pin[fromRight];
+                }
+                pin[out] = v;
+            };
+            const inputs = [clk, clr, s0, s1, d, fromLeft];
+            if (fromRight !== fromLeft) inputs.push(fromRight);
+            // 74LS194: about 18ns clock to output
+            desc.push(chipStart(logic).inputPins(...inputs).eventPins(clk)
+                .outputPin(out).prevOutputPin(out).outputDelayNs(18.0, 18.0));
+        }
+        return { desc, pinMap };
+    }
+
+    /** Every Q pin is its own state cell, so the restored pin values seed it directly. */
+    digitalInitialState(): { pin: number, value: number }[] | null {
+        return digitalOutputPosts(this).map(post => ({ pin: digitalOutputPin(this, post)!, value: this.pins[post].value ? 1 : 0 }));
     }
 
     getChipEditInfo(n: number): EditInfo | null {

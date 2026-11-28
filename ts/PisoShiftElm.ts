@@ -210,12 +210,21 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
 
     /** Pin number of shift-chain stage k (k=0 nearest the serial input, k=bits-1 nearest Q) - see
      * digitalSynthesis()'s own docstring for why this indexing reproduces execute()'s circular
-     * buffer exactly. The last stage (k===bits-1) IS the real Q post/pin (Q_PIN); every earlier
-     * stage gets its own internal-only pin, allocated sequentially from i1 (chip_desc.ts's
-     * MultiplexerElm.buildMuxTree() uses the same "i1, i1+1, ..." sequential-allocation idiom) -
-     * fine up to chip_desc's 48-pin-per-instance budget (realistic bit counts only, same
-     * trade-off buildMuxTree() itself documents). */
-    private stagePin(k: number): number { return k === this.bits - 1 ? PisoShiftElm.Q_PIN : i1 + k; }
+     * buffer exactly. The last stage (k===bits-1) IS the real Q post/pin (Q_PIN). With parallel
+     * outputs every earlier stage is its own Qk post; otherwise it gets an internal-only pin,
+     * allocated sequentially from i1 (chip_desc.ts's MultiplexerElm.buildMuxTree() uses the same
+     * "i1, i1+1, ..." sequential-allocation idiom) - fine up to chip_desc's 48-pin-per-instance
+     * budget (realistic bit counts only, same trade-off buildMuxTree() itself documents). */
+    private stagePin(k: number): number {
+        if (k === this.bits - 1) return PisoShiftElm.Q_PIN;
+        return this.parOutPinIndex >= 0 ? this.parOutPinIndex + k + 1 : i1 + k;
+    }
+
+    /** First pin number free for other internal cells (the gated clock): after the posts, and
+     * after any internal stage pins. */
+    private freeInternalPin(): number {
+        return Math.max(this.getPostCount() + 1, this.parOutPinIndex >= 0 ? i1 : i1 + this.bits - 1);
+    }
 
     getInfo(arr: string[]): void {
         super.getInfo(arr);
@@ -234,6 +243,8 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
         const entries: { pin: number, value: number }[] = [];
         for (let k = 0; k < this.bits; k++)
             entries.push({ pin: this.stagePin(k), value: this.data[this.bits - 1 - k] ? 1 : 0 });
+        if (this.invOutPinIndex >= 0)
+            entries.push({ pin: this.invOutPinIndex + 1, value: this.data[0] ? 0 : 1 });
         return entries;
     }
 
@@ -257,39 +268,65 @@ export class PisoShiftElm extends ChipElm implements DigitalInitialState {
      * execute()'s own state satisfies stage[k] === data[(dataIndex + bits-1-k) % bits] - verified
      * by induction on both models stepping together - which collapses to stage[k]===data[bits-1-k]
      * at dataIndex===0 (right after any load), the same relation digitalInitialState() above
-     * relies on. */
+     * relies on.
+     *
+     * The options (new behavior only) change each stage's logic, not the chain:
+     *   - Synchronous Load: on the clock edge, load if /LD is low, else shift (LD is then a plain
+     *     input, not an event pin), as on the 74166/74195.
+     *   - Clear Pin: /CLR low forces the stage to 0, asynchronously (a level input, checked on
+     *     every evaluation).
+     *   - Clock Inhibit Pin: the stages clock off GCLK = CLK OR INH, an internal 1ns cell, as
+     *     on the 74166.
+     *   - Parallel Outputs: the stages are the Qk posts themselves (see stagePin()).
+     *   - Inverted Output: a duplicate of the last stage that drives its complement, so /Q has
+     *     the same delay as Q rather than an inverter's worth more. */
     digitalSynthesis(): DigitalSynthesis {
         const postCount = this.getPostCount();
         const pinMap = new Map<number, number>();
         for (let i = 0; i < postCount; i++) pinMap.set(i, i + 1);
 
         const bits = this.bits;
-        const ldPin = PisoShiftElm.LD_PIN, clkPin = PisoShiftElm.CLK_PIN;
+        const ldPin = PisoShiftElm.LD_PIN;
         const serPin = this.hasNewBhvr() ? 4 : 0;
-
+        const sync = this.syncLoad();
+        const clrPin = this.clearPinIndex >= 0 ? this.clearPinIndex + 1 : 0;
         const desc: ChipDesc[] = [];
-        let prevOut = 0;
-        for (let k = 0; k < bits; k++) {
-            const out = this.stagePin(k);
-            const loadSrc = this.dataPin(bits - 1 - k);
-            const serialSrc = k === 0 ? serPin : prevOut;
 
+        let clkPin = PisoShiftElm.CLK_PIN;
+        if (this.inhibitPinIndex >= 0) {
+            const rawClk = clkPin, inhPin = this.inhibitPinIndex + 1;
+            const gclk = clkPin = this.freeInternalPin();
+            desc.push(chipStart((pin) => { pin[gclk] = pin[rawClk] | pin[inhPin]; })
+                .inputPins(rawClk, inhPin).outputPin(gclk).outputDelayNs(1.0, 1.0));
+        }
+
+        // one stage cell; `invert` makes the /Q duplicate of the last stage
+        const stage = (k: number, out: number, invert: boolean) => {
+            const loadSrc = this.dataPin(bits - 1 - k);
+            const serialSrc = k === 0 ? serPin : this.stagePin(k - 1);
+            const x = invert ? 1 : 0;
             const logic: ChipLogic = (pin, prevPin, eventPin) => {
                 let bit: number;
-                if (posEdge(pin, eventPin, ldPin)) bit = pin[loadSrc];
+                if (clrPin && !pin[clrPin]) bit = 0;
+                else if (sync) {
+                    if (posEdge(pin, eventPin, clkPin)) bit = !pin[ldPin] ? pin[loadSrc] : serialSrc ? pin[serialSrc] : 0;
+                    else bit = prevPin[out] ^ x;
+                } else if (posEdge(pin, eventPin, ldPin)) bit = pin[loadSrc];
                 else if (posEdge(pin, eventPin, clkPin)) bit = serialSrc ? pin[serialSrc] : 0;
-                else bit = prevPin[out];
-                pin[out] = bit;
+                else bit = prevPin[out] ^ x;
+                pin[out] = bit ^ x;
             };
-
             const inPins = [ldPin, clkPin, loadSrc];
             if (serialSrc) inPins.push(serialSrc);
-            desc.push(
-                chipStart(logic).inputPins(...inPins).eventPins(ldPin, clkPin)
-                    .outputPin(out).prevOutputPin(out).outputDelayNs(15.0, 15.0)
-            );
-            prevOut = out;
-        }
+            if (clrPin) inPins.push(clrPin);
+            // (/Q starts high, matching an all-zero register until digitalInitialState() seeds it)
+            return chipStart(logic).inputPins(...inPins).eventPins(...(sync ? [clkPin] : [ldPin, clkPin]))
+                .outputPin(out).prevOutputPin(out).initialOutput(x).outputDelayNs(15.0, 15.0);
+        };
+        for (let k = 0; k < bits; k++)
+            desc.push(stage(k, this.stagePin(k), false));
+        if (this.invOutPinIndex >= 0)
+            desc.push(stage(bits - 1, this.invOutPinIndex + 1, true));
         return { desc, pinMap, queueSize: this.queueSize, optimizationDisabled: this.optimizationDisabled };
     }
 

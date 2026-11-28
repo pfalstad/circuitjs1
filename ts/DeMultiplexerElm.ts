@@ -255,18 +255,22 @@ export class DeMultiplexerElm extends ChipElm {
         const width = (this.outputMode === D.OUTPUT_MODE_BUS_BUS) ? this.dataBusWidth : 1;
         const selectPins = Array.from({ length: this.selectBitCount }, (_, i) => this.selectPin + i + 1);
         const idle = this.invertOutputs() ? 1 : 0;
+        // G1, /G2A, /G2B: the outputs are idle unless G1 is high and both /G2s are low
+        const enablePins = this.enablePin >= 0 ? [0, 1, 2].map(k => this.enablePin + k + 1) : [];
+        const [g1, g2a, g2b] = enablePins;
         const desc: ChipDesc[] = [];
         for (let g = 0; g < this.outputCount; g++)
             for (let b = 0; b < width; b++) {
                 const inPin = this.inputPin + b + 1;
                 const outPin = this.outputPin + g * width + b + 1;
                 const logic: ChipLogic = (pin) => {
+                    if (g1 && !(pin[g1] && !pin[g2a] && !pin[g2b])) { pin[outPin] = idle; return; }
                     let sel = 0;
                     for (let k = 0; k < selectPins.length; k++)
                         if (pin[selectPins[k]]) sel |= 1 << k;
                     pin[outPin] = sel === g ? pin[inPin] : idle;
                 };
-                desc.push(chipStart(logic).inputPins(inPin, ...selectPins).outputPin(outPin).outputDelayNs(18.0, 21.0));
+                desc.push(chipStart(logic).inputPins(inPin, ...selectPins, ...enablePins).outputPin(outPin).outputDelayNs(18.0, 21.0));
             }
         return { desc, pinMap };
     }

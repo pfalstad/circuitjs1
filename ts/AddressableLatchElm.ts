@@ -19,6 +19,10 @@
 
 import { ChipElm, Pin } from "./ChipElm";
 import { EditInfo } from "./EditInfo";
+import { chipStart } from "./digital/chip_desc";
+import type { ChipDesc, ChipLogic } from "./digital/chip_desc";
+import { digitalOutputPosts, digitalOutputPin } from "./digital/DigitalGraphBuilder";
+import type { DigitalInitialState, DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 
 /** Addressable latch (74LS259 at 3 address bits): 2^n level-sensitive latches sharing one data
  * input D, with the address A0..A(n-1) picking which one /G writes.
@@ -30,7 +34,7 @@ import { EditInfo } from "./EditInfo";
  *    L   H   clear: every Q is 0
  *
  * The latch state is the output pins' own values, which ChipElm saves and restores. */
-export class AddressableLatchElm extends ChipElm {
+export class AddressableLatchElm extends ChipElm implements DigitalInitialState {
     // post layout: A0..A(n-1), D, /G, /CLR, then Q0..Q(2^n-1)
     addrPost(i: number): number { return i; }
     get dPost(): number { return this.bits; }
@@ -83,6 +87,38 @@ export class AddressableLatchElm extends ChipElm {
         }
     }
 
+    /** One level-sensitive cell per output, holding its own state: the addressed latch follows
+     * D while /G is low; otherwise /CLR low clears it, else it holds - the same table as
+     * execute().  Each cell reads n+3 inputs plus its previous output, so the LUT stays small.
+     * (6 address bits would need 73 pins, past chip_desc's 48-pin budget, hence the 1-5 limit.) */
+    digitalSynthesis(): DigitalSynthesis {
+        const pinMap = new Map<number, number>();
+        for (let i = 0; i < this.getPostCount(); i++) pinMap.set(i, i + 1);
+        const addrPins = Array.from({ length: this.bits }, (_, i) => this.addrPost(i) + 1);
+        const dPin = this.dPost + 1, gPin = this.gPost + 1, clrPin = this.clrPost + 1;
+        const desc: ChipDesc[] = [];
+        for (let q = 0; q < this.outputCount(); q++) {
+            const out = this.qPost(q) + 1;
+            const logic: ChipLogic = (pin, prevPin) => {
+                let addr = 0;
+                for (let i = 0; i < addrPins.length; i++)
+                    if (pin[addrPins[i]]) addr |= 1 << i;
+                if (!pin[gPin] && addr === q) pin[out] = pin[dPin];
+                else if (!pin[clrPin]) pin[out] = 0;
+                else pin[out] = prevPin[out];
+            };
+            // 74LS259: about 20ns from data, address or enable to output
+            desc.push(chipStart(logic).inputPins(...addrPins, dPin, gPin, clrPin)
+                .outputPin(out).prevOutputPin(out).outputDelayNs(20.0, 20.0));
+        }
+        return { desc, pinMap };
+    }
+
+    /** Every Q pin is its own state cell, so the restored pin values seed it directly. */
+    digitalInitialState(): { pin: number, value: number }[] | null {
+        return digitalOutputPosts(this).map(post => ({ pin: digitalOutputPin(this, post)!, value: this.pins[post].value ? 1 : 0 }));
+    }
+
     getChipEditInfo(n: number): EditInfo | null {
         if (n === 0)
             return new EditInfo("# of Address Bits", this.bits, 1, 1).setDimensionless().setStructural();
@@ -91,12 +127,12 @@ export class AddressableLatchElm extends ChipElm {
 
     setChipEditValue(n: number, ei: EditInfo): void {
         if (n === 0) {
-            if (ei.value >= 1 && ei.value <= 6) {
+            if (ei.value >= 1 && ei.value <= 5) {
                 this.bits = Math.trunc(ei.value);
                 this.setupPins();
                 this.setPoints();
             } else
-                ei.setError("must be 1-6");
+                ei.setError("must be 1-5");
         }
     }
 
