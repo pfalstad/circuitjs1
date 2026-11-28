@@ -171,6 +171,8 @@ export function registerElements(): void {
         dumpType: 422, xmlDumpType: "DelayBuffer", dumpClass: "DelayBufferElm", shortcut: 0 });
     CirSim.theApp.registerLazy({ name: "DiacElm", load: async () => (await import("./DiacElm")).DiacElm as any, deps: [],
         dumpType: 203, xmlDumpType: "Diac", dumpClass: "DiacElm", shortcut: 0 });
+    CirSim.theApp.registerLazy({ name: "DigitalComparatorElm", load: async () => (await import("./DigitalComparatorElm")).DigitalComparatorElm as any, deps: [],
+        dumpType: 0, xmlDumpType: "dcmp", dumpClass: "DigitalComparatorElm", shortcut: 0 });
     CirSim.theApp.register("DiodeElm", new DiodeElm(0, 0));
     CirSim.theApp.registerLazy({ name: "ExtClockElm", load: async () => (await import("./ExtClockElm")).ExtClockElm as any, deps: [],
         dumpType: 0, xmlDumpType: "ExtClock", dumpClass: "ExtClockElm", shortcut: 0 });

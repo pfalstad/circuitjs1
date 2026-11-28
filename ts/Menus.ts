@@ -705,6 +705,7 @@ export class Menus {
             "Add Sequence generator",   "SeqGenElm",
             "Add Adder",                "FullAdderElm",
             "Add Half Adder",           "HalfAdderElm",
+            "Add Digital Comparator (7485)", "DigitalComparatorElm",
             "Add Custom Logic",         "UserDefinedLogicElm",  // don't change this, it will break people's saved shortcuts
             "Add Static RAM",           "SRAMElm",
             "Add ROM",                  "ROMElm",
