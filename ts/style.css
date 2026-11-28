@@ -675,6 +675,82 @@ td.gwt-MenuItem.open > .menuDropdown {
     font-family: inherit;
 }
 
+.componentSearch .componentSearchInput {
+    /* room for the filter button inside the pill */
+    padding-right: 26px;
+}
+
+.componentSearchFilter {
+    position: absolute;
+    right: 3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 20px;
+    height: 18px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #8a93a5;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.componentSearchFilter:hover {
+    background: #e8edf6;
+    color: #333;
+}
+
+.componentSearchFilterActive {
+    color: #2f6fe0;
+}
+
+.componentSearchFilterMenu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    min-width: 170px;
+    background: #fff;
+    border: 1px solid #b9c3d6;
+    border-radius: 4px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    padding: 3px 0;
+    font-size: 12px;
+    z-index: 7;
+}
+
+.componentSearchFilterItem {
+    padding: 5px 10px 5px 24px;
+    cursor: pointer;
+    color: #000;
+    white-space: nowrap;
+    position: relative;
+}
+
+.componentSearchFilterItem:hover {
+    background: #007bff;
+    color: #fff;
+}
+
+.componentSearchFilterItemChecked::before {
+    content: "\2713";
+    position: absolute;
+    left: 8px;
+}
+
+.componentSearchSection {
+    padding: 4px 10px 2px;
+    color: #777;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: default;
+}
+
 .componentSearchInput::placeholder {
     color: #8a93a5;
 }
@@ -775,5 +851,22 @@ td.gwt-MenuItem.open > .menuDropdown {
 
     .componentSearchHint {
         font-size: 12px;
+    }
+
+    .componentSearchFilter {
+        width: 24px;
+        height: 22px;
+        border-radius: 11px;
+    }
+
+    .componentSearchFilterMenu {
+        position: fixed;
+        top: 30px;
+        right: 6px;
+        font-size: 14px;
+    }
+
+    .componentSearchFilterItem {
+        padding: 9px 12px 9px 28px;
     }
 }
