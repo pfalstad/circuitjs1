@@ -328,6 +328,8 @@ export function registerElements(): void {
         dumpType: 175, xmlDumpType: "TunnelDiode", dumpClass: "TunnelDiodeElm", shortcut: 0 });
     CirSim.theApp.registerLazy({ name: "UnijunctionElm", load: async () => (await import("./UnijunctionElm")).UnijunctionElm as any, deps: ["CCVSElm","VCCSElm"],
         dumpType: 417, xmlDumpType: "Unijunction", dumpClass: "UnijunctionElm", shortcut: 0 });
+    CirSim.theApp.registerLazy({ name: "UniversalShiftElm", load: async () => (await import("./UniversalShiftElm")).UniversalShiftElm as any, deps: [],
+        dumpType: 0, xmlDumpType: "ushift", dumpClass: "UniversalShiftElm", shortcut: 0 });
     CirSim.theApp.registerLazy({ name: "VCCSElm", load: async () => (await import("./VCCSElm")).VCCSElm as any, deps: [],
         dumpType: 213, xmlDumpType: "VCCS", dumpClass: "VCCSElm", shortcut: 0 });
     CirSim.theApp.registerLazy({ name: "VCOElm", load: async () => (await import("./VCOElm")).VCOElm as any, deps: [],
