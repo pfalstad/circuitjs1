@@ -30,6 +30,9 @@ import { parseIntStrict } from "./NumberParse";
 export class DeMultiplexerElm extends ChipElm {
     static readonly FLAG_BUS_SELECT = 1 << 3;
     static readonly FLAG_INVERT_OUTPUTS = 1 << 4;
+    // G1, /G2A, /G2B (74138): unless G1 is high and both /G2s are low, every output is idle
+    static readonly FLAG_ENABLES = 1 << 5;
+    static readonly ENABLE_COUNT = 3;
 
     // outputMode: 0 = single input, individual outputs (original)
     //             1 = single input, bus output (bit distributor)
@@ -49,6 +52,10 @@ export class DeMultiplexerElm extends ChipElm {
     hasReset(): boolean { return false; }
     busSelect(): boolean { return this.hasFlag(DeMultiplexerElm.FLAG_BUS_SELECT); }
     invertOutputs(): boolean { return this.hasFlag(DeMultiplexerElm.FLAG_INVERT_OUTPUTS); }
+    hasEnables(): boolean { return this.hasFlag(DeMultiplexerElm.FLAG_ENABLES); }
+    // first enable post (G1, then /G2A, /G2B); they follow every other pin, so they don't
+    // renumber anything
+    enablePin: number = -1;
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -197,6 +204,17 @@ export class DeMultiplexerElm extends ChipElm {
             this.pins[this.inputPin] = new Pin(this, 0, ChipElm.SIDE_W, "Q");
         }
 
+        if (this.hasEnables()) {
+            // west side, under the data input
+            this.enablePin = this.getPostCount() - D.ENABLE_COUNT;
+            this.sizeY = Math.max(this.sizeY, 1 + D.ENABLE_COUNT);
+            ["G1", "/G2A", "/G2B"].forEach((name, k) => {
+                const p = this.pins[this.enablePin + k] = new Pin(this, 1 + k, ChipElm.SIDE_W, name);
+                p.fixName();
+            });
+        } else
+            this.enablePin = -1;
+
         this.allocNodes();
     }
 
@@ -204,9 +222,10 @@ export class DeMultiplexerElm extends ChipElm {
         const D = DeMultiplexerElm;
 	if (!this.dataBusWidth || !this.selectBitCount || !this.outputCount)
 	    return 0;
+        const enables = this.hasEnables() ? D.ENABLE_COUNT : 0;
         if (this.outputMode === D.OUTPUT_MODE_BUS_BUS)
-            return this.dataBusWidth + this.selectBitCount + this.outputCount * this.dataBusWidth;
-        return 1 + this.selectBitCount + this.outputCount;
+            return this.dataBusWidth + this.selectBitCount + this.outputCount * this.dataBusWidth + enables;
+        return 1 + this.selectBitCount + this.outputCount + enables;
     }
 
     getVoltageSourceCount(): number {
@@ -232,6 +251,9 @@ export class DeMultiplexerElm extends ChipElm {
         const idle = this.invertOutputs();
         for (let i = 0; i < this.outputCount * width; i++)
             this.pins[this.outputPin + i].value = idle;
+        if (this.enablePin >= 0 && !(this.pins[this.enablePin].value &&
+                !this.pins[this.enablePin + 1].value && !this.pins[this.enablePin + 2].value))
+            return;
         for (let i = 0; i < width; i++)
             this.pins[this.outputPin + selectedValue * width + i].value = this.pins[this.inputPin + i].value;
     }
@@ -257,7 +279,10 @@ export class DeMultiplexerElm extends ChipElm {
             return EditInfo.createCheckbox("Bus Select", this.busSelect()).setStructural();
         if (n === 3)
             return EditInfo.createCheckbox("Keep Inactive Outputs High (74139)", this.invertOutputs());
-        if (n === 4 && this.outputMode === D.OUTPUT_MODE_BUS_BUS)
+        if (n === 4)
+            return EditInfo.createCheckbox("Enable Pins (74138)", this.hasEnables()).setStructural();
+        // must come last: it's absent in the other output modes, and null ends the list
+        if (n === 5 && this.outputMode === D.OUTPUT_MODE_BUS_BUS)
             return new EditInfo("Data Bus Width", this.dataBusWidth, 2, 32).setDimensionless().setStructural();
         return null;
     }
@@ -276,6 +301,7 @@ export class DeMultiplexerElm extends ChipElm {
             this.outputMode = ei.choice!.getSelectedIndex();
             this.setupPins();
             this.setPoints();
+	    ei.newDialog = true;
         }
         if (n === 2) {
             this.flags = ei.changeFlag(this.flags, D.FLAG_BUS_SELECT);
@@ -285,13 +311,18 @@ export class DeMultiplexerElm extends ChipElm {
         if (n === 3) {
             this.flags = ei.changeFlag(this.flags, D.FLAG_INVERT_OUTPUTS);
         }
-        if (n === 4) {
+        if (n === 5) {
             if (ei.value >= 2) {
                 this.dataBusWidth = Math.trunc(ei.value);
                 this.setupPins();
                 this.setPoints();
             } else
                 ei.setError("must be >= 2");
+        }
+        if (n === 4) {
+            this.flags = ei.changeFlag(this.flags, D.FLAG_ENABLES);
+            this.setupPins();
+            this.setPoints();
         }
     }
 }
