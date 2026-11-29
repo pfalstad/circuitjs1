@@ -22,6 +22,7 @@ import { CircuitElm } from "./CircuitElm";
 import { CircuitNode } from "./CircuitNode";
 import { StringTokenizer } from "./StringTokenizer";
 import { EditInfo } from "./EditInfo";
+import type { EngineChip } from "./digital/engine";
 
 export class DACElm extends ChipElm {
     constructor(xx: number, yy: number);
@@ -62,6 +63,11 @@ export class DACElm extends ChipElm {
         CircuitElm.sim.updateVoltageSource(CircuitNode.ground, this.nodes[this.bits], this.pins[this.bits].voltSource, v);
     }
 
+    /** The chip driving each D pin, set by bindAnalogOutputs() when the digital graph is built,
+     * so digitalAnalogUpdate() can read the live value between frames (node voltages are only
+     * synced once per frame). A null entry (nothing digital drives that pin) reads its node. */
+    digitalInputChips: (EngineChip | null)[] | null = null;
+
     /** Digital-path stand-in for doStep() (which only runs under the analog MNA solve): computes
      * the output voltage straight from the node voltages syncDigitalToNodesNew() already wrote for
      * the D pins and V+, and writes it to the output node. Returns true if the output changed, so
@@ -69,9 +75,12 @@ export class DACElm extends ChipElm {
      * order. */
     digitalAnalogUpdate(): boolean {
         let ival = 0;
-        for (let i = 0; i !== this.bits; i++)
-            if (this.nodes[i].v > this.getThreshold())
+        const chips = this.digitalInputChips;
+        for (let i = 0; i !== this.bits; i++) {
+            const chip = chips?.[i];
+            if (chip ? chip.currentValue() === 1 : this.nodes[i].v > this.getThreshold())
                 ival |= 1 << i;
+        }
         const ivalmax = (1 << this.bits) - 1;
         const v = ival * this.nodes[this.bits + 1].v / ivalmax;
         const out = this.nodes[this.bits];

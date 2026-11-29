@@ -1653,13 +1653,28 @@ export function syncNodesToPassiveChips(elmList: any[]): void {
     }
 }
 
-/** Runs digitalAnalogUpdate() on every element that has one (DACElm): elements whose output is
- * an analog voltage computed from node voltages, with no chip of their own - so nothing reaches
- * a digital input, but a Scope or another such element (a DAC's V+) can read it. Call after
- * syncDigitalToNodesNew(). Repeats until nothing changes so a chain settles regardless of
- * elmList order; n+1 passes is enough for any acyclic chain of n, and also bounds a loop. */
-export function syncAnalogOutputs(elmList: any[]): void {
+/** The elements with an analog output computed from digital inputs (DACElm: digitalAnalogUpdate()),
+ * with each one's D-pin driver chips bound (digitalInputChips) so it can be updated between frames
+ * without a full syncDigitalToNodesNew(). Call once per graph build; pass the result to
+ * syncAnalogOutputs(). */
+export function bindAnalogOutputs(elmList: any[], graph: DigitalGraph): any[] {
     const elms = elmList.filter(e => typeof e?.digitalAnalogUpdate === "function");
+    for (const e of elms) {
+        e.digitalInputChips = [];
+        for (let i = 0; i < e.bits; i++) {
+            const driver = findDigitalDriver(e, i);
+            e.digitalInputChips.push(driver ? digitalOutputChipResolved(driver.elm, driver.postIndex, graph) : null);
+        }
+    }
+    return elms;
+}
+
+/** Runs digitalAnalogUpdate() on each of `elms` (from bindAnalogOutputs()): elements whose output
+ * is an analog voltage, with no chip of their own - so nothing reaches a digital input, but a
+ * Scope or another such element (a DAC's V+) can read it. Repeats until nothing changes so a
+ * chain settles regardless of order; n+1 passes is enough for any acyclic chain of n, and also
+ * bounds a loop. */
+export function syncAnalogOutputs(elms: any[]): void {
     for (let pass = 0; pass <= elms.length; pass++) {
         let changed = false;
         for (const e of elms) if (e.digitalAnalogUpdate()) changed = true;

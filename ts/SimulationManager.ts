@@ -29,7 +29,7 @@ import { DMatrixSparseCSC } from "./matrix/DMatrixSparseCSC";
 import { SparseLU } from "./matrix/SparseLU";
 import { HookRegistry } from "./HookRegistry";
 import { setTimescale, promotionEnabled } from "./digital/constants";
-import { buildDigitalGraph, syncDigitalToNodesNew, setCurrentDigitalGraph, syncNodesToPassiveChips, syncAnalogOutputs, seedDigitalGraph, disposeDigitalGraph, snapshotDigitalState, takeLoadedDigitalState } from "./digital/DigitalGraphBuilder";
+import { buildDigitalGraph, syncDigitalToNodesNew, setCurrentDigitalGraph, syncNodesToPassiveChips, syncAnalogOutputs, bindAnalogOutputs, seedDigitalGraph, disposeDigitalGraph, snapshotDigitalState, takeLoadedDigitalState } from "./digital/DigitalGraphBuilder";
 import type { EngineName } from "./digital/engine";
 import type { DigitalGraph } from "./digital/DigitalGraphBuilder";
 import { parseIntStrict } from "./NumberParse";
@@ -224,6 +224,9 @@ export class SimulationManager {
     // Wall ms spent inside the engine since UIManager's speed readout last read it.
     digitalEngineMs = 0;
     digitalReady: boolean = false;
+    // Elements with an analog output computed from digital inputs (DACElm), bound to the current
+    // digitalGraph's chips - see bindAnalogOutputs().
+    analogElms: any[] = [];
 
     // Ticks that had already elapsed (timeStepCount) when the CURRENT digitalGraph was built.
     //
@@ -1350,7 +1353,8 @@ export class SimulationManager {
         // so the node voltages (what gates and capacitors save - see DigitalLoadedState) show the
         // seeded state even before the first frame runs
         syncDigitalToNodesNew(this.elmArr, this.digitalGraph);
-        syncAnalogOutputs(this.elmArr);
+        this.analogElms = bindAnalogOutputs(this.elmArr, this.digitalGraph);
+        syncAnalogOutputs(this.analogElms);
 
         this.digitalReady = true;
     }
@@ -1651,19 +1655,38 @@ export class SimulationManager {
 	// was never actually simulated.
 	const circuit = this.digitalGraph.circuit;
 	const engineStart = performance.now();
-	const actualTicks = Number(circuit.runWithDeadline(ticks, tm + frameTimeLimit));
+	// With a DAC on a scope, run in chunks of one scope column, updating the DACs (from their input
+	// chips directly - see bindAnalogOutputs()) and sampling the scopes after each, so an analog
+	// trace has a sample per column rather than one per frame. At 1 tick per column that's every
+	// timestep. Otherwise a single batch per frame.
+	const sampleTicks = this.analogElms.length > 0 ? this.app.scopeManager?.analogSampleTicks?.() ?? 0 : 0;
+	let actualTicks = 0;
+	if (sampleTicks > 0) {
+	    while (actualTicks < ticks) {
+		const n = Math.min(sampleTicks, ticks - actualTicks);
+		const got = Number(circuit.runWithDeadline(n, tm + frameTimeLimit));
+		actualTicks += got;
+		this.t += got * this.maxTimeStep;
+		this.timeStepCount += got;
+		syncAnalogOutputs(this.analogElms);
+		this.app.scopeManager.timeStep();
+		if (got < n) break; // out of time for this frame
+	    }
+	} else {
+	    actualTicks = Number(circuit.runWithDeadline(ticks, tm + frameTimeLimit));
+	    this.t += actualTicks * this.maxTimeStep;
+	    this.timeStepCount += actualTicks;
+	}
 	this.digitalEngineMs += performance.now() - engineStart;
 
-	this.t += actualTicks * this.maxTimeStep;
 	this.timeStepAccum = 0;
-	this.timeStepCount += actualTicks;
 	// feeds UIManager's measured steprate (see the "Nx" time multiplier display)
 	if (this.app.ui)
 	    this.app.ui.steps += actualTicks;
 
 	syncDigitalToNodesNew(this.elmArr, this.digitalGraph);
 	syncNodesToPassiveChips(this.elmArr);
-	syncAnalogOutputs(this.elmArr);
+	syncAnalogOutputs(this.analogElms);
 
 	// Bound Chip.history for every chip a Scope has ever watched - see Chip.trimHistory()'s own
 	// comment. Once per frame is plenty (history only needs to stay small, not instantaneously
