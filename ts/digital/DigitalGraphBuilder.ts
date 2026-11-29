@@ -1653,6 +1653,20 @@ export function syncNodesToPassiveChips(elmList: any[]): void {
     }
 }
 
+/** Runs digitalAnalogUpdate() on every element that has one (DACElm): elements whose output is
+ * an analog voltage computed from node voltages, with no chip of their own - so nothing reaches
+ * a digital input, but a Scope or another such element (a DAC's V+) can read it. Call after
+ * syncDigitalToNodesNew(). Repeats until nothing changes so a chain settles regardless of
+ * elmList order; n+1 passes is enough for any acyclic chain of n, and also bounds a loop. */
+export function syncAnalogOutputs(elmList: any[]): void {
+    const elms = elmList.filter(e => typeof e?.digitalAnalogUpdate === "function");
+    for (let pass = 0; pass <= elms.length; pass++) {
+        let changed = false;
+        for (const e of elms) if (e.digitalAnalogUpdate()) changed = true;
+        if (!changed) break;
+    }
+}
+
 /** Optimization-status text for a single Chip, replacing digitalStateText() - same three
  * State/ChipState cases and "Constant" special case (a zero-input Passive chip - a DC tie or a
  * fixed-logic cell - never promotes and never needs to, unlike a real Passive chip still proving

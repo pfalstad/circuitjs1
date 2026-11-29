@@ -62,6 +62,24 @@ export class DACElm extends ChipElm {
         CircuitElm.sim.updateVoltageSource(CircuitNode.ground, this.nodes[this.bits], this.pins[this.bits].voltSource, v);
     }
 
+    /** Digital-path stand-in for doStep() (which only runs under the analog MNA solve): computes
+     * the output voltage straight from the node voltages syncDigitalToNodesNew() already wrote for
+     * the D pins and V+, and writes it to the output node. Returns true if the output changed, so
+     * syncAnalogOutputs() can settle a chain of DACs (one's output feeding another's V+) in any
+     * order. */
+    digitalAnalogUpdate(): boolean {
+        let ival = 0;
+        for (let i = 0; i !== this.bits; i++)
+            if (this.nodes[i].v > this.getThreshold())
+                ival |= 1 << i;
+        const ivalmax = (1 << this.bits) - 1;
+        const v = ival * this.nodes[this.bits + 1].v / ivalmax;
+        const out = this.nodes[this.bits];
+        if (out.v === v) return false;
+        out.v = v;
+        return true;
+    }
+
     getVoltageSourceCount(): number { return 1; }
     getPostCount(): number { return this.bits + 2; }
     getDumpType(): number { return 166; }

@@ -314,11 +314,18 @@ export class ScopePlot implements HistoryWatcher {
             this.liveMin[this.ptr] = v;
         if (v > this.liveMax[this.ptr])
             this.liveMax[this.ptr] = v;
-        const maxTimeStep = SimulationManager.theSim!.maxTimeStep;
-        if (SimulationManager.theSim!.t - this.lastUpdateTime >= maxTimeStep * this.scopePlotSpeed) {
+        // A while, not an if: on the digital path this runs once per frame rather than once per
+        // tick, so one call can cover many columns - each gets this frame's sample (a staircase,
+        // but on the right timebase). Under the per-tick analog solve it advances at most once.
+        const colTime = SimulationManager.theSim!.maxTimeStep * this.scopePlotSpeed;
+        const t = SimulationManager.theSim!.t;
+        // more than a whole window behind (e.g. a fresh plot): skip ahead instead of looping
+        if (t - this.lastUpdateTime > colTime * this.scopePointCount)
+            this.lastUpdateTime += Math.floor((t - this.lastUpdateTime) / colTime - this.scopePointCount) * colTime;
+        while (t - this.lastUpdateTime >= colTime) {
             this.ptr = (this.ptr + 1) & (this.scopePointCount - 1);
             this.liveMin[this.ptr] = this.liveMax[this.ptr] = v;
-            this.lastUpdateTime += maxTimeStep * this.scopePlotSpeed;
+            this.lastUpdateTime += colTime;
         }
     }
 

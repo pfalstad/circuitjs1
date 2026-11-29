@@ -29,7 +29,7 @@ import { DMatrixSparseCSC } from "./matrix/DMatrixSparseCSC";
 import { SparseLU } from "./matrix/SparseLU";
 import { HookRegistry } from "./HookRegistry";
 import { setTimescale, promotionEnabled } from "./digital/constants";
-import { buildDigitalGraph, syncDigitalToNodesNew, setCurrentDigitalGraph, syncNodesToPassiveChips, seedDigitalGraph, disposeDigitalGraph, snapshotDigitalState, takeLoadedDigitalState } from "./digital/DigitalGraphBuilder";
+import { buildDigitalGraph, syncDigitalToNodesNew, setCurrentDigitalGraph, syncNodesToPassiveChips, syncAnalogOutputs, seedDigitalGraph, disposeDigitalGraph, snapshotDigitalState, takeLoadedDigitalState } from "./digital/DigitalGraphBuilder";
 import type { EngineName } from "./digital/engine";
 import type { DigitalGraph } from "./digital/DigitalGraphBuilder";
 import { parseIntStrict } from "./NumberParse";
@@ -1350,6 +1350,7 @@ export class SimulationManager {
         // so the node voltages (what gates and capacitors save - see DigitalLoadedState) show the
         // seeded state even before the first frame runs
         syncDigitalToNodesNew(this.elmArr, this.digitalGraph);
+        syncAnalogOutputs(this.elmArr);
 
         this.digitalReady = true;
     }
@@ -1662,6 +1663,7 @@ export class SimulationManager {
 
 	syncDigitalToNodesNew(this.elmArr, this.digitalGraph);
 	syncNodesToPassiveChips(this.elmArr);
+	syncAnalogOutputs(this.elmArr);
 
 	// Bound Chip.history for every chip a Scope has ever watched - see Chip.trimHistory()'s own
 	// comment. Once per frame is plenty (history only needs to stay small, not instantaneously
