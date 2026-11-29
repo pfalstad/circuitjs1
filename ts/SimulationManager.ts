@@ -1670,7 +1670,11 @@ export class SimulationManager {
 		this.timeStepCount += got;
 		syncAnalogOutputs(this.analogElms);
 		this.app.scopeManager.timeStep();
-		if (got < n) break; // out of time for this frame
+		// Out of time for this frame. Checked here, not just left to runWithDeadline(): that
+		// only looks at the clock every DEADLINE_CHECK_INTERVAL events, which a one-column
+		// chunk rarely reaches, so at a high speed setting this loop would otherwise run the
+		// whole (huge) tick budget and freeze the page.
+		if (got < n || Date.now() >= tm + frameTimeLimit) break;
 	    }
 	} else {
 	    actualTicks = Number(circuit.runWithDeadline(ticks, tm + frameTimeLimit));
