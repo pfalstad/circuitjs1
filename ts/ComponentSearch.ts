@@ -21,23 +21,33 @@ import { CirSim } from "./CirSim";
 import { Locale } from "./Locale";
 import { CommandPalette } from "./CommandPalette";
 import { CommandPaletteRegistry, PaletteCommand } from "./CommandPaletteRegistry";
+import { SearchScopeSetting, ScopeFilterButton } from "./SearchScope";
+import type { SearchScope } from "./SearchScope";
 
-// Always-visible component search field in the menu bar. Typing filters the
-// element list directly, so placing a part no longer requires walking through
-// Draw -> submenu -> item. Enter or a click selects the placement mode.
+// Always-visible search field in the menu bar. Typing filters the element
+// list directly, so placing a part no longer requires walking through
+// Draw -> submenu -> item. Enter or a click runs the selected entry.
 //
-// The list is fed by CommandPaletteRegistry.componentCommands, i.e. the same
-// entries the command palette uses, so labels, translations and the
-// class-name keywords stay in sync with the Draw menu automatically.
+// A filter button inside the field picks what is searched: everything
+// (default), components only, menu actions, or the example circuits. The
+// choice is shared with the command palette (see SearchScope). The
+// entries come from CommandPaletteRegistry, i.e. the same ones the command
+// palette uses, so labels, translations and keywords stay in sync with the
+// menus automatically.
 export class ComponentSearch {
     private app: CirSim;
     private root: HTMLDivElement;
     input: HTMLInputElement;
     private list: HTMLDivElement;
+    private filter: ScopeFilterButton;
     private results: PaletteCommand[] = [];
     private selected = 0;
 
     private static readonly MAX_RESULTS = 12;
+    // Per-section caps in "all" mode, so one group can't crowd out the others.
+    private static readonly MAX_ALL_COMPONENTS = 8;
+    private static readonly MAX_ALL_MENU = 5;
+    private static readonly MAX_ALL_CIRCUITS = 5;
 
     constructor(app: CirSim, parent: HTMLElement) {
         this.app = app;
@@ -48,8 +58,6 @@ export class ComponentSearch {
         this.input = document.createElement("input");
         this.input.type = "text";
         this.input.className = "componentSearchInput";
-        this.input.placeholder = Locale.LS("Search components...");
-        this.input.setAttribute("aria-label", Locale.LS("Search components..."));
         this.input.setAttribute("role", "combobox");
         this.input.setAttribute("aria-expanded", "false");
         this.input.autocomplete = "off";
@@ -59,9 +67,25 @@ export class ComponentSearch {
         this.list.className = "componentSearchList";
         this.list.style.display = "none";
 
+        this.filter = new ScopeFilterButton(this.root, () => {
+            this.input.focus();
+            this.refresh();
+        });
+
         this.root.appendChild(this.input);
+        this.root.appendChild(this.filter.button);
+        this.root.appendChild(this.filter.menu);
         this.root.appendChild(this.list);
         parent.appendChild(this.root);
+
+        this.applyScope(SearchScopeSetting.get());
+        // The palette's funnel changes the same setting.
+        SearchScopeSetting.subscribe((s) => this.applyScope(s));
+
+        this.filter.button.addEventListener("click", () => {
+            if (this.filter.isMenuShowing())
+                this.hide();
+        });
 
         this.input.addEventListener("input", () => this.refresh());
         this.input.addEventListener("focus", () => this.refresh());
@@ -73,6 +97,19 @@ export class ComponentSearch {
                     this.hide();
             }, 150);
         });
+    }
+
+    private applyScope(scope: SearchScope): void {
+        let placeholder = Locale.LS(SearchScopeSetting.info(scope).placeholder);
+        this.input.setAttribute("aria-label", placeholder);
+        // Mention the "/" shortcut for the full search (command palette),
+        // unless the user bound "/" to something else or there's no keyboard.
+        const bound = this.app.shortcuts != null ? this.app.shortcuts.get(47) : null;
+        const slashOpensPalette = bound == null || bound === CirSim.COMMAND_PALETTE_SHORTCUT_ACTION;
+        const touchOnly = window.matchMedia != null && window.matchMedia("(pointer: coarse)").matches;
+        if (slashOpensPalette && !touchOnly)
+            placeholder += "  " + Locale.LS("(or press /)");
+        this.input.placeholder = placeholder;
     }
 
     focus(): void {
@@ -93,6 +130,7 @@ export class ComponentSearch {
         } else if (e.key === "Enter") {
             this.select(this.selected);
         } else if (e.key === "Escape") {
+            this.filter.hideMenu();
             this.clear();
         }
     }
@@ -103,12 +141,39 @@ export class ComponentSearch {
             this.hide();
             return;
         }
-        this.results = CommandPaletteRegistry.searchComponents(query, ComponentSearch.MAX_RESULTS);
+        this.filter.hideMenu();
+        const max = ComponentSearch.MAX_RESULTS;
+        const sections: { title: string | null; cmds: PaletteCommand[] }[] = [];
+        switch (SearchScopeSetting.get()) {
+            case "components":
+                sections.push({ title: null, cmds: CommandPaletteRegistry.searchComponents(query, max) });
+                break;
+            case "menu":
+                sections.push({ title: null, cmds: CommandPaletteRegistry.searchMenu(query, max) });
+                break;
+            case "circuits":
+                sections.push({ title: null, cmds: CommandPaletteRegistry.searchCircuits(query, max) });
+                break;
+            default: {
+                sections.push({ title: "Components",
+                    cmds: CommandPaletteRegistry.searchComponents(query, ComponentSearch.MAX_ALL_COMPONENTS) });
+                sections.push({ title: "Menu",
+                    cmds: CommandPaletteRegistry.searchMenu(query, ComponentSearch.MAX_ALL_MENU) });
+                // Hundreds of circuits: wait for a couple of characters, like the palette.
+                const circuits = (query.length >= CommandPaletteRegistry.MIN_CIRCUIT_QUERY_LEN)
+                    ? CommandPaletteRegistry.searchCircuits(query, ComponentSearch.MAX_ALL_CIRCUITS) : [];
+                sections.push({ title: "Circuits", cmds: circuits });
+                break;
+            }
+        }
+        this.results = [];
+        for (const sec of sections)
+            this.results.push(...sec.cmds);
         this.selected = 0;
-        this.render(query);
+        this.render(query, sections);
     }
 
-    private render(query: string): void {
+    private render(query: string, sections: { title: string | null; cmds: PaletteCommand[] }[]): void {
         this.list.innerHTML = "";
         this.list.style.display = "block";
         this.input.setAttribute("aria-expanded", "true");
@@ -116,38 +181,58 @@ export class ComponentSearch {
         if (this.results.length === 0) {
             const empty = document.createElement("div");
             empty.className = "componentSearchEmpty";
-            empty.textContent = Locale.LS("No matching components");
+            empty.textContent = Locale.LS(SearchScopeSetting.get() === "components" ? "No matching components" : "No matches");
             this.list.appendChild(empty);
             return;
         }
 
-        for (let i = 0; i < this.results.length; i++) {
-            const cmd = this.results[i];
-            const row = document.createElement("div");
-            row.className = "componentSearchItem" + (i === this.selected ? " componentSearchItemSelected" : "");
-            row.setAttribute("data-index", String(i));
-
-            const label = document.createElement("span");
-            label.className = "componentSearchLabel";
-            // Component entries carry the plain element name ("Widerstand
-            // einfügen"), no "Mode: " prefix like the command palette.
-            const text = Locale.LS(cmd.label);
-            label.innerHTML = CommandPaletteRegistry.highlightMatch(text, query);
-            row.appendChild(label);
-
-            if (cmd.hint != null && cmd.hint.length > 0) {
-                const hint = document.createElement("span");
-                hint.className = "componentSearchHint";
-                hint.textContent = Locale.LS(cmd.hint);
-                row.appendChild(hint);
+        let i = 0;
+        for (const sec of sections) {
+            if (sec.cmds.length === 0)
+                continue;
+            if (sec.title != null) {
+                const head = document.createElement("div");
+                head.className = "componentSearchSection";
+                head.textContent = Locale.LS(sec.title);
+                head.addEventListener("mousedown", (e) => e.preventDefault());
+                this.list.appendChild(head);
             }
-
-            // mousedown + preventDefault keeps focus in the input, so the blur
-            // handler doesn't tear the list down before the click is delivered.
-            row.addEventListener("mousedown", (e) => e.preventDefault());
-            row.addEventListener("click", () => this.select(i));
-            this.list.appendChild(row);
+            for (const cmd of sec.cmds)
+                this.addRow(cmd, i++, query);
         }
+    }
+
+    private addRow(cmd: PaletteCommand, i: number, query: string): void {
+        const row = document.createElement("div");
+        row.className = "componentSearchItem" + (i === this.selected ? " componentSearchItemSelected" : "");
+        row.setAttribute("data-index", String(i));
+
+        const label = document.createElement("span");
+        label.className = "componentSearchLabel";
+        // Component entries carry the plain element name ("Widerstand
+        // einfügen"), no "Mode: " prefix like the command palette.
+        const text = Locale.LS(cmd.label);
+        label.innerHTML = CommandPaletteRegistry.highlightMatch(text, query);
+        row.appendChild(label);
+
+        if (cmd.hint != null && cmd.hint.length > 0) {
+            const hint = document.createElement("span");
+            hint.className = "componentSearchHint";
+            hint.textContent = Locale.LS(cmd.hint);
+            row.appendChild(hint);
+        } else if (cmd.category !== "Mode" && cmd.category !== "Circuits") {
+            // Menu actions: show which menu they live in.
+            const hint = document.createElement("span");
+            hint.className = "componentSearchHint";
+            hint.textContent = Locale.LS(cmd.category);
+            row.appendChild(hint);
+        }
+
+        // mousedown + preventDefault keeps focus in the input, so the blur
+        // handler doesn't tear the list down before the click is delivered.
+        row.addEventListener("mousedown", (e) => e.preventDefault());
+        row.addEventListener("click", () => this.select(i));
+        this.list.appendChild(row);
     }
 
     private moveSelection(delta: number): void {

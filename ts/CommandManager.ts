@@ -29,6 +29,7 @@ import { Locale } from "./Locale";
 import { EditDialog } from "./EditDialog";
 import { EditOptions } from "./EditOptions";
 import { ExportAsTextDialog } from "./ExportAsTextDialog";
+import { DuplicateMultipleDialog } from "./DuplicateMultipleDialog";
 import { ExportAsLocalFileDialog } from "./ExportAsLocalFileDialog";
 import { LoadFile } from "./UIManager";
 import { CommandPalette } from "./CommandPalette";
@@ -187,6 +188,10 @@ export class CommandManager {
         if (item == "mirrorY") {
             this.app.undoManager?.pushUndo();
             this.mirrorY();
+        }
+        if (item == "duplicateMultiple" && this.countSelected() > 0) {
+            CirSim.dialogShowing = new DuplicateMultipleDialog(this.app);
+            CirSim.dialogShowing.show();
         }
         if (item == "convertWires") {
             this.app.undoManager?.pushUndo();
@@ -662,6 +667,44 @@ export class CommandManager {
         this.setMenuSelection();
         const s = this.copyOfSelectedElms();
         this.doPaste(s);
+    }
+
+    // add n to the last number in a label, keeping its zero padding (foo_009 -> foo_010)
+    static incrementLabel(s: string, n: number): string {
+        const m = /(\d+)(\D*)$/.exec(s);
+        if (!m)
+            return s;
+        const v = (BigInt(m[1]) + BigInt(n)).toString().padStart(m[1].length, "0");
+        return s.substring(0, m.index) + v + m[2];
+    }
+
+    // make count copies of the selection, copy i offset by (i*dx, i*dy) grid squares
+    async doDuplicateMultiple(count: number, dx: number, dy: number, incLabels: boolean): Promise<void> {
+        if (this.countSelected() == 0)
+            return;
+        const s = this.copyOfSelectedElms();
+        this.app.undoManager?.pushUndo();
+        this.app.mouse.clearSelection();
+        const pasted = resolvePastedModels(s);
+        const g = this.app.gridSize;
+        for (let i = 1; i <= count; i++) {
+            const oldsz = this.app.elmList.length;
+            await this.app.loader.readCircuit(pasted.text, CircuitLoader.RC_RETAIN | CircuitLoader.RC_NO_CENTER);
+            if (i == 1)
+                finishPastedModels(pasted.replaced);
+            for (let j = oldsz; j < this.app.elmList.length; j++) {
+                const ce = this.app.elmList[j];
+                if (incLabels && ce.isLabeledNodeElm())
+                    ce.text = CommandManager.incrementLabel(ce.text, i);
+                ce.move(i * dx * g, i * dy * g);
+                ce.setSelected(true);
+            }
+        }
+        if (this.app.elmList.some((ce: CircuitElm) => ce.isBoxElm()))
+            CircuitElm.sortBoxes(this.app.elmList);
+        this.app.mouse.enableDisableMenuItems();
+        this.app.needAnalyze();
+        this.app.undoManager?.writeRecoveryToStorage();
     }
 
     async doPaste(dump: string | null): Promise<void> {

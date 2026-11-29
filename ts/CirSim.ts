@@ -196,7 +196,7 @@ export class CirSim {
     static commandPalette: any = null; // non-null while the command palette popup is open
 
     static readonly baseTitle: string = "Circuit Simulator";
-    static readonly versionString: string = "5.0.5ts-digital (alpha)";
+    static readonly versionString: string = "5.0.6ts-digital (alpha)";
 
     // maps integer dump type code → class name (built by register())
     static dumpTypeMap: Map<number, string> = new Map();

@@ -21,11 +21,14 @@ import { CirSim } from "./CirSim";
 import { CommandPaletteRegistry, PaletteCommand } from "./CommandPaletteRegistry";
 import { CommandPaletteHistory } from "./CommandPaletteHistory";
 import { Locale } from "./Locale";
+import { SearchScopeSetting, ScopeFilterButton } from "./SearchScope";
 
 // Modal command palette (VS Code / Sublime style). Opened via double-tap Shift, /, or a
 // user-assigned shortcut (CommandManager "key"/"commandpalette"). Arrow keys, Enter,
 // and Escape are handled in UIManager's keydown handler so they work even when the
-// filter box has focus.
+// filter box has focus. The funnel button narrows the search to components,
+// menu actions or example circuits; that setting is shared with the menu-bar
+// search field (see SearchScope).
 export class CommandPalette {
 
     static readonly WIDTH = 520;
@@ -35,6 +38,8 @@ export class CommandPalette {
     private overlay: HTMLDivElement;
     private panel: HTMLDivElement;
     private filterBox: HTMLInputElement;
+    private filter: ScopeFilterButton;
+    private unsubscribeScope: () => void;
     private listPanel: HTMLDivElement;
     private visibleCommands: PaletteCommand[] = [];
     private selectedIndex = 0;
@@ -60,8 +65,19 @@ export class CommandPalette {
         this.filterBox = document.createElement("input");
         this.filterBox.type = "text";
         this.filterBox.className = "command-palette-input";
-        this.filterBox.placeholder = Locale.LS("Type a command...");
-        this.panel.appendChild(this.filterBox);
+        const header = document.createElement("div");
+        header.className = "command-palette-header";
+        header.appendChild(this.filterBox);
+        this.filter = new ScopeFilterButton(header, () => {
+            this.filterBox.focus();
+            this.refreshList();
+        }, "command-palette-filter");
+        header.appendChild(this.filter.button);
+        header.appendChild(this.filter.menu);
+        this.panel.appendChild(header);
+        this.applyPlaceholder();
+        // Also follows changes made from the menu-bar field's funnel.
+        this.unsubscribeScope = SearchScopeSetting.subscribe(() => this.applyPlaceholder());
 
         this.listPanel = document.createElement("div");
         this.listPanel.className = "command-palette-list";
@@ -74,6 +90,13 @@ export class CommandPalette {
                 return;
             this.onFilterTextChanged();
         });
+    }
+
+    private applyPlaceholder(): void {
+        const scope = SearchScopeSetting.get();
+        this.filterBox.placeholder = scope === "all"
+            ? Locale.LS("Type a command...")
+            : Locale.LS(SearchScopeSetting.info(scope).placeholder);
     }
 
     show(): void {
@@ -113,15 +136,23 @@ export class CommandPalette {
         this.visibleCommands = [];
         this.selectedIndex = 0;
 
+        const scope = SearchScopeSetting.get();
         if (query.trim().length === 0) {
-            const recent = CommandPaletteRegistry.recentCommands();
+            const recent = CommandPaletteRegistry.recentCommands().filter(c => SearchScopeSetting.matches(scope, c));
             if (recent.length > 0) {
                 this.addSectionLabel(Locale.LS("Recent"));
                 for (const cmd of recent)
                     this.addCommandRow(cmd, query);
             }
         } else {
-            const results = CommandPaletteRegistry.search(query, CommandPalette.MAX_RESULTS);
+            const max = CommandPalette.MAX_RESULTS;
+            let results: PaletteCommand[];
+            switch (scope) {
+                case "components": results = CommandPaletteRegistry.searchComponents(query, max); break;
+                case "menu": results = CommandPaletteRegistry.searchMenu(query, max); break;
+                case "circuits": results = CommandPaletteRegistry.searchCircuits(query, max); break;
+                default: results = CommandPaletteRegistry.search(query, max); break;
+            }
             for (const cmd of results)
                 this.addCommandRow(cmd, query);
         }
@@ -218,6 +249,8 @@ export class CommandPalette {
         if (this.closed)
             return;
         this.closed = true;
+        this.filter.dispose();
+        this.unsubscribeScope();
         this.overlay.remove();
         this.panel.remove();
         if (CirSim.commandPalette === this)

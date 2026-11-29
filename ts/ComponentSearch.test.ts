@@ -101,3 +101,38 @@ describe("CommandPaletteRegistry.searchComponents", () => {
         expect(CommandPaletteRegistry.searchComponents("widerstand", 12)).toHaveLength(12);
     });
 });
+describe("CommandPaletteRegistry scoped searches", () => {
+    beforeEach(() => {
+        CommandPaletteRegistry.clear();
+    });
+
+    function setup() {
+        const res = component("ResistorElm", "Add Resistor", "Add Resistor");
+        CommandPaletteRegistry.addCommand(res);
+        CommandPaletteRegistry.componentCommands.push(res);
+        // A tool mode: in the palette list but not a component.
+        CommandPaletteRegistry.addCommand(new PaletteCommand({
+            id: "main:Select", label: "Select/Drag Sel", category: "Mode", keywords: "Select", menu: "main", item: "Select" }));
+        CommandPaletteRegistry.add("file:exportastext", "Export As Text...", "File", "export text", "file", "exportastext");
+        CommandPaletteRegistry.registerCircuit("resistors.txt", "Resistors", "Basics");
+    }
+
+    it("menu search excludes components and circuits but includes tool modes", () => {
+        setup();
+        expect(CommandPaletteRegistry.searchMenu("export", 12).map(c => c.id)).toEqual(["file:exportastext"]);
+        expect(CommandPaletteRegistry.searchMenu("resistor", 12)).toEqual([]);
+        expect(CommandPaletteRegistry.searchMenu("select", 12).map(c => c.id)).toEqual(["main:Select"]);
+    });
+
+    it("circuit search only returns example circuits", () => {
+        setup();
+        expect(CommandPaletteRegistry.searchCircuits("resistor", 12).map(c => c.id)).toEqual(["circuits:resistors.txt"]);
+        expect(CommandPaletteRegistry.searchCircuits("export", 12)).toEqual([]);
+    });
+
+    it("component search ignores menu entries and circuits", () => {
+        setup();
+        expect(CommandPaletteRegistry.searchComponents("resistor", 12).map(c => c.id)).toEqual(["main:ResistorElm"]);
+        expect(CommandPaletteRegistry.searchComponents("export", 12)).toEqual([]);
+    });
+});

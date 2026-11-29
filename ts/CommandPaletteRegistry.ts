@@ -83,50 +83,72 @@ export class CommandPaletteRegistry {
         "DragAll", "DragRow", "DragColumn", "DragSelected", "DragPost", "Select",
     ]);
 
-    // Component-only search for the menu-bar field. Same idea as the palette, but
-    // scored against label + keywords only (the category text would otherwise make
-    // short queries match half the menu) and with a density floor for fuzzy hits.
-    static searchComponents(query: string, maxResults: number): PaletteCommand[] {
+    // Scores a query against label + keywords (not the category text, which
+    // would otherwise make short queries match half the menu), with a density
+    // floor for fuzzy hits. 0 means no match.
+    static scoreMatch(q: string, cmd: PaletteCommand): number {
+        // Keywords first: for components they hold the English source label,
+        // so an English query outranks a localized label that merely contains
+        // the word (e.g. "resistor" vs. German "Fotoresistor hinzufügen").
+        const target = (cmd.keywords + " " + Locale.LS(cmd.label)).toLowerCase();
+        const idx = target.indexOf(q);
+        if (idx >= 0) {
+            let score = 1000 - idx + (q.length * 10);
+            // A standalone word should beat a longer word that merely
+            // starts with the query ("gnd" vs. "GND output", "vcc" vs.
+            // the VCCS class name).
+            const isWord = (i: number) => i < 0 || i >= target.length || !/[a-z0-9äöüß]/.test(target.charAt(i));
+            if (isWord(idx - 1) && isWord(idx + q.length))
+                score += 200;
+            return score;
+        }
+        let qi = 0;
+        let s = 0;
+        let lastMatch = -2;
+        for (let ti = 0; ti < target.length && qi < q.length; ti++) {
+            if (target.charAt(ti) === q.charAt(qi)) {
+                s += (lastMatch === ti - 1) ? 10 : 1;
+                lastMatch = ti;
+                qi++;
+            }
+        }
+        // Require a dense subsequence; scattered letters across a long
+        // keyword string are noise, not a match.
+        if (qi === q.length && s >= q.length * 4)
+            return s;
+        return 0;
+    }
+
+    private static searchList(query: string, list: PaletteCommand[], maxResults: number): PaletteCommand[] {
         const q = query.toLowerCase().trim();
-        if (q.length === 0)
+        if (q.length === 0 || maxResults <= 0)
             return [];
         const scored: ScoredCommand[] = [];
-        for (const cmd of CommandPaletteRegistry.componentCommands) {
-            // Keywords first: they hold the English source label, so an English
-            // query outranks a localized label that merely contains the word
-            // (e.g. "resistor" vs. German "Fotoresistor hinzufügen").
-            const target = (cmd.keywords + " " + cmd.label).toLowerCase();
-            const idx = target.indexOf(q);
-            let score = 0;
-            if (idx >= 0) {
-                score = 1000 - idx + (q.length * 10);
-                // A standalone word should beat a longer word that merely
-                // starts with the query ("gnd" vs. "GND output", "vcc" vs.
-                // the VCCS class name).
-                const isWord = (i: number) => i < 0 || i >= target.length || !/[a-z0-9äöüß]/.test(target.charAt(i));
-                if (isWord(idx - 1) && isWord(idx + q.length))
-                    score += 200;
-            } else {
-                let qi = 0;
-                let s = 0;
-                let lastMatch = -2;
-                for (let ti = 0; ti < target.length && qi < q.length; ti++) {
-                    if (target.charAt(ti) === q.charAt(qi)) {
-                        s += (lastMatch === ti - 1) ? 10 : 1;
-                        lastMatch = ti;
-                        qi++;
-                    }
-                }
-                // Require a dense subsequence; scattered letters across a long
-                // keyword string are noise, not a match.
-                if (qi === q.length && s >= q.length * 4)
-                    score = s;
-            }
+        for (const cmd of list) {
+            const score = CommandPaletteRegistry.scoreMatch(q, cmd);
             if (score > 0)
                 scored.push(new ScoredCommand(cmd, score));
         }
         scored.sort((a, b) => b.score - a.score);
         return scored.slice(0, maxResults).map(s => s.cmd);
+    }
+
+    // Component-only search for the menu-bar field.
+    static searchComponents(query: string, maxResults: number): PaletteCommand[] {
+        return CommandPaletteRegistry.searchList(query, CommandPaletteRegistry.componentCommands, maxResults);
+    }
+
+    // Menu actions: everything in the palette that isn't a component placement
+    // mode (File/Edit/Options entries, plus tools like Select and Drag).
+    static searchMenu(query: string, maxResults: number): PaletteCommand[] {
+        const components = new Set(CommandPaletteRegistry.componentCommands);
+        const list = CommandPaletteRegistry.commands.filter(c => !components.has(c));
+        return CommandPaletteRegistry.searchList(query, list, maxResults);
+    }
+
+    // Example circuits from the Circuits menu.
+    static searchCircuits(query: string, maxResults: number): PaletteCommand[] {
+        return CommandPaletteRegistry.searchList(query, CommandPaletteRegistry.circuitCommands, maxResults);
     }
 
     static clear(): void {
@@ -245,6 +267,7 @@ export class CommandPaletteRegistry {
         CommandPaletteRegistry.add("scopes:combineAll", "Combine All", "Scopes", "combine scopes merge", "scopes", "combineAll");
         CommandPaletteRegistry.add("scopes:separateAll", "Separate All", "Scopes", "separate scopes split", "scopes", "separateAll");
 
+        CommandPaletteRegistry.add("tools:duplicateMultiple", "Duplicate Multiple...", "Tools", "duplicate multiple copies array repeat", "tools", "duplicateMultiple");
         CommandPaletteRegistry.add("tools:convertWires", "Convert Wires to Routed Wires", "Tools", "convert wires routed", "tools", "convertWires");
         CommandPaletteRegistry.add("tools:modelmanager", "Model Manager", "Tools", "model manager subcircuit diode transistor", "tools", "modelmanager");
 

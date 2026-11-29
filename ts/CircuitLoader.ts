@@ -380,6 +380,8 @@ export class CircuitLoader {
 		console.log("Bad file server response:" + response.statusText);
 	    }
 	} catch (e) {
+	    // (e.g. a network error, or another site that doesn't allow CORS)
+	    window.alert(Locale.LS("Can't load circuit!"));
 	    console.log("failed file reading", e);
 	}
     }
