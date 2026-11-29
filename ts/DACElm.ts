@@ -22,7 +22,6 @@ import { CircuitElm } from "./CircuitElm";
 import { CircuitNode } from "./CircuitNode";
 import { StringTokenizer } from "./StringTokenizer";
 import { EditInfo } from "./EditInfo";
-import type { EngineChip } from "./digital/engine";
 
 export class DACElm extends ChipElm {
     constructor(xx: number, yy: number);
@@ -63,22 +62,20 @@ export class DACElm extends ChipElm {
         CircuitElm.sim.updateVoltageSource(CircuitNode.ground, this.nodes[this.bits], this.pins[this.bits].voltSource, v);
     }
 
-    /** The chip driving each D pin, set by bindAnalogOutputs() when the digital graph is built,
-     * so digitalAnalogUpdate() can read the live value between frames (node voltages are only
-     * synced once per frame). A null entry (nothing digital drives that pin) reads its node. */
-    digitalInputChips: (EngineChip | null)[] | null = null;
+    /** Live values of the D pins that a digital chip drives, kept by digital/AnalogOutputs.ts
+     * (node voltages are only synced once per frame, and it replays input transitions between
+     * frames): 0/1 for such a pin, -1 for a pin nothing digital drives, which reads its node. */
+    digitalBits: Int8Array | null = null;
 
     /** Digital-path stand-in for doStep() (which only runs under the analog MNA solve): computes
-     * the output voltage straight from the node voltages syncDigitalToNodesNew() already wrote for
-     * the D pins and V+, and writes it to the output node. Returns true if the output changed, so
-     * syncAnalogOutputs() can settle a chain of DACs (one's output feeding another's V+) in any
-     * order. */
+     * the output voltage from digitalBits (or the node voltage, for an undriven pin) and V+'s node,
+     * and writes it to the output node. Returns true if the output changed. */
     digitalAnalogUpdate(): boolean {
         let ival = 0;
-        const chips = this.digitalInputChips;
+        const bits = this.digitalBits;
         for (let i = 0; i !== this.bits; i++) {
-            const chip = chips?.[i];
-            if (chip ? chip.currentValue() === 1 : this.nodes[i].v > this.getThreshold())
+            const b = bits ? bits[i] : -1;
+            if (b === 1 || (b === -1 && this.nodes[i].v > this.getThreshold()))
                 ival |= 1 << i;
         }
         const ivalmax = (1 << this.bits) - 1;

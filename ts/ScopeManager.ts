@@ -85,20 +85,20 @@ export class ScopeManager {
         return this.getNthScopeElm(this.scopeMenuSelected - this.scopeCount)?.elmScope === s;
     }
 
-    /** Ticks per pixel column of the finest scope showing a sampled (non-digital) plot, or 0 if
-     * none does. On the digital path the simulator samples such plots once per this many ticks,
-     * rather than once per frame (SimulationManager.runCircuit()). */
-    analogSampleTicks(): number {
+    /** Ticks across the widest scope showing a sampled (non-digital) plot, or 0 if none does.
+     * On the digital path, DAC transitions within this window are replayed into the scopes
+     * (digital/AnalogOutputs.ts). */
+    analogWindowTicks(): number {
         let ticks = 0;
         const consider = (s: Scope | null | undefined) => {
             if (!s) return;
             const sampled = s.plots.some(p => p.elm !== null && p.digitalChip === null) ||
                 (s.plot2d.enabled && !s.plot2d.digitalRaster);
-            if (sampled && (ticks === 0 || s.speed < ticks)) ticks = s.speed;
+            if (sampled) ticks = Math.max(ticks, s.speed * s.scopePointCount);
         };
         for (let i = 0; i !== this.scopeCount; i++) consider(this.scopes[i]);
         for (const se of this.sim.scopeElmArr ?? []) consider(se.elmScope);
-        return ticks > 0 ? Math.max(1, Math.trunc(ticks)) : 0;
+        return ticks;
     }
 
     timeStep(): void {
