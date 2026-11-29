@@ -65,6 +65,8 @@ export class MouseManager {
     // has the mouse moved more than a few pixels from mouseDownScreenX/Y at any point
     // during this press?  (a drag that returns to its start point is still not a click)
     private movedSinceMouseDown = false;
+    // whether mouseElm was selected at mousedown (the post-drag grab clears the selection)
+    private mouseElmWasSelected = false;
     mouseDownScreenY: number = 0;
     zoomTime: number = 0;
     mouseCursorX: number = -1;
@@ -1487,9 +1489,11 @@ export class MouseManager {
 	    return;
 	}
 
+	this.mouseElmWasSelected = this.mouseElm != null && this.mouseElm.isSelected();
+
 	// IES - Grab resize handles in select mode if they are far enough apart and you are on top of them
-	// (not with shift, which adds/removes the element from the selection)
-	if (this.tempMouseMode === MouseManager.MODE_SELECT && this.mouseElm != null && !this.ui.isReadOnly() && !e.shiftKey &&
+	// (a shift-click here without dragging still toggles the selection; see onMouseUp)
+	if (this.tempMouseMode === MouseManager.MODE_SELECT && this.mouseElm != null && !this.ui.isReadOnly() &&
 	    this.mouseElm.getHandleGrabbedClose(gx, gy, MouseManager.POSTGRABSQ, MouseManager.MINPOSTGRABSIZE) >= 0 &&
 	    !this.anySelectedButMouse())
 	    this.tempMouseMode = MouseManager.MODE_DRAG_POST;
@@ -1582,15 +1586,18 @@ export class MouseManager {
 	if (this.isToolbarDragPending())
 	    return;
 
-	// click to clear selection (but not on a right-click, e.g. from a context-menu mouseup);
-	// shift-click on an element toggles it in or out of the selection instead
-	if (this.tempMouseMode === MouseManager.MODE_SELECT && this.selectedArea == null && e.button === 0) {
-	    if (e.shiftKey && this.mouseElm != null) {
-		this.mouseElm.setSelected(!this.mouseElm.isSelected());
-		this.enableDisableMenuItems();
-	    } else
-		this.clearSelection();
-	}
+	// shift-click (no drag) on an element toggles it in or out of the selection.  this also
+	// covers a shift-click on a lone element's end, which mousedown turned into a post drag
+	// (so that shift-drag there still moves all the posts at that point)
+	const shiftToggle = e.button === 0 && e.shiftKey && this.mouseElm != null &&
+	    !this.movedSinceMouseDown && !this.didSwitch && this.selectedArea == null &&
+	    (this.tempMouseMode === MouseManager.MODE_SELECT || this.tempMouseMode === MouseManager.MODE_DRAG_POST);
+	if (shiftToggle) {
+	    this.mouseElm!.setSelected(!this.mouseElmWasSelected);
+	    this.enableDisableMenuItems();
+	} else if (this.tempMouseMode === MouseManager.MODE_SELECT && this.selectedArea == null && e.button === 0)
+	    // click to clear selection (but not on a right-click, e.g. from a context-menu mouseup)
+	    this.clearSelection();
 
 	// click on empty space (not on the selection) clears the post selection
 	if (this.tempMouseMode === MouseManager.MODE_SELECT_POSTS && !this.postDragActive &&
@@ -1598,7 +1605,7 @@ export class MouseManager {
 	    this.clearPostSelection();
 
 	// cmd-click = split wire
-	if (this.tempMouseMode === MouseManager.MODE_DRAG_POST && this.draggingPost === -1)
+	if (this.tempMouseMode === MouseManager.MODE_DRAG_POST && this.draggingPost === -1 && !shiftToggle)
 	    this.doSplit(this.mouseElm);
 
 	// figure out, before endDrag() clears drag state, whether this mouseup is a plain
