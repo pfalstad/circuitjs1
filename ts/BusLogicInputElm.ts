@@ -28,6 +28,9 @@ import { StringTokenizer } from "./StringTokenizer";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { EditInfo } from "./EditInfo";
+import { sourceCell } from "./digital/nativeKinds";
+import type { ChipDesc } from "./digital/chip_desc";
+import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 
 export class BusLogicInputElm extends SwitchElm {
     busWidth: number = 4;
@@ -145,6 +148,23 @@ export class BusLogicInputElm extends SwitchElm {
         if (this.value >= (1 << this.busWidth))
             this.value = 0;
     }
+
+    /** One constant source cell per bit (LogicInputElm's sourceCell()). A click or edit changes
+     * `value` and rebuilds the graph (MouseManager.doSwitch() calls needAnalyze() for anything but
+     * a LogicInputElm), so nothing needs pushing live. */
+    digitalSynthesis(): DigitalSynthesis {
+        const desc: ChipDesc[] = [];
+        const pinMap = new Map<number, number>();
+        for (let i = 0; i < this.busWidth; i++) {
+            const high = (this.value & (1 << i)) !== 0;
+            desc.push(sourceCell(() => high).outputPin(i + 1));
+            pinMap.set(i, i + 1);
+        }
+        return { desc, pinMap };
+    }
+
+    /** What syncDigitalToNodesNew() writes back to each post's node. */
+    getDigitalVoltage(high: boolean): number { return high ? this.hiV : this.loV; }
 
     stamp(): void {
         for (let i = 0; i < this.busWidth; i++) {

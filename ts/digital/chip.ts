@@ -42,7 +42,7 @@ import type { ChipDesc } from "./chip_desc";
 import type { SramMemory } from "./nativeKinds";
 
 interface SramBit { mem: SramMemory; addrBits: number; bitMask: number; invert: number; }
-import { MAX_PINS } from "./chip_desc";
+import { lutPinArraySize, checkLutSize } from "./chip_desc";
 import { TIMESCALE, MAX_U64, DEBUG_TRACE } from "./constants";
 
 
@@ -816,6 +816,7 @@ export class Chip extends Cycle {
         }
 
         let lutSize = numInputPins;
+        checkLutSize(desc);
         for (let k = 0; k < desc.evPins.length; k++) this.eventMask &= ~(1 << lutSize++);
         if (desc.prevOutPin) { this.prevOutputMask = (1 << lutSize); lutSize++; }
 
@@ -830,9 +831,10 @@ export class Chip extends Cycle {
             this.lut = new Uint32Array(1 << (lutSize - 5));
         }
 
-        const pin = new Int32Array(MAX_PINS + 1);
-        const prevPin = new Int32Array(MAX_PINS + 1);
-        const eventPin = new Int32Array(MAX_PINS + 1);
+        const size = lutPinArraySize(desc);
+        const pin = new Int32Array(size);
+        const prevPin = new Int32Array(size);
+        const eventPin = new Int32Array(size);
 
         for (let i = 0; i < (1 << lutSize); i++) {
             pin.fill(0); prevPin.fill(0); eventPin.fill(0);

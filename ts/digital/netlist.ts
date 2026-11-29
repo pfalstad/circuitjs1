@@ -9,7 +9,7 @@
 // circuit.ts's CircuitBuilder step for step (the harness checks the two agree).
 
 import type { ChipDesc, CustomLogic } from "./chip_desc";
-import { chipStart, customChipStart, MAX_PINS } from "./chip_desc";
+import { chipStart, customChipStart, lutPinArraySize, checkLutSize } from "./chip_desc";
 import type { CircuitDesc } from "./circuit_desc";
 import { CHIP, CONNECTION, OPTIMIZATION_HINT, circuitLayout } from "./circuit_desc";
 import type { CircuitEntry } from "./circuit_desc";
@@ -66,9 +66,11 @@ function computeLut(d: ChipDesc): number[] {
     const numInputPins = d.inPins.length;
     const lutSize = numInputPins + d.evPins.length + (d.prevOutPin ? 1 : 0);
     const words = new Array<number>(lutSize <= 5 ? 1 : 1 << (lutSize - 5)).fill(0);
-    const pin = new Int32Array(MAX_PINS + 1);
-    const prevPin = new Int32Array(MAX_PINS + 1);
-    const eventPin = new Int32Array(MAX_PINS + 1);
+    checkLutSize(d);
+    const size = lutPinArraySize(d);
+    const pin = new Int32Array(size);
+    const prevPin = new Int32Array(size);
+    const eventPin = new Int32Array(size);
     for (let i = 0; i < (1 << lutSize); i++) {
         pin.fill(0); prevPin.fill(0); eventPin.fill(0);
         let x = i;

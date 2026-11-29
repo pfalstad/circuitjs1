@@ -22,6 +22,22 @@ export const i1 = 25, i2 = 26, i3 = 27, i4 = 28, i5 = 29, i6 = 30, i7 = 31, i8 =
 
 export const MAX_PINS = 48;
 
+/** Size of the pin/prevPin/eventPin arrays a truth-table build passes to `d.logic`: enough for
+ * every pin `d` names. MAX_PINS is dice-ts's fixed pin space; synthesized elements can go past it
+ * (a 16-bit adder has 50 posts), and nothing else in the engine bounds pin numbers. */
+export function lutPinArraySize(d: ChipDesc): number {
+    return Math.max(MAX_PINS, d.outPin, d.prevOutPin, ...d.inPins, ...d.evPins) + 1;
+}
+
+/** Truth tables are built by enumerating every input combination, so a cell with too many inputs
+ * would take forever (and past 30, `1 << n` overflows) - fail loudly instead of hanging. */
+export const MAX_LUT_INPUTS = 20;
+export function checkLutSize(d: ChipDesc): void {
+    const n = d.inPins.length + d.evPins.length + (d.prevOutPin ? 1 : 0);
+    if (n > MAX_LUT_INPUTS)
+        throw new Error(`digital cell has ${n} inputs; at most ${MAX_LUT_INPUTS} can be tabulated`);
+}
+
 // pin/prevPin/eventPin arrays are indexed 1..MAX_PINS (index 0 unused, mirrors the C++ arrays).
 export type ChipLogic = (pin: Int32Array, prevPin: Int32Array, eventPin: Int32Array, customData: unknown) => void;
 export type CustomLogic = (chip: Chip, mask: number) => void;

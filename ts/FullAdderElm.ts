@@ -78,13 +78,14 @@ export class FullAdderElm extends ChipElm {
         this.writeOutput(this.carryOut, (c === 1));
     }
 
-    /** Purely combinational, generalized to `bits` from dice-ts/src/chips/7483.ts's fixed 4-bit
-     * shape: rather than a real per-bit carry chain of internal pins, each sum cell reconstructs
-     * the running total of just the bits at or below its own weight (its own A/B pair plus every
-     * lower one, plus Cin) and extracts its own bit - exactly 7483's s0..s3 cells, just built by
-     * a loop instead of hand-unrolled per bit. carryOut is the same reconstruction carried one bit
-     * further, over the whole word. No clock, no prevOutputPin/eventPins - matches
-     * GateElm.digitalSynthesis()'s plain-combinational convention. */
+    /** Purely combinational, generalized to `bits` from dice-ts/src/chips/7483.ts's 4-bit shape:
+     * the word is split into 4-bit groups, each built like a 7483 - every sum cell reconstructs
+     * the running total of the group's bits at or below its own weight plus the group's carry-in,
+     * and extracts its own bit; the group's carry-out is that total one bit further. Groups ripple
+     * through internal carry pins. One cell over the whole word instead would need a
+     * 2^(2*bits+1)-entry truth table (chip.ts builds them by brute force), which hangs the build
+     * for a 16-bit adder. Up to 4 bits this is exactly the old single-group shape. No clock, no
+     * prevOutputPin/eventPins - matches GateElm.digitalSynthesis()'s plain-combinational convention. */
     digitalSynthesis(): DigitalSynthesis {
         const bits = this.bits;
         const postCount = this.getPostCount();
@@ -96,32 +97,37 @@ export class FullAdderElm extends ChipElm {
         const sPin = (w: number) => w + bits * 2 + 1;
         const cinPin = bits * 3 + 1;
         const coutPin = bits * 3 + 2;
+        let nextPin = coutPin + 1;
 
+        const GROUP = 4;
         const desc: ChipDesc[] = [];
-        for (let w = 0; w < bits; w++) {
-            const out = sPin(w);
-            const inPins = [cinPin];
-            for (let j = 0; j <= w; j++) inPins.push(aPin(j), bPin(j));
-
-            const logic: ChipLogic = (pin) => {
-                let value = pin[cinPin];
-                for (let j = 0; j <= w; j++) value += (pin[aPin(j)] + pin[bPin(j)]) << j;
-                pin[out] = (value >> w) & 1;
+        let groupCin = cinPin;
+        for (let lo = 0; lo < bits; lo += GROUP) {
+            const hi = Math.min(lo + GROUP, bits); // exclusive
+            const cin = groupCin;
+            // total of this group's A/B pairs from lo up to (exclusive) `top`, plus its carry-in
+            const total = (pin: Int32Array, top: number) => {
+                let value = pin[cin];
+                for (let j = lo; j < top; j++) value += (pin[aPin(j)] + pin[bPin(j)]) << (j - lo);
+                return value;
             };
-
-            // matches dice-ts's 7483 sum-output delay (~/Projects/dice-ts/src/chips/7483.ts)
-            desc.push(chipStart(logic).inputPins(...inPins).outputPin(out).outputDelayNs(16.0, 16.0));
+            const pairs = (top: number) => {
+                const inPins = [cin];
+                for (let j = lo; j < top; j++) inPins.push(aPin(j), bPin(j));
+                return inPins;
+            };
+            for (let w = lo; w < hi; w++) {
+                const out = sPin(w);
+                const logic: ChipLogic = (pin) => { pin[out] = (total(pin, w + 1) >> (w - lo)) & 1; };
+                // matches dice-ts's 7483 sum-output delay (~/Projects/dice-ts/src/chips/7483.ts)
+                desc.push(chipStart(logic).inputPins(...pairs(w + 1)).outputPin(out).outputDelayNs(16.0, 16.0));
+            }
+            const cout = hi === bits ? coutPin : nextPin++;
+            const coutLogic: ChipLogic = (pin) => { pin[cout] = (total(pin, hi) >> (hi - lo)) & 1; };
+            // matches dice-ts's 7483 carry-out delay
+            desc.push(chipStart(coutLogic).inputPins(...pairs(hi)).outputPin(cout).outputDelayNs(9.0, 11.0));
+            groupCin = cout;
         }
-
-        const coutInPins = [cinPin];
-        for (let j = 0; j < bits; j++) coutInPins.push(aPin(j), bPin(j));
-        const coutLogic: ChipLogic = (pin) => {
-            let value = pin[cinPin];
-            for (let j = 0; j < bits; j++) value += (pin[aPin(j)] + pin[bPin(j)]) << j;
-            pin[coutPin] = (value >> bits) & 1;
-        };
-        // matches dice-ts's 7483 carry-out delay
-        desc.push(chipStart(coutLogic).inputPins(...coutInPins).outputPin(coutPin).outputDelayNs(9.0, 11.0));
 
         return { desc, pinMap };
     }
