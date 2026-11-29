@@ -25,10 +25,11 @@
 // URL: https://... or a path relative to the app's folder (as the circuit menus
 // use, e.g. "applied/lm109.txt").  Anything else (http:, javascript:, ...) is refused.
 // New tab: opens the URL in a new tab.
-// Same tab: a relative path is loaded as a circuit, inside the app.  Browser Back
+// Same tab: the URL replaces the page (the page's usual unsaved-changes warning applies).
+// Load circuit: the file is loaded as a circuit, inside the app.  Browser Back
 //   returns to the circuit it came from (as it was, edits included); leaving a
-//   circuit with unsaved edits asks first.  An https URL replaces the page (the
-//   page's usual unsaved-changes warning applies).
+//   circuit with unsaved edits asks first.  An https file on another site loads
+//   only if that site allows cross-origin requests (CORS).
 
 import { GraphicElm } from "./GraphicElm";
 import { CircuitElm } from "./CircuitElm";
@@ -46,7 +47,14 @@ import { moduleBaseURL } from "./ModuleBase";
 export class LinkElm extends GraphicElm {
     text: string = "Datasheet";
     url: string = "";
-    sameTab: boolean = false;
+    // where the link opens.  (values are what's saved in the "same" attribute;
+    // 1 was the original "Same Tab", which loaded relative links as circuits)
+    static readonly OPEN_NEW_TAB = 0;
+    static readonly OPEN_LOAD_CIRCUIT = 1;    // load the file as a circuit, here, with Back support
+    static readonly OPEN_SAME_TAB = 2;        // plain navigation in this tab
+    // order of the "Opens In" choices
+    static readonly openChoices = [LinkElm.OPEN_NEW_TAB, LinkElm.OPEN_SAME_TAB, LinkElm.OPEN_LOAD_CIRCUIT];
+    opens: number = LinkElm.OPEN_NEW_TAB;
     textStyle: boolean = false;    // false = button, true = underlined link text
     size: number = 16;
     // link text colour: light blue on the black canvas, darker blue on White Background
@@ -66,7 +74,7 @@ export class LinkElm extends GraphicElm {
         super.dumpXml(doc, elem);
         CircuitXMLSerializer.dumpAttr(elem, "te", this.text);
         CircuitXMLSerializer.dumpAttr(elem, "url", this.url);
-        CircuitXMLSerializer.dumpAttr(elem, "same", this.sameTab ? 1 : 0);
+        CircuitXMLSerializer.dumpAttr(elem, "same", this.opens);
         CircuitXMLSerializer.dumpAttr(elem, "sty", this.textStyle ? 1 : 0);
         CircuitXMLSerializer.dumpAttr(elem, "si", this.size);
     }
@@ -75,7 +83,9 @@ export class LinkElm extends GraphicElm {
         super.undumpXml(xml);
         this.text = xml.parseStringAttr("te", this.text) ?? this.text;
         this.url = xml.parseStringAttr("url", this.url) ?? this.url;
-        this.sameTab = xml.parseIntAttr("same", 0) !== 0;
+        this.opens = xml.parseIntAttr("same", 0);
+        if (!LinkElm.openChoices.includes(this.opens))
+            this.opens = LinkElm.OPEN_NEW_TAB;
         this.textStyle = xml.parseIntAttr("sty", 0) !== 0;
         this.size = xml.parseIntAttr("si", this.size);
     }
@@ -141,7 +151,8 @@ export class LinkElm extends GraphicElm {
             ei.choice = new Choice();
             ei.choice.add("New Tab");
             ei.choice.add("Same Tab");
-            ei.choice.select(this.sameTab ? 1 : 0);
+            ei.choice.add("Load Circuit");
+            ei.choice.select(Math.max(0, LinkElm.openChoices.indexOf(this.opens)));
             return ei;
         }
         if (n === 3) {
@@ -168,7 +179,7 @@ export class LinkElm extends GraphicElm {
                 this.url = u;
         }
         if (n === 2)
-            this.sameTab = ei.choice!.getSelectedIndex() === 1;
+            this.opens = LinkElm.openChoices[ei.choice!.getSelectedIndex()] ?? LinkElm.OPEN_NEW_TAB;
         if (n === 3)
             this.textStyle = ei.choice!.getSelectedIndex() === 1;
         if (n === 4)
@@ -195,17 +206,17 @@ export class LinkElm extends GraphicElm {
         const u = this.url;
         if (u === "" || !LinkElm.isAllowedUrl(u))
             return;
-        const relative = !/^https:/i.test(u);
-        const full = relative ? new URL(u, moduleBaseURL).href : u;
-        if (!this.sameTab) {
+        const full = /^https:/i.test(u) ? u : new URL(u, moduleBaseURL).href;
+        if (this.opens === LinkElm.OPEN_NEW_TAB) {
             window.open(full, "_blank", "noopener");
             return;
         }
-        if (!relative) {
+        if (this.opens === LinkElm.OPEN_SAME_TAB) {
             window.location.href = full;   // beforeunload warns about unsaved changes
             return;
         }
-        // same tab, circuit file: load it here, with a history entry so Back returns
+        // load the file as a circuit here, with a history entry so Back returns.
+        // (an https file on another site loads only if that site allows it (CORS))
         const app = CircuitElm.app as any;
         // keep the circuit we're leaving (as it is now) in its own history entry
         // n = position in our chain of entries, so a cancelled Back/Forward can step back to it
