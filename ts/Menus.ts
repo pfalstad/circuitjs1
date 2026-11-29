@@ -373,6 +373,7 @@ export class Menus {
     copyItem                 = new MenuItem();
     pasteItem                = new MenuItem();
     selectAllItem            = new MenuItem();
+    duplicateMultipleItem    = new MenuItem();
     optionsItem              = new MenuItem();
     rotateCCWItem             = new MenuItem();
     rotateCWItem              = new MenuItem();
@@ -598,7 +599,8 @@ export class Menus {
         // ---- Tools menu ----
         const toolsMenu = new Menu(this.app);
         toolsMenu.addCommand(Locale.LS("Convert Wires to Routed Wires"), "tools", "convertWires");
-        toolsMenu.addCommand(Locale.LS("Subcircuit/Model Manager"),      "tools", "modelmanager");
+        toolsMenu.addCommand(Locale.LS("Subcircuit/Model Manager..."),      "tools", "modelmanager");
+        toolsMenu.addMenuItem(this.duplicateMultipleItem, Locale.LS("Duplicate Multiple..."), "tools", "duplicateMultiple");
         // if (TestCreator.enabled) toolsMenu.addCommand(Locale.LS("Create Test"), "tools", "createTest");
 
         // ---- Assemble horizontal bar ----

@@ -267,6 +267,7 @@ export class CommandPaletteRegistry {
         CommandPaletteRegistry.add("scopes:combineAll", "Combine All", "Scopes", "combine scopes merge", "scopes", "combineAll");
         CommandPaletteRegistry.add("scopes:separateAll", "Separate All", "Scopes", "separate scopes split", "scopes", "separateAll");
 
+        CommandPaletteRegistry.add("tools:duplicateMultiple", "Duplicate Multiple...", "Tools", "duplicate multiple copies array repeat", "tools", "duplicateMultiple");
         CommandPaletteRegistry.add("tools:convertWires", "Convert Wires to Routed Wires", "Tools", "convert wires routed", "tools", "convertWires");
         CommandPaletteRegistry.add("tools:modelmanager", "Model Manager", "Tools", "model manager subcircuit diode transistor", "tools", "modelmanager");
 

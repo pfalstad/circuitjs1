@@ -1012,6 +1012,7 @@ export class MouseManager {
 	}
 	this.sim.menus.cutItem.setEnabled(selCount > 0);
 	this.sim.menus.copyItem.setEnabled(selCount > 0);
+	this.sim.menus.duplicateMultipleItem.setEnabled(selCount > 0);
 	this.sim.menus.rotateCCWItem.setEnabled(canFlipXY && canFlipY);
 	this.sim.menus.rotateCWItem.setEnabled(canFlipXY && canFlipY);
 	this.sim.menus.mirrorXItem.setEnabled(canFlipX);
