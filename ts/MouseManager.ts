@@ -84,6 +84,9 @@ export class MouseManager {
     mousePost: number = -1;
     highlightedNode: CircuitNode | null = null;
     netHighlightKeyHeld: boolean = false;
+    // set by a shift-click (which is a selection gesture, not a net query) and cleared when
+    // shift is released, so shift-clicking through a selection doesn't keep lighting up nets
+    netHighlightSuppressed: boolean = false;
     scopePlotRoles: Map<CircuitElm, string> = new Map();
     draggingPost: number = -1;
     heldSwitchElm: CircuitElm | null = null; // SwitchElm
@@ -1032,7 +1035,7 @@ export class MouseManager {
 		this.sim.adjustables[i].setMouseElm(ce);
 	}
 	// highlight all elements on the same net when Shift+hovering over a wire
-	if (ce != null && ce.isRemovableWire() && this.sim.sim.nodeList != null && this.netHighlightKeyHeld) {
+	if (ce != null && ce.isRemovableWire() && this.sim.sim.nodeList != null && this.netHighlightActive()) {
 	    this.highlightedNode = ce.getNode(0);
 	} else {
 	    this.highlightedNode = null;
@@ -1041,9 +1044,13 @@ export class MouseManager {
 
     getMouseElm(): CircuitElm | null { return this.mouseElm; }
 
+    private netHighlightActive(): boolean {
+	return this.netHighlightKeyHeld && !this.netHighlightSuppressed;
+    }
+
     updateNetHighlight(): void {
 	const ce = this.mouseElm;
-	if (ce != null && ce.isRemovableWire() && this.netHighlightKeyHeld) {
+	if (ce != null && ce.isRemovableWire() && this.netHighlightActive()) {
 	    // force full analysis if pending so node info is up to date
 	    if (this.sim.sim.needsStamp) {
 		try {
@@ -1209,6 +1216,8 @@ export class MouseManager {
 	}
 	this.sim.repaint();
 	this.netHighlightKeyHeld = e.shiftKey;
+	if (!e.shiftKey)
+	    this.netHighlightSuppressed = false;
 	this.setMouseElm(newMouseElm);
     }
 
@@ -1490,6 +1499,10 @@ export class MouseManager {
 	}
 
 	this.mouseElmWasSelected = this.mouseElm != null && this.mouseElm.isSelected();
+	if (e.button === 0 && e.shiftKey && !e.altKey && this.tempMouseMode !== MouseManager.MODE_SELECT_POSTS) {
+	    this.netHighlightSuppressed = true;
+	    this.highlightedNode = null;
+	}
 
 	// IES - Grab resize handles in select mode if they are far enough apart and you are on top of them
 	// (a shift-click here without dragging still toggles the selection; see onMouseUp)

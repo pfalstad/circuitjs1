@@ -1946,6 +1946,7 @@ export class UIManager {
         // Handle Shift key for net highlighting (works regardless of dialog state)
         if (code === 16) {
             this.mouse.netHighlightKeyHeld = false;
+            this.mouse.netHighlightSuppressed = false;
             this.mouse.updateNetHighlight();
             this.app.repaint();
             this.mouse.toolbarDragOrientationChanged(false);
