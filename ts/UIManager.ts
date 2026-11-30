@@ -65,7 +65,7 @@ const scrollbarOfCanvas = new WeakMap<HTMLCanvasElement, Scrollbar>();
 export class Scrollbar {
     static readonly HORIZONTAL = 1;
     private static readonly HMARGIN    = 2;
-    private static readonly SCROLLHEIGHT = 14;
+    private static readonly SCROLLHEIGHT = 16;
     private static readonly BARMARGIN  = 3;
 
     element: HTMLCanvasElement;
@@ -98,7 +98,8 @@ export class Scrollbar {
         scrollbarOfCanvas.set(can, this);
         can.width  = this.vpw;
         can.height = Scrollbar.SCROLLHEIGHT;
-        can.style.width   = this.vpw + 'px';
+        // as wide as the sidebar's content (see draw(), which then measures it)
+        can.style.width   = '100%';
         can.style.height  = Scrollbar.SCROLLHEIGHT + 'px';
         can.style.display = 'block';
         can.style.cursor  = 'default';
@@ -247,7 +248,6 @@ export class Scrollbar {
 
     draw(): void {
         const g = this.g;
-        const vpw = this.vpw;
         const sh  = Scrollbar.SCROLLHEIGHT;
         const hm  = Scrollbar.HMARGIN;
         const bm  = Scrollbar.BARMARGIN;
@@ -266,9 +266,15 @@ export class Scrollbar {
         const css = getComputedStyle(this.element);
         const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
 
+        // the canvas is as wide as its container; take that width (the mouse handlers use it too)
+        if (this.element.clientWidth > 0)
+            this.vpw = this.element.clientWidth;
+
+        const vpw = this.vpw;
+
         // match the backing store to the screen's pixel density, so the slider stays sharp
         const dpr = window.devicePixelRatio || 1;
-        if (this.element.width !== Math.round(vpw * dpr)) {
+        if (this.element.width !== Math.round(vpw * dpr) || this.element.height !== Math.round(sh * dpr)) {
             this.element.width  = Math.round(vpw * dpr);
             this.element.height = Math.round(sh * dpr);
         }
@@ -725,10 +731,9 @@ export class UIManager {
         // the collapsed layout shows a labelled button instead of a bare burger glyph
         topPanelCheckboxLabel.textContent = Locale.LS("Menu");
 
-        // make buttons side by side if there's room
-        this.buttonPanel = (UIManager.VERTICALPANELWIDTH === 166)
-            ? Object.assign(document.createElement('div'), { style: { display: 'flex', flexDirection: 'row' } })
-            : Object.assign(document.createElement('div'), { style: { display: 'flex', flexDirection: 'column' } });
+        // Reset and Run/Stop: side by side if there's room (layout: .sidebarButtons in style.css)
+        this.buttonPanel = document.createElement('div');
+        this.buttonPanel.className = 'sidebarButtons';
 
         this.menus.pasteItem.setEnabled(false);
 
@@ -941,17 +946,17 @@ export class UIManager {
 
         l = document.createElement('div');
         l.textContent = Locale.LS("Current Circuit:");
-        l.className = 'topSpace';
+        l.className = 'topSpace sidebarSection';
         this.verticalPanel.appendChild(l);
 
         this.titleLabel = document.createElement('div');
+        this.titleLabel.className = 'sidebarCircuitTitle';
         this.titleLabel.textContent = "Label";
         this.verticalPanel.appendChild(this.titleLabel);
 
         this.iFrame = document.createElement('iframe');
         this.iFrame.src = 'iframe.html';
-        this.iFrame.style.width = UIManager.VERTICALPANELWIDTH + 'px';
-        this.iFrame.style.height = '100px';
+        this.iFrame.style.width = '100%';   // height: style.css (the rest of the sidebar)
         this.iFrame.scrolling = 'no';
         this.verticalPanel.appendChild(this.iFrame);
 
@@ -2301,18 +2306,8 @@ export class UIManager {
     setiFrameHeight(): void {
         if (this.iFrame == null)
             return;
-        let cumheight = 0;
-        const children = Array.from(this.verticalPanel.children) as HTMLElement[];
-        for (const child of children) {
-            if (child === this.iFrame) break;
-            if (this.loadFileInput && child === this.loadFileInput.element) continue;
-            cumheight += child.offsetHeight;
-            if (child.className.includes('topSpace'))
-                cumheight += 12;
-        }
-        let ih = window.innerHeight - (this.hideMenu ? 0 : UIManager.MENUBARHEIGHT) - cumheight;
-        if (ih < 0) ih = 0;
-        this.iFrame.style.height = ih + 'px';
+        // nothing to do: the frame takes the rest of the sidebar's height by itself, as the
+        // sidebar is a flex column (see .verticalPanel in style.css)
     }
 
     setColors(positiveColor: string | null, negativeColor: string | null,

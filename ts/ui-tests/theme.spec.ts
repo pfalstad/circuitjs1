@@ -32,7 +32,8 @@ async function lowestContrast(root: Locator): Promise<{ ratio: number; text: str
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             const el = n.parentElement!;
             const text = n.textContent!.trim();
-            if (!text || el.closest("[style*='visibility: hidden'], [style*='visibility:hidden']"))
+            // hidden text, and the dimmed label of a control that is off (WCAG exempts that)
+            if (!text || el.closest("[style*='visibility: hidden'], [style*='visibility:hidden'], .disabled, .menuItemDisabled"))
                 continue;
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === "hidden")
