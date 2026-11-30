@@ -574,6 +574,33 @@ td.gwt-MenuItem.open > .menuDropdown {
     min-height: 0;
 }
 
+/* the handle on the sidebar's left edge (UIManager.createSidebarResizer): an invisible strip
+   that shows a line in the accent color while hovered or dragged */
+.sidebarResizer {
+    position: absolute;
+    bottom: 0;
+    width: 7px;
+    margin-right: -4px;   /* centered on the sidebar's edge */
+    z-index: 5;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.sidebarResizer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    width: 3px;
+    background: transparent;
+    transition: background 0.15s;
+}
+
+.sidebarResizer:hover::after, .sidebarResizer.dragging::after {
+    background: var(--accent);
+}
+
 /* ---- Mobile hamburger triggers (hidden on desktop) ---- */
 /* From war/circuitjs1/style.css                          */
 
@@ -736,6 +763,11 @@ td.gwt-MenuItem.open > .menuDropdown {
         right: var(--vpanel-width, 128px);
     }
 
+    /* the sidebar slides in and out at fixed widths here */
+    .sidebarResizer {
+        display: none;
+    }
+
     /* sidebar panel: collapsed by default, expands on trigger:checked */
     .trigger:not(:checked) ~ .verticalPanel {
         padding-left: 0;
@@ -749,7 +781,8 @@ td.gwt-MenuItem.open > .menuDropdown {
         transition: width 1s;
         overflow: hidden;
     }
-    /* --vpanel-width comes from UIManager (clamped 128..166px): the panel's contents are
+    /* --vpanel-width comes from UIManager (128..166px, or the width the user dragged the
+       sidebar to on a bigger screen, at most half the window): the panel's contents are
        built for that width, so a hardcoded 128px clipped the sliders and labels on wider
        phones in landscape (where the computed width is 166px) */
     .trigger:checked ~ .verticalPanel {
