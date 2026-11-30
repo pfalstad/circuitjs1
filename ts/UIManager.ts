@@ -59,6 +59,9 @@ const KEY_A = 65, KEY_C = 67, KEY_D = 68, KEY_N = 78;
 const KEY_O = 79, KEY_P = 80, KEY_S = 83, KEY_V = 86;
 const KEY_X = 88, KEY_Y = 89, KEY_Z = 90;
 
+// the Scrollbar drawn on each slider canvas, so redrawAll() can repaint them after a theme change
+const scrollbarOfCanvas = new WeakMap<HTMLCanvasElement, Scrollbar>();
+
 export class Scrollbar {
     static readonly HORIZONTAL = 1;
     private static readonly HMARGIN    = 2;
@@ -76,6 +79,7 @@ export class Scrollbar {
     private command: (() => void) | null = null;
     attachedElm: any = null;
     private vpw: number;
+    private retriedDetached = false;
 
     constructor(orientation: number, value: number, visible: number, min: number, max: number,
                 cmd?: () => void, elm?: any) {
@@ -87,6 +91,8 @@ export class Scrollbar {
         if (elm)  this.attachedElm = elm;
 
         const can = document.createElement('canvas');
+        can.className = 'sliderBar';
+        scrollbarOfCanvas.set(can, this);
         can.width  = this.vpw;
         can.height = Scrollbar.SCROLLHEIGHT;
         can.style.width   = this.vpw + 'px';
@@ -208,6 +214,12 @@ export class Scrollbar {
 
     setStepSize(step: number): void { this.stepSize = step; }
 
+    // repaint every slider in the document, e.g. after the UI theme changed
+    static redrawAll(): void {
+        document.querySelectorAll('canvas.sliderBar').forEach(c =>
+            scrollbarOfCanvas.get(c as HTMLCanvasElement)?.draw());
+    }
+
     draw(): void {
         const g = this.g;
         const vpw = this.vpw;
@@ -215,10 +227,32 @@ export class Scrollbar {
         const hm  = Scrollbar.HMARGIN;
         const bm  = Scrollbar.BARMARGIN;
 
-        g.fillStyle = '#ffffff';
-        g.fillRect(0, 0, vpw, sh);
+        // colors come from the theme (--slider-* in style.css); a canvas can't use CSS
+        // variables directly. Before the canvas is in the document there is no theme
+        // to read, so fall back to the light colors.
+        if (this.element.isConnected)
+            this.retriedDetached = false;
+        else if (!this.retriedDetached) {
+            // not in the document yet (just constructed, and appended right after): paint
+            // once more on the next frame. Only once, so a removed slider stops trying.
+            this.retriedDetached = true;
+            requestAnimationFrame(() => this.draw());
+        }
+        const css = getComputedStyle(this.element);
+        const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
 
-        g.strokeStyle = this.enabled ? '#000000' : 'lightgrey';
+        // match the backing store to the screen's pixel density, so the slider stays sharp
+        const dpr = window.devicePixelRatio || 1;
+        if (this.element.width !== Math.round(vpw * dpr)) {
+            this.element.width  = Math.round(vpw * dpr);
+            this.element.height = Math.round(sh * dpr);
+        }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // transparent background: the sidebar shows through
+        g.clearRect(0, 0, vpw, sh);
+
+        g.strokeStyle = this.enabled ? color('--slider-arrow', '#57606a') : color('--slider-disabled', '#c4cad2');
         g.lineWidth = 1.0;
 
         // left arrow
@@ -233,9 +267,10 @@ export class Scrollbar {
         g.stroke();
 
         if (this.enabled) {
-            // grey track
-            g.strokeStyle = 'grey';
+            // track
+            g.strokeStyle = color('--slider-track', '#d0d6de');
             g.lineWidth = 5.0;
+            g.lineCap = 'round';
             g.beginPath();
             g.moveTo(hm + sh + bm, sh / 2);
             g.lineTo(vpw - hm - sh - bm, sh / 2);
@@ -246,18 +281,21 @@ export class Scrollbar {
 
             // red (or highlight) filled portion
             g.strokeStyle = (this.attachedElm?.needsHighlight())
-                ? (CircuitElm.selectColor?.getHexValue() ?? 'red') : 'red';
+                ? (CircuitElm.selectColor?.getHexValue() ?? 'red') : color('--slider-fill', '#e5534b');
             g.beginPath();
             g.moveTo(hm + sh + bm, sh / 2);
             g.lineTo(p, sh / 2);
             g.stroke();
+            g.lineCap = 'butt';
 
-            // handle: white fill with black border
-            g.strokeStyle = '#000000';
+            // handle
+            g.strokeStyle = color('--slider-thumb-border', '#57606a');
             g.lineWidth = 1.0;
-            g.fillStyle = '#ffffff';
-            g.fillRect(p - 2, 2, 5, sh - 4);
-            g.strokeRect(p - 2, 2, 5, sh - 4);
+            g.fillStyle = color('--slider-thumb', '#ffffff');
+            g.beginPath();
+            g.roundRect(p - 2.5, 1.5, 6, sh - 3, 2);
+            g.fill();
+            g.stroke();
         }
     }
 
@@ -700,6 +738,16 @@ export class UIManager {
             }
         });
         this.menus.printableCheckItem.setState(printable);
+
+        // UI theme: ?theme=light|dark|system for this page only, otherwise the stored choice
+        let theme: string | null = null;
+        try { theme = qp.getValue("theme"); } catch (e) {}
+        if (theme == null) {
+            try { theme = localStorage.getItem("uiTheme"); } catch (e) {}
+        }
+        this.setTheme(theme ?? "system", false);
+        // following the system: the CSS switches by itself, but the slider canvases need a repaint
+        window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => Scrollbar.redrawAll());
 
         this.menus.conventionCheckItem.setCommand({
             execute: () => {
@@ -2291,6 +2339,26 @@ export class UIManager {
         } catch (e) {
             return val;
         }
+    }
+
+    // Switch the UI theme: "light", "dark", or "system" (follow the system setting; anything
+    // else counts as that too). style.css does the switching, keyed on <html data-theme>.
+    // The circuit canvas keeps its own colors (Options->White Background).
+    setTheme(theme: string, store: boolean = true): void {
+        if (theme !== "light" && theme !== "dark")
+            theme = "system";
+        const root = document.documentElement;
+        if (theme === "system")
+            delete root.dataset.theme;
+        else
+            root.dataset.theme = theme;
+        this.menus.themeSystemCheckItem.setState(theme === "system");
+        this.menus.themeLightCheckItem.setState(theme === "light");
+        this.menus.themeDarkCheckItem.setState(theme === "dark");
+        if (store) {
+            try { localStorage.setItem("uiTheme", theme); } catch (e) {}
+        }
+        Scrollbar.redrawAll();
     }
 
     setOptionInStorage(key: string, val: boolean): void {
