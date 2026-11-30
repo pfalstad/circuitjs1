@@ -608,6 +608,10 @@ export class UIManager {
     static readonly MENUBARHEIGHT = 30;
     static readonly TOOLBARHEIGHT = 40;
     static VERTICALPANELWIDTH = 166; // default
+    // the sidebar's width limits when the user drags its edge (see setSidebarWidth)
+    static readonly MIN_SIDEBAR_WIDTH = 128;
+    static readonly MAX_SIDEBAR_WIDTH = 400;
+    sidebarResizer: HTMLElement | null = null;
     lastResizeTime: number = 0;
 
     // For tracking shift double-tap to open the command palette (see onKeyDown/onKeyUp).
@@ -702,6 +706,12 @@ export class UIManager {
         UIManager.VERTICALPANELWIDTH = Math.floor(width / 5);
         if (UIManager.VERTICALPANELWIDTH > 166) UIManager.VERTICALPANELWIDTH = 166;
         if (UIManager.VERTICALPANELWIDTH < 128) UIManager.VERTICALPANELWIDTH = 128;
+        // a width the user dragged the sidebar to before wins over that
+        try {
+            const stored = parseInt(localStorage.getItem("sidebarWidth") ?? "", 10);
+            if (stored > 0)
+                UIManager.VERTICALPANELWIDTH = UIManager.clampSidebarWidth(stored);
+        } catch (e) {}
         // the touch layout sizes the collapsed sidebar from this value; its contents (sliders,
         // labels) are laid out for exactly this width
         document.documentElement.style.setProperty('--vpanel-width', UIManager.VERTICALPANELWIDTH + 'px');
@@ -850,6 +860,9 @@ export class UIManager {
             `position:absolute;top:${mbh + UIManager.TOOLBARHEIGHT}px;right:${vpw}px;bottom:0;left:0;overflow:hidden;`;
         this.layoutPanel.appendChild(this.canvasWrapper);
 
+        if (!hideSidebar)
+            this.createSidebarResizer();
+
         document.body.appendChild(this.layoutPanel);
 
         this.cv = document.createElement('canvas');
@@ -857,6 +870,9 @@ export class UIManager {
         this.canvasWrapper.appendChild(this.cv);
 
         window.addEventListener('resize', () => {
+            // a sidebar dragged wide may not fit a smaller window
+            if (this.sidebarResizer && UIManager.clampSidebarWidth(UIManager.VERTICALPANELWIDTH) !== UIManager.VERTICALPANELWIDTH)
+                this.setSidebarWidth(UIManager.VERTICALPANELWIDTH);
             // canvas hasn't been laid out yet, so we can't recenter here
             this.lastResizeTime = Date.now();
             this.repaint();
@@ -1672,6 +1688,73 @@ export class UIManager {
     }
 
     enableItems(): void {
+    }
+
+    // ---- Sidebar width ----
+
+    // a sidebar width within the limits, and leaving at least half the window to the circuit
+    static clampSidebarWidth(w: number): number {
+        const max = Math.min(UIManager.MAX_SIDEBAR_WIDTH, Math.floor(window.innerWidth / 2));
+        return Math.round(Math.max(UIManager.MIN_SIDEBAR_WIDTH, Math.min(w, max)));
+    }
+
+    // the width the sidebar gets when the user hasn't picked one: a fifth of the window, within limits
+    static defaultSidebarWidth(): number {
+        return Math.max(128, Math.min(166, Math.floor(window.innerWidth / 5)));
+    }
+
+    // Resize the sidebar, and the toolbar and canvas beside it. The circuit stays where it is.
+    setSidebarWidth(w: number): void {
+        w = UIManager.clampSidebarWidth(w);
+        UIManager.VERTICALPANELWIDTH = w;
+        document.documentElement.style.setProperty('--vpanel-width', w + 'px');
+        this.verticalPanel.style.width = w + 'px';
+        this.toolbar.element.style.right = w + 'px';
+        this.canvasWrapper.style.right = w + 'px';
+        if (this.sidebarResizer)
+            this.sidebarResizer.style.right = w + 'px';
+        this.setCanvasSize();
+        Scrollbar.redrawAll();
+        this.repaint();
+    }
+
+    // The handle on the sidebar's left edge: drag it to resize the sidebar (the width is
+    // remembered), double-click it to go back to the default width.
+    private createSidebarResizer(): void {
+        const h = document.createElement('div');
+        h.className = 'sidebarResizer';
+        h.title = Locale.LS("Drag to resize, double-click to reset");
+        h.style.top = UIManager.MENUBARHEIGHT + 'px';
+        h.style.right = UIManager.VERTICALPANELWIDTH + 'px';
+        this.sidebarResizer = h;
+        this.layoutPanel.appendChild(h);
+
+        let startX = 0, startWidth = 0;
+        h.addEventListener('pointerdown', (e: PointerEvent) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            startX = e.clientX;
+            startWidth = UIManager.VERTICALPANELWIDTH;
+            h.setPointerCapture(e.pointerId);
+            h.classList.add('dragging');
+        });
+        h.addEventListener('pointermove', (e: PointerEvent) => {
+            if (!h.hasPointerCapture(e.pointerId)) return;
+            // dragging left makes the sidebar wider
+            this.setSidebarWidth(startWidth + startX - e.clientX);
+        });
+        const end = (e: PointerEvent) => {
+            if (!h.hasPointerCapture(e.pointerId)) return;
+            h.releasePointerCapture(e.pointerId);
+            h.classList.remove('dragging');
+            try { localStorage.setItem("sidebarWidth", String(UIManager.VERTICALPANELWIDTH)); } catch (ex) {}
+        };
+        h.addEventListener('pointerup', end);
+        h.addEventListener('pointercancel', end);
+        h.addEventListener('dblclick', () => {
+            try { localStorage.removeItem("sidebarWidth"); } catch (ex) {}
+            this.setSidebarWidth(UIManager.defaultSidebarWidth());
+        });
     }
 
     setToolbar(): void {

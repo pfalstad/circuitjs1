@@ -651,6 +651,7 @@
 "Follow System"="Wie System"
 "Light"="Hell"
 "Dark"="Dunkel"
+"Drag to resize, double-click to reset"="Ziehen ändert die Breite, Doppelklick setzt sie zurück"
 "Width of Doped Region (nm)"="Breite des dotierten Gebiets (nm)"
 "XOR Phase Detector"="Exklusiv-ODER-Phasendetektor (XOR)"
 "Zener Diodes"="Zenerdioden"
