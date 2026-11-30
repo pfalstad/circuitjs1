@@ -32,7 +32,8 @@ async function lowestContrast(root: Locator): Promise<{ ratio: number; text: str
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
             const el = n.parentElement!;
             const text = n.textContent!.trim();
-            if (!text || el.closest("[style*='visibility: hidden'], [style*='visibility:hidden']"))
+            // hidden text, and the dimmed label of a control that is off (WCAG exempts that)
+            if (!text || el.closest("[style*='visibility: hidden'], [style*='visibility:hidden'], .disabled, .menuItemDisabled"))
                 continue;
             const r = el.getBoundingClientRect();
             if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === "hidden")
@@ -186,4 +187,36 @@ test.describe("picking a theme", () => {
         expect(dark.trackVar).not.toBe(light.trackVar);
         expect(hex(dark.track)).toBe(dark.trackVar);
     });
+});
+
+test("a slider's step button is dimmed when the value can't go further that way", async ({ sim, page }) => {
+    // the color at the tip of each chevron of the Simulation Speed slider, and whether it's
+    // closer to the normal arrow color or to the dimmed one
+    const arrows = () => page.evaluate(() => {
+        const c = document.querySelectorAll("canvas.sliderBar")[0] as HTMLCanvasElement;
+        const g = c.getContext("2d")!;
+        const css = getComputedStyle(c);
+        const rgb = (name: string) => {
+            const h = css.getPropertyValue(name).trim();
+            return [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+        };
+        const normal = rgb("--slider-arrow"), dimmed = rgb("--slider-disabled");
+        const k = c.width / c.clientWidth;   // device pixels per CSS pixel
+        const edge = 16;                     // HMARGIN + SCROLLHEIGHT
+        const look = (cssX: number) => {
+            const p = g.getImageData(Math.round(cssX * k), Math.round(7 * k), 1, 1).data;
+            const d = (q: number[]) => q.reduce((s, v, i) => s + (v - p[i]) ** 2, 0);
+            return d(normal) < d(dimmed) ? "normal" : "dimmed";
+        };
+        // the chevron tips: left one points left, right one points right
+        return { left: look(edge / 2 - 2), right: look(c.clientWidth - edge / 2 + 2) };
+    });
+    const set = (v: number) => page.evaluate(v => (window as any).__app.ui.speedBar.setValue(v), v);
+
+    await set(100);
+    expect(await arrows()).toEqual({ left: "normal", right: "normal" });
+    await set(-1000);
+    expect(await arrows()).toEqual({ left: "dimmed", right: "normal" });
+    await set(1000);
+    expect(await arrows()).toEqual({ left: "normal", right: "dimmed" });
 });

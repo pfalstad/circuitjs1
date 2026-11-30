@@ -65,7 +65,7 @@ const scrollbarOfCanvas = new WeakMap<HTMLCanvasElement, Scrollbar>();
 export class Scrollbar {
     static readonly HORIZONTAL = 1;
     private static readonly HMARGIN    = 2;
-    private static readonly SCROLLHEIGHT = 14;
+    private static readonly SCROLLHEIGHT = 16;
     private static readonly BARMARGIN  = 3;
 
     element: HTMLCanvasElement;
@@ -80,6 +80,9 @@ export class Scrollbar {
     attachedElm: any = null;
     private vpw: number;
     private retriedDetached = false;
+    // the step button (-1 left, +1 right, 0 none) under the mouse, and whether it's pressed
+    private hoverButton = 0;
+    private pressedButton = 0;
 
     constructor(orientation: number, value: number, visible: number, min: number, max: number,
                 cmd?: () => void, elm?: any) {
@@ -95,7 +98,8 @@ export class Scrollbar {
         scrollbarOfCanvas.set(can, this);
         can.width  = this.vpw;
         can.height = Scrollbar.SCROLLHEIGHT;
-        can.style.width   = this.vpw + 'px';
+        // as wide as the sidebar's content (see draw(), which then measures it)
+        can.style.width   = '100%';
         can.style.height  = Scrollbar.SCROLLHEIGHT + 'px';
         can.style.display = 'block';
         can.style.cursor  = 'default';
@@ -108,15 +112,21 @@ export class Scrollbar {
 
         can.addEventListener('mousedown', (e) => {
             e.preventDefault();
+            this.pressedButton = this.buttonAt(e.offsetX);
             this.doMouseDown(e.offsetX, true);
         });
         can.addEventListener('mousemove', (e) => {
             e.preventDefault();
+            this.setHoverButton(this.dragging ? 0 : this.buttonAt(e.offsetX));
             if (this.dragging && e.buttons === 0) { this.dragging = false; return; }
             this.doMouseMove(e.offsetX);
         });
         can.addEventListener('mouseup', (e) => {
             e.preventDefault();
+            if (this.pressedButton !== 0) {
+                this.pressedButton = 0;
+                this.draw();
+            }
             if (this.enabled && this.dragging) {
                 this.val = this.calcValueFromPos(e.offsetX);
                 this.dragging = false;
@@ -125,6 +135,8 @@ export class Scrollbar {
             }
         });
         can.addEventListener('mouseout', () => {
+            this.pressedButton = 0;
+            this.setHoverButton(0);
             if (this.dragging) return;
             if (this.enabled && this.attachedElm?.isMouseElm())
                 CirSim.theApp.mouse.setMouseElm(null);
@@ -187,6 +199,20 @@ export class Scrollbar {
         if (this.command) this.command();
     }
 
+    // which step button is at x: -1 (left), +1 (right), or 0 (the track)
+    private buttonAt(x: number): number {
+        if (!this.enabled) return 0;
+        const edge = Scrollbar.HMARGIN + Scrollbar.SCROLLHEIGHT;
+        return x < edge ? -1 : x > this.vpw - edge ? 1 : 0;
+    }
+
+    private setHoverButton(b: number): void {
+        if (b === this.hoverButton) return;
+        this.hoverButton = b;
+        this.element.style.cursor = b !== 0 ? 'pointer' : 'default';
+        this.draw();
+    }
+
     private doMouseMove(x: number): void {
         if (!this.enabled || !this.dragging) return;
         this.val = this.calcValueFromPos(x);
@@ -222,7 +248,6 @@ export class Scrollbar {
 
     draw(): void {
         const g = this.g;
-        const vpw = this.vpw;
         const sh  = Scrollbar.SCROLLHEIGHT;
         const hm  = Scrollbar.HMARGIN;
         const bm  = Scrollbar.BARMARGIN;
@@ -241,9 +266,15 @@ export class Scrollbar {
         const css = getComputedStyle(this.element);
         const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
 
+        // the canvas is as wide as its container; take that width (the mouse handlers use it too)
+        if (this.element.clientWidth > 0)
+            this.vpw = this.element.clientWidth;
+
+        const vpw = this.vpw;
+
         // match the backing store to the screen's pixel density, so the slider stays sharp
         const dpr = window.devicePixelRatio || 1;
-        if (this.element.width !== Math.round(vpw * dpr)) {
+        if (this.element.width !== Math.round(vpw * dpr) || this.element.height !== Math.round(sh * dpr)) {
             this.element.width  = Math.round(vpw * dpr);
             this.element.height = Math.round(sh * dpr);
         }
@@ -252,19 +283,33 @@ export class Scrollbar {
         // transparent background: the sidebar shows through
         g.clearRect(0, 0, vpw, sh);
 
-        g.strokeStyle = this.enabled ? color('--slider-arrow', '#57606a') : color('--slider-disabled', '#c4cad2');
-        g.lineWidth = 1.0;
-
-        // left arrow
-        g.beginPath();
-        g.moveTo(hm + sh - 3, 0);
-        g.lineTo(hm, sh / 2);
-        g.lineTo(hm + sh - 3, sh);
-        // right arrow
-        g.moveTo(vpw - hm - sh + 3, 0);
-        g.lineTo(vpw - hm, sh / 2);
-        g.lineTo(vpw - hm - sh + 3, sh);
-        g.stroke();
+        // step buttons: a chevron centered in each end's click area (see buttonAt), on a
+        // rounded background while hovered or pressed. The one that can't step any further
+        // (value at min or max) is dimmed.
+        const edge = hm + sh;
+        for (const dir of [-1, 1]) {
+            const cx = dir < 0 ? edge / 2 : vpw - edge / 2;
+            if (this.enabled && (this.hoverButton === dir || this.pressedButton === dir)) {
+                g.fillStyle = this.pressedButton === dir
+                    ? color('--slider-button-active', '#d5dae1') : color('--slider-button-hover', '#e7ebf0');
+                g.beginPath();
+                g.roundRect(cx - 7, 0, 14, sh, 4);
+                g.fill();
+            }
+            const atEnd = dir < 0 ? this.val <= this.min : this.val >= this.max;
+            g.strokeStyle = this.enabled && !atEnd
+                ? color('--slider-arrow', '#57606a') : color('--slider-disabled', '#c4cad2');
+            g.lineWidth = 1.75;
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            const w = 2.25, h = 3.75;   // half width and half height of the chevron
+            g.beginPath();
+            g.moveTo(cx - dir * w + dir * 0.5, sh / 2 - h);
+            g.lineTo(cx + dir * w + dir * 0.5, sh / 2);
+            g.lineTo(cx - dir * w + dir * 0.5, sh / 2 + h);
+            g.stroke();
+        }
+        g.lineJoin = 'miter';
 
         if (this.enabled) {
             // track
@@ -686,10 +731,9 @@ export class UIManager {
         // the collapsed layout shows a labelled button instead of a bare burger glyph
         topPanelCheckboxLabel.textContent = Locale.LS("Menu");
 
-        // make buttons side by side if there's room
-        this.buttonPanel = (UIManager.VERTICALPANELWIDTH === 166)
-            ? Object.assign(document.createElement('div'), { style: { display: 'flex', flexDirection: 'row' } })
-            : Object.assign(document.createElement('div'), { style: { display: 'flex', flexDirection: 'column' } });
+        // Reset and Run/Stop: side by side if there's room (layout: .sidebarButtons in style.css)
+        this.buttonPanel = document.createElement('div');
+        this.buttonPanel.className = 'sidebarButtons';
 
         this.menus.pasteItem.setEnabled(false);
 
@@ -902,17 +946,17 @@ export class UIManager {
 
         l = document.createElement('div');
         l.textContent = Locale.LS("Current Circuit:");
-        l.className = 'topSpace';
+        l.className = 'topSpace sidebarSection';
         this.verticalPanel.appendChild(l);
 
         this.titleLabel = document.createElement('div');
+        this.titleLabel.className = 'sidebarCircuitTitle';
         this.titleLabel.textContent = "Label";
         this.verticalPanel.appendChild(this.titleLabel);
 
         this.iFrame = document.createElement('iframe');
         this.iFrame.src = 'iframe.html';
-        this.iFrame.style.width = UIManager.VERTICALPANELWIDTH + 'px';
-        this.iFrame.style.height = '100px';
+        this.iFrame.style.width = '100%';   // height: style.css (the rest of the sidebar)
         this.iFrame.scrolling = 'no';
         this.verticalPanel.appendChild(this.iFrame);
 
@@ -2262,18 +2306,8 @@ export class UIManager {
     setiFrameHeight(): void {
         if (this.iFrame == null)
             return;
-        let cumheight = 0;
-        const children = Array.from(this.verticalPanel.children) as HTMLElement[];
-        for (const child of children) {
-            if (child === this.iFrame) break;
-            if (this.loadFileInput && child === this.loadFileInput.element) continue;
-            cumheight += child.offsetHeight;
-            if (child.className.includes('topSpace'))
-                cumheight += 12;
-        }
-        let ih = window.innerHeight - (this.hideMenu ? 0 : UIManager.MENUBARHEIGHT) - cumheight;
-        if (ih < 0) ih = 0;
-        this.iFrame.style.height = ih + 'px';
+        // nothing to do: the frame takes the rest of the sidebar's height by itself, as the
+        // sidebar is a flex column (see .verticalPanel in style.css)
     }
 
     setColors(positiveColor: string | null, negativeColor: string | null,
