@@ -177,6 +177,8 @@ export class Locale {
             lang = "zh-tw";
         else
             lang = lang.replace(/-.*/, "");
+        // tell the browser which language the UI is in (hyphenation, screen readers)
+        document.documentElement.lang = lang;
 
         // locale_en.txt is the base layer: it holds the language-neutral search
         // abbreviations ("gnd", "vcc", "dff"), so they work in every locale.

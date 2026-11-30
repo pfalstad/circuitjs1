@@ -87,7 +87,7 @@ export class EditDialog extends Dialog {
 
         // Error label
         this.errorLabel = document.createElement("div");
-        this.errorLabel.style.color = "red";
+        this.errorLabel.className = "errorText";
         this.errorLabel.style.display = "none";
         this.mainPanel.appendChild(this.errorLabel);
 
