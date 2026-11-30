@@ -1818,11 +1818,27 @@ export class MouseManager {
 
     zoomCircuit(dy: number, fromKeyboard: boolean = false): void {
 	const oldScale = this.sim.transform[0];
+	// multiplicative, so each step is the same relative change at any zoom level
+	// (about the same as the old additive steps at scale 1)
 	const val = dy * 0.01;
-	let newScale = Math.max(oldScale + val, 0.2);
+	// never push the scale up when zooming out (e.g. if already below the limit after centering)
+	let newScale = Math.max(oldScale * Math.exp(val), Math.min(this.getMinZoom(), oldScale));
 	newScale = Math.min(newScale, 2.5);
 	if (newScale === oldScale) return;
 	this.setCircuitScale(newScale, fromKeyboard);
+    }
+
+    static readonly ZOOM_MIN = 0.2;
+
+    // smallest allowed zoom: normally ZOOM_MIN, but a big circuit can zoom out until it
+    // takes up about half the screen
+    private getMinZoom(): number {
+	const bounds = this.ui.getCircuitBounds();
+	if (bounds == null)
+	    return MouseManager.ZOOM_MIN;
+	const area = this.sim.circuitArea;
+	const fit = Math.min(area.width / (bounds.width + 140), area.height / (bounds.height + 100));
+	return Math.min(MouseManager.ZOOM_MIN, fit * 0.5);
     }
 
     setCircuitScale(newScale: number, fromKeyboard: boolean = false): void {
