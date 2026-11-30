@@ -18,6 +18,7 @@
 */
 
 import { CircuitElm } from "./CircuitElm";
+import { measureFrequency } from "./FrequencyMeter";
 import { Graphics } from "./Graphics";
 import { Locale } from "./Locale";
 import { ScopeDataIterator } from "./ScopeDataIterator";
@@ -172,44 +173,16 @@ export class ScopeOverlays {
     }
 
     drawFrequency(g: Graphics): void {
-        const plot = this.scope.visiblePlots[0];
-        const sdi = this.makeSdi(plot);
-        let avg = 0;
-        for (const i of sdi)
-            avg += sdi.getMin() + sdi.getMax();
-        avg /= sdi.validCount * 2;
-        let state = 0;
-        const thresh = avg * .05;
-        let oi = 0;
-        let avperiod = 0;
-        let periodct = -1;
-        let avperiod2 = 0;
-        for (const i of sdi) {
-            const q = sdi.getMax() - avg;
-            const os = state;
-            if (q < thresh)
-                state = 1;
-            else if (q > -thresh)
-                state = 2;
-            if (state === 2 && os === 1) {
-                const pd = i - oi;
-                oi = i;
-                if (pd < 12)
-                    continue;
-                if (periodct >= 0) {
-                    avperiod  += pd;
-                    avperiod2 += pd * pd;
-                }
-                periodct++;
-            }
-        }
-        avperiod  /= periodct;
-        avperiod2 /= periodct;
-        const periodstd = Math.sqrt(avperiod2 - avperiod * avperiod);
-        const freq = 1 / (avperiod * this.scope.sim.maxTimeStep * this.scope.speed);
-        if (periodct < 1 || periodstd > 2 || !isFinite(freq))
+        // measure on the middle of each column's min/max range, one column per
+        // speed * maxTimeStep seconds; hide the readout if the periods are irregular
+        const sdi = this.makeSdi(this.scope.visiblePlots[0]);
+        const values: number[] = [];
+        for (const _ of sdi)
+            values.push((sdi.getMin() + sdi.getMax()) * .5);
+        const m = measureFrequency(values, this.scope.sim.maxTimeStep * this.scope.speed);
+        if (m == null || m.jitter > .05 || !isFinite(m.frequency))
             return;
-        this.drawInfoText(g, CircuitElm.getUnitText(freq, "Hz"));
+        this.drawInfoText(g, CircuitElm.getUnitText(m.frequency, "Hz"));
     }
 
     drawElmInfo(g: Graphics): void {
