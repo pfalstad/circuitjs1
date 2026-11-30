@@ -40,6 +40,8 @@
     --slider-thumb-border: #57606a;
     --slider-arrow: #57606a;
     --slider-disabled: #c4cad2;
+    --slider-button-hover: #e7ebf0;
+    --slider-button-active: #d5dae1;
 }
 
 /* Dark palette, used when the system is dark (unless the light theme is picked) and when the
@@ -73,6 +75,8 @@
         --slider-thumb-border: #1b1d21;
         --slider-arrow: #a2a9b3;
         --slider-disabled: #4a5059;
+        --slider-button-hover: #3a3f47;
+        --slider-button-active: #4d535d;
     }
 }
 :root[data-theme="dark"] {
@@ -103,6 +107,8 @@
     --slider-thumb-border: #1b1d21;
     --slider-arrow: #a2a9b3;
     --slider-disabled: #4a5059;
+    --slider-button-hover: #3a3f47;
+    --slider-button-active: #4d535d;
 }
 
 html, body {

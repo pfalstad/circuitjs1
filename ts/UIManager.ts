@@ -80,6 +80,9 @@ export class Scrollbar {
     attachedElm: any = null;
     private vpw: number;
     private retriedDetached = false;
+    // the step button (-1 left, +1 right, 0 none) under the mouse, and whether it's pressed
+    private hoverButton = 0;
+    private pressedButton = 0;
 
     constructor(orientation: number, value: number, visible: number, min: number, max: number,
                 cmd?: () => void, elm?: any) {
@@ -108,15 +111,21 @@ export class Scrollbar {
 
         can.addEventListener('mousedown', (e) => {
             e.preventDefault();
+            this.pressedButton = this.buttonAt(e.offsetX);
             this.doMouseDown(e.offsetX, true);
         });
         can.addEventListener('mousemove', (e) => {
             e.preventDefault();
+            this.setHoverButton(this.dragging ? 0 : this.buttonAt(e.offsetX));
             if (this.dragging && e.buttons === 0) { this.dragging = false; return; }
             this.doMouseMove(e.offsetX);
         });
         can.addEventListener('mouseup', (e) => {
             e.preventDefault();
+            if (this.pressedButton !== 0) {
+                this.pressedButton = 0;
+                this.draw();
+            }
             if (this.enabled && this.dragging) {
                 this.val = this.calcValueFromPos(e.offsetX);
                 this.dragging = false;
@@ -125,6 +134,8 @@ export class Scrollbar {
             }
         });
         can.addEventListener('mouseout', () => {
+            this.pressedButton = 0;
+            this.setHoverButton(0);
             if (this.dragging) return;
             if (this.enabled && this.attachedElm?.isMouseElm())
                 CirSim.theApp.mouse.setMouseElm(null);
@@ -185,6 +196,20 @@ export class Scrollbar {
         }
         this.draw();
         if (this.command) this.command();
+    }
+
+    // which step button is at x: -1 (left), +1 (right), or 0 (the track)
+    private buttonAt(x: number): number {
+        if (!this.enabled) return 0;
+        const edge = Scrollbar.HMARGIN + Scrollbar.SCROLLHEIGHT;
+        return x < edge ? -1 : x > this.vpw - edge ? 1 : 0;
+    }
+
+    private setHoverButton(b: number): void {
+        if (b === this.hoverButton) return;
+        this.hoverButton = b;
+        this.element.style.cursor = b !== 0 ? 'pointer' : 'default';
+        this.draw();
     }
 
     private doMouseMove(x: number): void {
@@ -252,19 +277,33 @@ export class Scrollbar {
         // transparent background: the sidebar shows through
         g.clearRect(0, 0, vpw, sh);
 
-        g.strokeStyle = this.enabled ? color('--slider-arrow', '#57606a') : color('--slider-disabled', '#c4cad2');
-        g.lineWidth = 1.0;
-
-        // left arrow
-        g.beginPath();
-        g.moveTo(hm + sh - 3, 0);
-        g.lineTo(hm, sh / 2);
-        g.lineTo(hm + sh - 3, sh);
-        // right arrow
-        g.moveTo(vpw - hm - sh + 3, 0);
-        g.lineTo(vpw - hm, sh / 2);
-        g.lineTo(vpw - hm - sh + 3, sh);
-        g.stroke();
+        // step buttons: a chevron centered in each end's click area (see buttonAt), on a
+        // rounded background while hovered or pressed. The one that can't step any further
+        // (value at min or max) is dimmed.
+        const edge = hm + sh;
+        for (const dir of [-1, 1]) {
+            const cx = dir < 0 ? edge / 2 : vpw - edge / 2;
+            if (this.enabled && (this.hoverButton === dir || this.pressedButton === dir)) {
+                g.fillStyle = this.pressedButton === dir
+                    ? color('--slider-button-active', '#d5dae1') : color('--slider-button-hover', '#e7ebf0');
+                g.beginPath();
+                g.roundRect(cx - 7, 0, 14, sh, 4);
+                g.fill();
+            }
+            const atEnd = dir < 0 ? this.val <= this.min : this.val >= this.max;
+            g.strokeStyle = this.enabled && !atEnd
+                ? color('--slider-arrow', '#57606a') : color('--slider-disabled', '#c4cad2');
+            g.lineWidth = 1.75;
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            const w = 2.25, h = 3.75;   // half width and half height of the chevron
+            g.beginPath();
+            g.moveTo(cx - dir * w + dir * 0.5, sh / 2 - h);
+            g.lineTo(cx + dir * w + dir * 0.5, sh / 2);
+            g.lineTo(cx - dir * w + dir * 0.5, sh / 2 + h);
+            g.stroke();
+        }
+        g.lineJoin = 'miter';
 
         if (this.enabled) {
             // track
