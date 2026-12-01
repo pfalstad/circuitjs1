@@ -14,7 +14,7 @@ and set the voltage of external voltage nodes.
 <p>
 <code>sim.measureFrequency(values, times)</code> measures the frequency of samples you collected
 (for example in <code>ontimestep</code>) the same way the scope's frequency readout does: from rising
-crossings of the mean, interpolated between samples. <code>times</code> is an array of sample times or
+crossings of the middle of their range, interpolated between samples. <code>times</code> is an array of sample times or
 the time between samples. It returns <code>{frequency, cycles, jitter}</code>, or null for less than one period.
 <p>
 <button onclick="sim.setSimRunning(true)">Start</button>

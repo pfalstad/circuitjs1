@@ -27,12 +27,14 @@ export interface FrequencyMeasurement {
 }
 
 /**
- * Measures the frequency of a sampled waveform from its rising crossings of the mean.
+ * Measures the frequency of a sampled waveform from its rising crossings of the middle
+ * of its range, (min + max) / 2. (Not the mean: for narrow pulses the mean sits close to
+ * the low level.)
  *
- * A crossing counts only after the signal has gone below mean - hysteresis and then
- * above mean + hysteresis (hysteresis = 10 % of peak-to-peak), so noise around the mean
+ * A crossing counts only after the signal has gone below mid - hysteresis and then
+ * above mid + hysteresis (hysteresis = 10 % of peak-to-peak), so noise around the middle
  * doesn't add crossings, and a step that never dips below that band (like the jump at a
- * reset) doesn't either. The crossing time is where the signal passes the mean itself,
+ * reset) doesn't either. The crossing time is where the signal passes the middle itself,
  * interpolated linearly between samples, so the result isn't limited to whole samples.
  *
  * @param values the samples
@@ -44,32 +46,31 @@ export function measureFrequency(values: ArrayLike<number>, times: ArrayLike<num
     if (n < 3)
         return null;
     const timeAt = typeof times === "number" ? (i: number) => i * times : (i: number) => times[i];
-    let min = Infinity, max = -Infinity, sum = 0;
+    let min = Infinity, max = -Infinity;
     for (let i = 0; i < n; i++) {
         const v = values[i];
         if (!isFinite(v))
             return null;
         if (v < min) min = v;
         if (v > max) max = v;
-        sum += v;
     }
     const pp = max - min;
     if (!(pp > 1e-12 * Math.max(Math.abs(max), Math.abs(min), 1e-300)))
         return null;
-    const mean = sum / n;
+    const mid = (min + max) / 2;
     const hyst = pp * 0.1;
     const crossings: number[] = [];
     let armed = false;
     let cross = NaN;
     for (let i = 0; i < n; i++) {
         const v = values[i];
-        if (i > 0 && values[i - 1] < mean && v >= mean) {
+        if (i > 0 && values[i - 1] < mid && v >= mid) {
             const t0 = timeAt(i - 1);
-            cross = t0 + (mean - values[i - 1]) / (v - values[i - 1]) * (timeAt(i) - t0);
+            cross = t0 + (mid - values[i - 1]) / (v - values[i - 1]) * (timeAt(i) - t0);
         }
-        if (v < mean - hyst)
+        if (v < mid - hyst)
             armed = true;
-        else if (armed && v > mean + hyst && !isNaN(cross)) {
+        else if (armed && v > mid + hyst && !isNaN(cross)) {
             crossings.push(cross);
             armed = false;
         }

@@ -40,6 +40,18 @@ describe("measureFrequency", () => {
         expect(Math.abs(measureFrequency(v, 1e-4)!.frequency / 50 - 1)).toBeLessThan(2e-3);
     });
 
+    it("measures narrow pulses: a low duty cycle puts the mean close to the low level", () => {
+        // like the 555 low-duty-cycle oscillator; the mean is within 10 % of the low level
+        for (const duty of [0.02, 0.06, 0.5, 0.94, 0.98]) {
+            const f = 640, dt = 2e-5;
+            const v = sample((t) => ((t * f + 0.3) % 1 < duty ? 10 : 0), dt, 2000);
+            const m = measureFrequency(v, dt)!;
+            expect(m, `duty ${duty}`).not.toBeNull();
+            expect(Math.abs(m.frequency / f - 1)).toBeLessThan(2e-3);
+            expect(m.jitter).toBeLessThan(0.05);
+        }
+    });
+
     it("returns null for less than one period or a flat line", () => {
         expect(measureFrequency(sample((t) => Math.sin(t), 0.01, 300), 0.01)).toBeNull();
         expect(measureFrequency([1, 1, 1, 1, 1], 1)).toBeNull();
