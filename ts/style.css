@@ -1,5 +1,116 @@
 /* Ported from circuitjs.html inline <style> and war/circuitjs1/style.css */
 
+/* ---- Theme ----
+   All UI colors come from these variables. The UI follows the system's light/dark setting
+   unless Options->Theme picks one: UIManager.applyTheme() sets data-theme="light"/"dark" on
+   <html>. The circuit canvas has its own colors (Options->White Background). */
+
+:root {
+    color-scheme: light;
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-size-ui: 13px;
+    --radius: 6px;
+    --radius-sm: 4px;
+
+    --bg: #ffffff;              /* page */
+    --bg-chrome: #f6f7f9;       /* menu bar, toolbar, sidebar */
+    --surface: #ffffff;         /* menus, popups, dialogs */
+    --surface-raised: #f0f2f5;  /* buttons */
+    --hover: #e7ebf0;
+    --border: #d5dae1;
+    --border-strong: #b4bcc7;
+    --text: #1f2328;
+    --text-muted: #5b6470;
+    --text-disabled: #a3aab3;
+    --accent: #0969da;
+    --accent-text: #ffffff;
+    --accent-subtle: #dbeafe;
+    --focus-ring: rgba(9, 105, 218, 0.35);
+    --danger: #cf222e;          /* error text */
+    --danger-bg: #cf222e;       /* RUN/Stop while running */
+    --danger-text: #ffffff;
+    --shadow: 0 8px 24px rgba(31, 35, 40, 0.14), 0 1px 3px rgba(31, 35, 40, 0.10);
+    --toast-bg: #24292f;
+    --toast-text: #ffffff;
+
+    /* the sidebar sliders are drawn on canvases (Scrollbar in UIManager.ts) and read these */
+    --slider-track: #d0d6de;
+    --slider-fill: #e5534b;
+    --slider-thumb: #ffffff;
+    --slider-thumb-border: #57606a;
+    --slider-arrow: #57606a;
+    --slider-disabled: #c4cad2;
+    --slider-button-hover: #e7ebf0;
+    --slider-button-active: #d5dae1;
+}
+
+/* Dark palette, used when the system is dark (unless the light theme is picked) and when the
+   dark theme is picked. The two blocks below must stay identical. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #1b1d21;
+        --bg-chrome: #23262b;
+        --surface: #2b2e34;
+        --surface-raised: #33373e;
+        --hover: #3a3f47;
+        --border: #3c4149;
+        --border-strong: #565c66;
+        --text: #e6e8eb;
+        --text-muted: #a2a9b3;
+        --text-disabled: #646b75;
+        --accent: #4c9aff;
+        --accent-text: #0d1117;
+        --accent-subtle: rgba(76, 154, 255, 0.20);
+        --focus-ring: rgba(76, 154, 255, 0.45);
+        --danger: #ff7b72;          /* error text */
+        --danger-bg: #c93c37;       /* RUN/Stop while running */
+        --danger-text: #ffffff;
+        --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+        --toast-bg: #e6e8eb;
+        --toast-text: #1b1d21;
+        --slider-track: #444a53;
+        --slider-fill: #e5534b;
+        --slider-thumb: #e6e8eb;
+        --slider-thumb-border: #1b1d21;
+        --slider-arrow: #a2a9b3;
+        --slider-disabled: #4a5059;
+        --slider-button-hover: #3a3f47;
+        --slider-button-active: #4d535d;
+    }
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #1b1d21;
+    --bg-chrome: #23262b;
+    --surface: #2b2e34;
+    --surface-raised: #33373e;
+    --hover: #3a3f47;
+    --border: #3c4149;
+    --border-strong: #565c66;
+    --text: #e6e8eb;
+    --text-muted: #a2a9b3;
+    --text-disabled: #646b75;
+    --accent: #4c9aff;
+    --accent-text: #0d1117;
+    --accent-subtle: rgba(76, 154, 255, 0.20);
+    --focus-ring: rgba(76, 154, 255, 0.45);
+    --danger: #ff7b72;          /* error text */
+    --danger-bg: #c93c37;       /* RUN/Stop while running */
+    --danger-text: #ffffff;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
+    --toast-bg: #e6e8eb;
+    --toast-text: #1b1d21;
+    --slider-track: #444a53;
+    --slider-fill: #e5534b;
+    --slider-thumb: #e6e8eb;
+    --slider-thumb-border: #1b1d21;
+    --slider-arrow: #a2a9b3;
+    --slider-disabled: #4a5059;
+    --slider-button-hover: #3a3f47;
+    --slider-button-active: #4d535d;
+}
+
 html, body {
     margin: 0;
     padding: 0;
@@ -8,15 +119,89 @@ html, body {
     overflow: hidden;
 }
 
-body, table td, select, button {
-    font-family: Arial Unicode MS, Arial, sans-serif;
-    font-size: small;
+body {
+    background: var(--bg);
+    color: var(--text);
+}
+
+body, table td, select, button, input, textarea {
+    font-family: var(--font-ui);
+    font-size: var(--font-size-ui);
+}
+
+/* ---- Form controls ---- */
+
+button {
+    color: var(--text);
+    background: var(--surface-raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 3px 10px;
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    background: var(--hover);
+    border-color: var(--border-strong);
+}
+
+button:disabled {
+    color: var(--text-disabled);
+    cursor: default;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+select, textarea {
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    padding: 3px 6px;
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+input[type="checkbox"], input[type="radio"], input[type="range"], progress {
+    accent-color: var(--accent);
+}
+
+a {
+    color: var(--accent);
+}
+
+/* ---- Dialogs (Dialog.ts) ---- */
+
+dialog.circuitDialog {
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    padding: 14px 16px;
+}
+
+dialog.circuitDialog::backdrop {
+    background: transparent;
+}
+
+hr {
+    border: none;
+    border-top: 1px solid var(--border);
+}
+
+/* !important: also wins over the color of the input rule above */
+.errorText {
+    color: var(--danger) !important;
 }
 
 /* ---- Utility classes (from circuitjs.html) ---- */
 
 .disabled {
-    color: lightgray;
+    color: var(--text-disabled);
 }
 
 .topSpace {
@@ -46,33 +231,23 @@ body, table td, select, button {
 
 /* ---- Buttons (from circuitjs.html) ---- */
 
-.topButton {
+.topButton, .topButton-red {
     margin-top: 5px;
     margin-bottom: 5px;
     margin-left: 5px;
-    padding: 5px 7px;
-    text-decoration: none;
-    cursor: pointer;
-    font-size: small;
-    background-color: #e7e7e7;
-    border: 1px solid #bbb;
-    border-bottom: 1px solid #a0a0a0;
-    border-radius: 3px;
+    padding: 5px 9px;
 }
 
 .topButton-red {
-    margin-top: 5px;
-    margin-bottom: 5px;
-    margin-left: 5px;
-    padding: 5px 7px;
-    text-decoration: none;
-    color: #ffffff;
-    cursor: pointer;
-    font-size: small;
-    background-color: #ff0000;
-    border: 1px solid #bbb;
-    border-bottom: 1px solid #a0a0a0;
-    border-radius: 3px;
+    color: var(--danger-text);
+    background: var(--danger-bg);
+    border-color: var(--danger-bg);
+}
+
+.topButton-red:hover:not(:disabled) {
+    background: var(--danger-bg);
+    border-color: var(--danger-bg);
+    filter: brightness(1.1);
 }
 
 /* expand/collapse button used in scope/subcircuit panels */
@@ -87,8 +262,8 @@ body, table td, select, button {
     height: 15px;
     padding: 0 0 1px 0;
     margin-bottom: 1px;
-    background: gray;
-    color: white;
+    background: var(--text-muted);
+    color: var(--bg);
 }
 
 .radioPanel label {
@@ -104,8 +279,8 @@ body, table td, select, button {
 
 /* Inner bar fills the wrapper absolutely, matching Java's gwt-MenuBar-horizontal */
 .gwt-MenuBar-horizontal {
-    background: #e3e8f3 url(images/hborder.png) repeat-x 0px -2003px;
-    border: 1px solid #e0e0e0;
+    background: var(--bg-chrome);
+    border-bottom: 1px solid var(--border);
 }
 
 .gwt-MenuBar-horizontal table {
@@ -116,17 +291,18 @@ body, table td, select, button {
 td.gwt-MenuItem {
     position: relative;
     padding: 5px 10px;
-    vertical-align: bottom;
-    color: #000;
-    font-weight: bold;
+    vertical-align: middle;
+    color: var(--text);
+    font-weight: 500;
     cursor: default;
     white-space: nowrap;
-    font-size: 12px !important;
-    font-family: Arial Unicode MS, Arial, sans-serif;
+    font-size: var(--font-size-ui) !important;
+    font-family: var(--font-ui);
+    border-radius: var(--radius-sm);
 }
 
 td.gwt-MenuItem.open {
-    background: #c8d8f8;
+    background: var(--hover);
 }
 
 /* Real :hover only, scoped to devices that have genuine hover (a mouse) -- on touch,
@@ -135,7 +311,7 @@ td.gwt-MenuItem.open {
    indefinitely. Touch relies solely on the .open class, toggled explicitly in Menus.ts. */
 @media (hover: hover) {
     td.gwt-MenuItem:hover {
-        background: #c8d8f8;
+        background: var(--hover);
     }
 }
 
@@ -146,13 +322,16 @@ td.gwt-MenuItem.open {
     top: 100%;
     left: 0;
     z-index: 100;
-    background: #f8f8f8;
-    border: 1px solid #bbb;
-    box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
     min-width: 180px;
     list-style: none;
     margin: 0;
-    padding: 2px 0;
+    padding: 4px;
+    font-weight: normal;
 }
 
 td.gwt-MenuItem.open > .menuDropdown {
@@ -178,7 +357,7 @@ td.gwt-MenuItem.open > .menuDropdown {
 }
 
 .hasSubmenu.open {
-    background: #c8d8f8;
+    background: var(--hover);
 }
 
 /* disabled items (e.g. "Add to Existing Scope") never open their submenu */
@@ -193,7 +372,7 @@ td.gwt-MenuItem.open > .menuDropdown {
 
     /* Keep submenu open when the mouse moves from the arrow into the submenu */
     .hasSubmenu:hover {
-        background: #c8d8f8;
+        background: var(--hover);
     }
 }
 
@@ -206,19 +385,20 @@ td.gwt-MenuItem.open > .menuDropdown {
 .menuItem {
     display: flex;
     align-items: center;
-    padding: 3px 6px;
+    padding: 4px 8px 4px 4px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
-    font-size: small;
+    font-size: var(--font-size-ui);
     white-space: nowrap;
 }
 
 .menuItem:hover {
-    background: #c8d8f8;
+    background: var(--hover);
 }
 
 .menuItem.menuItemDisabled,
 .menuItem.menuItemDisabled:hover {
-    color: #aaa;
+    color: var(--text-disabled);
     background: none;
     cursor: default;
 }
@@ -226,24 +406,25 @@ td.gwt-MenuItem.open > .menuDropdown {
 /* Horizontal divider between menu groups */
 .menuSeparator {
     height: 1px;
-    background: #ccc;
-    margin: 3px 0;
+    background: var(--border);
+    margin: 4px 0;
 }
 
 /* Check-mark column — always rendered, visibility toggled */
 .checkMark {
     display: inline-block;
-    width: 14px;
+    width: 16px;
     text-align: center;
     font-size: 11px;
     flex-shrink: 0;
+    color: var(--accent);
 }
 
 /* Keyboard shortcut hint shown on the right side of an item */
 .shortcutHint {
     margin-left: auto;
     padding-left: 20px;
-    color: #666;
+    color: var(--text-muted);
     font-size: 11px;
 }
 
@@ -252,12 +433,13 @@ td.gwt-MenuItem.open > .menuDropdown {
     margin-left: auto;
     padding-left: 8px;
     font-size: 10px;
+    color: var(--text-muted);
 }
 
 /* Sub-heading row (non-clickable category label inside a menu) */
 .menuSubhead {
-    padding: 2px 6px;
-    color: #555;
+    padding: 4px 6px 2px;
+    color: var(--text-muted);
     font-size: 11px;
     font-weight: bold;
     cursor: default;
@@ -267,12 +449,14 @@ td.gwt-MenuItem.open > .menuDropdown {
 .elmContextMenu {
     position: absolute;
     z-index: 200;
-    background: #f8f8f8;
-    border: 1px solid #bbb;
-    box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
     list-style: none;
     margin: 0;
-    padding: 2px 0;
+    padding: 4px;
     min-width: 160px;
 }
 
@@ -281,9 +465,11 @@ td.gwt-MenuItem.open > .menuDropdown {
 .scrollValuePopup {
     position: fixed;
     z-index: 200;
-    background: #f8f8f8;
-    border: 1px solid #bbb;
-    box-shadow: 2px 2px 5px rgba(0,0,0,0.2);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
     padding: 4px 8px;
     text-align: center;
     font-size: small;
@@ -298,17 +484,17 @@ td.gwt-MenuItem.open > .menuDropdown {
 .scrollValuePopup-label.selected {
     font-size: 1.3em;
     font-weight: 700;
-    border-top: 1px solid black;
-    border-bottom: 1px solid black;
+    border-top: 1px solid var(--text);
+    border-bottom: 1px solid var(--text);
 }
 
 .scrollValuePopup-label.off1 {
-    color: darkgray;
+    color: var(--text-muted);
 }
 
 .scrollValuePopup-label.off2 {
     font-size: 0.8em;
-    color: lightgray;
+    color: var(--text-disabled);
 }
 
 /* ---- Layout panels ---- */
@@ -316,12 +502,103 @@ td.gwt-MenuItem.open > .menuDropdown {
 .verticalPanel {
     overflow-y: auto;
     flex-shrink: 0;
+    background: var(--bg-chrome);
+    border-left: 1px solid var(--border);
+    box-sizing: border-box;
+    /* long labels ("Simulationsgeschwindigkeit") wrap instead of running off the edge */
+    hyphens: auto;
+    overflow-wrap: break-word;
 }
 
-/* iFrame inside sidebar (component info panel) */
+/* The sidebar's content: buttons, then labeled sliders in groups. Labels are small and muted,
+   with room above them; each slider sits right under its label. */
+.verticalPanel {
+    padding: 10px 10px 0;
+    /* a column, so the component info frame at the bottom can take the height that's left */
+    display: flex;
+    flex-direction: column;
+}
+
+.verticalPanel > * {
+    flex-shrink: 0;
+}
+
+.sidebarButtons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 4px;
+}
+
+.sidebarButtons > .topButton, .sidebarButtons > .topButton-red {
+    margin: 0;
+    flex: 1 0 auto;
+    padding: 5px 6px;
+    white-space: nowrap;
+}
+
+.verticalPanel .topSpace {
+    margin-top: 12px;
+    margin-bottom: 4px;
+    font-size: 12px;
+    line-height: 1.3;
+    color: var(--text-muted);
+}
+
+.verticalPanel .topSpace.disabled {
+    color: var(--text-disabled);
+}
+
+/* "Current Circuit:" starts the circuit's own section: its title, then its sliders */
+.verticalPanel .sidebarSection {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+}
+
+.sidebarCircuitTitle {
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text);
+}
+
+/* iFrame inside sidebar (component info panel). Its page has no color scheme of its own;
+   giving the frame the light scheme keeps the browser from painting an opaque white
+   backdrop behind it in dark mode (it does that when the two schemes differ). */
 .verticalPanel iframe {
     border: 0;
     display: block;
+    color-scheme: light;
+    /* the height that's left in the sidebar, or none if its content is taller */
+    flex: 1 0 0;
+    min-height: 0;
+}
+
+/* the handle on the sidebar's left edge (UIManager.createSidebarResizer): an invisible strip
+   that shows a line in the accent color while hovered or dragged */
+.sidebarResizer {
+    position: absolute;
+    bottom: 0;
+    width: 7px;
+    margin-right: -4px;   /* centered on the sidebar's edge */
+    z-index: 5;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.sidebarResizer::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    width: 3px;
+    background: transparent;
+    transition: background 0.15s;
+}
+
+.sidebarResizer:hover::after, .sidebarResizer.dragging::after {
+    background: var(--accent);
 }
 
 /* ---- Mobile hamburger triggers (hidden on desktop) ---- */
@@ -342,7 +619,8 @@ td.gwt-MenuItem.open > .menuDropdown {
     .triggerLabel {
         display: initial;
         border-radius: 10px 0 0 10px;
-        background: white;
+        background: var(--bg-chrome);
+        color: var(--text);
         width: 20px;
         height: 50px;
         position: absolute;
@@ -419,7 +697,7 @@ td.gwt-MenuItem.open > .menuDropdown {
         text-align: center;
         top: 30px;
         left: 0;
-        background: white;
+        background: var(--bg-chrome);
         z-index: 3;
     }
     .toptrigger:checked ~ div > .gwt-MenuBar-horizontal > table {
@@ -467,8 +745,9 @@ td.gwt-MenuItem.open > .menuDropdown {
         flex-basis: 100%;
         box-shadow: none;
         border: none;
-        border-top: 1px solid #ccc;
-        background: #eef;
+        border-top: 1px solid var(--border);
+        border-radius: 0;
+        background: var(--bg-chrome);
     }
     /* indent each nesting level: with inline expansion the depth is otherwise only
        visible through the tinted background */
@@ -484,15 +763,26 @@ td.gwt-MenuItem.open > .menuDropdown {
         right: var(--vpanel-width, 128px);
     }
 
+    /* the sidebar slides in and out at fixed widths here */
+    .sidebarResizer {
+        display: none;
+    }
+
     /* sidebar panel: collapsed by default, expands on trigger:checked */
+    .trigger:not(:checked) ~ .verticalPanel {
+        padding-left: 0;
+        padding-right: 0;
+        border-left: 0;
+    }
     .verticalPanel {
         width: 0 !important;
-        background: white;
+        background: var(--bg-chrome);
         z-index: 1;
         transition: width 1s;
         overflow: hidden;
     }
-    /* --vpanel-width comes from UIManager (clamped 128..166px): the panel's contents are
+    /* --vpanel-width comes from UIManager (128..166px, or the width the user dragged the
+       sidebar to on a bigger screen, at most half the window): the panel's contents are
        built for that width, so a hardcoded 128px clipped the sliders and labels on wider
        phones in landscape (where the computed width is 166px) */
     .trigger:checked ~ .verticalPanel {
@@ -508,22 +798,62 @@ td.gwt-MenuItem.open > .menuDropdown {
     }
 }
 
+/* The sidebar hidden on a big screen by dragging its edge (UIManager.setSidebarCollapsed):
+   the phone layout's collapsed sidebar and its tab, from the media query above. Clicking the
+   tab brings the sidebar back docked rather than as a drawer. */
+html.sidebarCollapsed .triggerLabel {
+    display: initial;
+    border-radius: 10px 0 0 10px;
+    background: var(--bg-chrome);
+    color: var(--text);
+    width: 20px;
+    height: 50px;
+    position: absolute;
+    top: 50px;
+    right: 0;
+    z-index: 1;
+    cursor: pointer;
+}
+html.sidebarCollapsed .triggerLabel::before {
+    content: "‖";
+    font-size: 32px;
+    padding-left: 3px;
+    position: absolute;
+    padding-top: 5px;
+}
+html.sidebarCollapsed .trigger:not(:checked) ~ .verticalPanel {
+    width: 0 !important;
+    padding-left: 0;
+    padding-right: 0;
+    border-left: 0;
+    overflow: hidden;
+}
+html.sidebarCollapsed .mainToolbar, html.sidebarCollapsed .canvasWrapper {
+    right: 0 !important;
+}
+html.sidebarCollapsed .canvasWrapper {
+    width: 100% !important;
+}
+/* the edge follows the drag to the window's edge, and goes once the drag ends */
+html.sidebarCollapsed .sidebarResizer {
+    right: 0 !important;
+}
+html.sidebarCollapsed .sidebarResizer:not(.dragging) {
+    display: none;
+}
+
 /* ---- Scope Properties Dialog channel buttons ---- */
 
 .chbut {
     padding: 2px 6px;
-    font-size: small;
     cursor: pointer;
-    border: 1px solid #aaa;
-    background: #e7e7e7;
-    border-radius: 3px;
 }
 
-.chbut-black { color: #000; }
+.chbut-black { color: #000; background: #e7e7e7; }
 .chbut-white { color: #fff; background: #555; }
 
 .chbut.chsel {
-    outline: 2px solid #4488ff;
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
 }
 
@@ -540,10 +870,12 @@ td.gwt-MenuItem.open > .menuDropdown {
 
 .command-palette {
     position: fixed;
-    background: #fff;
-    border: 1px solid #ccc;
-    border-radius: 6px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
     z-index: 10000;
 }
 
@@ -575,9 +907,12 @@ td.gwt-MenuItem.open > .menuDropdown {
 .command-palette-input {
     width: 100%;
     box-sizing: border-box;
-    border: none;
-    border-bottom: 1px solid #e0e0e0;
-    padding: 12px 14px;
+    border: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    padding: 12px 14px !important;
     font-size: 14px;
     outline: none;
 }
@@ -591,7 +926,7 @@ td.gwt-MenuItem.open > .menuDropdown {
     padding: 6px 14px 4px;
     font-size: 11px;
     font-weight: 600;
-    color: #888;
+    color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
@@ -603,16 +938,17 @@ td.gwt-MenuItem.open > .menuDropdown {
     padding: 8px 14px;
     cursor: pointer;
     font-size: 13px;
-    color: #333;
+    color: var(--text);
 }
 
 .command-palette-item-selected {
-    background: #007bff;
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-text);
 }
 
 .command-palette-item-selected .command-palette-item-hint {
-    color: rgba(255, 255, 255, 0.75);
+    color: inherit;
+    opacity: 0.8;
 }
 
 .command-palette-item-label {
@@ -628,7 +964,7 @@ td.gwt-MenuItem.open > .menuDropdown {
 
 .command-palette-item-hint {
     font-size: 11px;
-    color: #999;
+    color: var(--text-muted);
     margin-left: 8px;
     white-space: nowrap;
 }
@@ -660,11 +996,11 @@ td.gwt-MenuItem.open > .menuDropdown {
     bottom: 40px;
     transform: translateX(-50%);
     max-width: 80%;
-    background: #333;
-    color: #fff;
+    background: var(--toast-bg);
+    color: var(--toast-text);
     padding: 10px 16px;
-    border-radius: 6px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
     z-index: 10001;
     opacity: 1;
     transition: opacity 0.5s;
@@ -692,10 +1028,10 @@ td.gwt-MenuItem.open > .menuDropdown {
     height: 22px;
     box-sizing: border-box;
     padding: 0 9px;
-    border: 1px solid #b9c3d6;
+    border: 1px solid var(--border-strong);
     border-radius: 11px;
-    background: #fff;
-    color: #000;
+    background: var(--surface);
+    color: var(--text);
     font-size: 12px;
     font-family: inherit;
 }
@@ -777,13 +1113,13 @@ td.gwt-MenuItem.open > .menuDropdown {
 }
 
 .componentSearchInput::placeholder {
-    color: #8a93a5;
+    color: var(--text-muted);
 }
 
 .componentSearchInput:focus {
     outline: none;
-    border-color: #5b8def;
-    box-shadow: 0 0 0 2px rgba(91, 141, 239, 0.25);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .componentSearchList {
@@ -793,10 +1129,11 @@ td.gwt-MenuItem.open > .menuDropdown {
     width: 300px;
     max-height: 320px;
     overflow-y: auto;
-    background: #fff;
-    border: 1px solid #b9c3d6;
-    border-radius: 4px;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
     z-index: 10000;
     font-size: 12px;
 }
@@ -808,13 +1145,13 @@ td.gwt-MenuItem.open > .menuDropdown {
     gap: 8px;
     padding: 5px 10px;
     cursor: pointer;
-    color: #000;
+    color: var(--text);
     white-space: nowrap;
 }
 
 .componentSearchItemSelected {
-    background: #007bff;
-    color: #fff;
+    background: var(--accent);
+    color: var(--accent-text);
 }
 
 .componentSearchLabel b {
@@ -822,19 +1159,20 @@ td.gwt-MenuItem.open > .menuDropdown {
 }
 
 .componentSearchHint {
-    color: #777;
+    color: var(--text-muted);
     font-size: 11px;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .componentSearchItemSelected .componentSearchHint {
-    color: rgba(255, 255, 255, 0.8);
+    color: inherit;
+    opacity: 0.8;
 }
 
 .componentSearchEmpty {
     padding: 8px 10px;
-    color: #777;
+    color: var(--text-muted);
 }
 
 @media (max-width: 900px) {
@@ -894,4 +1232,88 @@ td.gwt-MenuItem.open > .menuDropdown {
     .componentSearch .scopeFilterItem {
         padding: 9px 12px 9px 28px;
     }
+}
+
+/* ---- Toolbar (Toolbar.ts) ---- */
+
+.toolbar {
+    padding: 2px;
+    background: var(--bg-chrome);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+.toolbarButton {
+    font-size: 24px;
+    color: var(--text);
+    padding: 1px;
+    margin-right: 3px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    touch-action: none;
+}
+
+.toolbarButton.svgIcon {
+    padding-top: 5px;
+}
+
+@media (hover: hover) {
+    .toolbarButton:hover {
+        background: var(--hover);
+    }
+}
+
+.toolbarButton.active {
+    color: var(--accent);
+    background: var(--accent-subtle);
+}
+
+.toolbarModeLabel {
+    font-size: 15px;
+    color: var(--text-muted);
+    padding-left: 6px;
+    padding-right: 10px;
+    white-space: nowrap;
+}
+
+/* variant popup of a toolbar button (capacitor kinds, gate kinds, ...) */
+.palette-container {
+    position: absolute;
+    z-index: 1000;
+    flex-direction: column;
+    padding: 4px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.paletteVariant {
+    color: var(--text);
+    cursor: pointer;
+    touch-action: none;
+    border-radius: var(--radius-sm);
+}
+
+.paletteVariant:hover {
+    background: var(--hover);
+}
+
+/* ---- Subcircuit bar (SubcircuitBar.ts) ---- */
+
+.subcircuitBar {
+    color: var(--text);
+    background: color-mix(in srgb, var(--bg-chrome) 85%, transparent);
+    border-bottom: 1px solid var(--border);
+}
+
+.subcircuitBarLabel {
+    font-size: 14px;
+    color: var(--text);
+    padding-right: 10px;
 }

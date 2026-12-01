@@ -411,6 +411,10 @@ export class Menus {
     showOhmCheckItem         = new CheckItem();
     euroGatesCheckItem       = new CheckItem();
     printableCheckItem       = new CheckItem();
+    // UI theme (menus, sidebar, dialogs); exactly one is checked, see UIManager.setTheme()
+    themeSystemCheckItem     = new CheckItem(true);
+    themeLightCheckItem      = new CheckItem();
+    themeDarkCheckItem       = new CheckItem();
     conventionCheckItem      = new CheckItem(true);
     noEditCheckItem          = new CheckItem();
     mouseWheelEditCheckItem  = new CheckItem(true);
@@ -586,6 +590,14 @@ export class Menus {
         optMenu.addCheckItem(this.showOhmCheckItem, "Show Ω Unit");
         optMenu.addCheckItem(this.euroGatesCheckItem, "IEC Gates");
         optMenu.addCheckItem(this.printableCheckItem, "White Background");
+        const themeMenu = new Menu(this.app);
+        themeMenu.addCheckItem(this.themeSystemCheckItem, "Follow System");
+        themeMenu.addCheckItem(this.themeLightCheckItem, "Light");
+        themeMenu.addCheckItem(this.themeDarkCheckItem, "Dark");
+        this.themeSystemCheckItem.setCommand({ execute: () => this.app.ui?.setTheme("system") });
+        this.themeLightCheckItem.setCommand({ execute: () => this.app.ui?.setTheme("light") });
+        this.themeDarkCheckItem.setCommand({ execute: () => this.app.ui?.setTheme("dark") });
+        optMenu.addSubmenu(subheadHtml + Locale.LS("UI Theme"), themeMenu);
         optMenu.addCheckItem(this.conventionCheckItem, "Conventional Current Motion");
         optMenu.addCheckItem(this.noEditCheckItem, "Disable Editing");
         optMenu.addCheckItem(this.mouseWheelEditCheckItem, "Edit Values With Mouse Wheel");

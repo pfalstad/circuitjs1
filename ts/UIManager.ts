@@ -59,10 +59,13 @@ const KEY_A = 65, KEY_C = 67, KEY_D = 68, KEY_N = 78;
 const KEY_O = 79, KEY_P = 80, KEY_S = 83, KEY_V = 86;
 const KEY_X = 88, KEY_Y = 89, KEY_Z = 90;
 
+// the Scrollbar drawn on each slider canvas, so redrawAll() can repaint them after a theme change
+const scrollbarOfCanvas = new WeakMap<HTMLCanvasElement, Scrollbar>();
+
 export class Scrollbar {
     static readonly HORIZONTAL = 1;
     private static readonly HMARGIN    = 2;
-    private static readonly SCROLLHEIGHT = 14;
+    private static readonly SCROLLHEIGHT = 16;
     private static readonly BARMARGIN  = 3;
 
     element: HTMLCanvasElement;
@@ -76,6 +79,10 @@ export class Scrollbar {
     private command: (() => void) | null = null;
     attachedElm: any = null;
     private vpw: number;
+    private retriedDetached = false;
+    // the step button (-1 left, +1 right, 0 none) under the mouse, and whether it's pressed
+    private hoverButton = 0;
+    private pressedButton = 0;
 
     constructor(orientation: number, value: number, visible: number, min: number, max: number,
                 cmd?: () => void, elm?: any) {
@@ -87,9 +94,12 @@ export class Scrollbar {
         if (elm)  this.attachedElm = elm;
 
         const can = document.createElement('canvas');
+        can.className = 'sliderBar';
+        scrollbarOfCanvas.set(can, this);
         can.width  = this.vpw;
         can.height = Scrollbar.SCROLLHEIGHT;
-        can.style.width   = this.vpw + 'px';
+        // as wide as the sidebar's content (see draw(), which then measures it)
+        can.style.width   = '100%';
         can.style.height  = Scrollbar.SCROLLHEIGHT + 'px';
         can.style.display = 'block';
         can.style.cursor  = 'default';
@@ -102,15 +112,21 @@ export class Scrollbar {
 
         can.addEventListener('mousedown', (e) => {
             e.preventDefault();
+            this.pressedButton = this.buttonAt(e.offsetX);
             this.doMouseDown(e.offsetX, true);
         });
         can.addEventListener('mousemove', (e) => {
             e.preventDefault();
+            this.setHoverButton(this.dragging ? 0 : this.buttonAt(e.offsetX));
             if (this.dragging && e.buttons === 0) { this.dragging = false; return; }
             this.doMouseMove(e.offsetX);
         });
         can.addEventListener('mouseup', (e) => {
             e.preventDefault();
+            if (this.pressedButton !== 0) {
+                this.pressedButton = 0;
+                this.draw();
+            }
             if (this.enabled && this.dragging) {
                 this.val = this.calcValueFromPos(e.offsetX);
                 this.dragging = false;
@@ -119,6 +135,8 @@ export class Scrollbar {
             }
         });
         can.addEventListener('mouseout', () => {
+            this.pressedButton = 0;
+            this.setHoverButton(0);
             if (this.dragging) return;
             if (this.enabled && this.attachedElm?.isMouseElm())
                 CirSim.theApp.mouse.setMouseElm(null);
@@ -181,6 +199,20 @@ export class Scrollbar {
         if (this.command) this.command();
     }
 
+    // which step button is at x: -1 (left), +1 (right), or 0 (the track)
+    private buttonAt(x: number): number {
+        if (!this.enabled) return 0;
+        const edge = Scrollbar.HMARGIN + Scrollbar.SCROLLHEIGHT;
+        return x < edge ? -1 : x > this.vpw - edge ? 1 : 0;
+    }
+
+    private setHoverButton(b: number): void {
+        if (b === this.hoverButton) return;
+        this.hoverButton = b;
+        this.element.style.cursor = b !== 0 ? 'pointer' : 'default';
+        this.draw();
+    }
+
     private doMouseMove(x: number): void {
         if (!this.enabled || !this.dragging) return;
         this.val = this.calcValueFromPos(x);
@@ -208,34 +240,82 @@ export class Scrollbar {
 
     setStepSize(step: number): void { this.stepSize = step; }
 
+    // repaint every slider in the document, e.g. after the UI theme changed
+    static redrawAll(): void {
+        document.querySelectorAll('canvas.sliderBar').forEach(c =>
+            scrollbarOfCanvas.get(c as HTMLCanvasElement)?.draw());
+    }
+
     draw(): void {
         const g = this.g;
-        const vpw = this.vpw;
         const sh  = Scrollbar.SCROLLHEIGHT;
         const hm  = Scrollbar.HMARGIN;
         const bm  = Scrollbar.BARMARGIN;
 
-        g.fillStyle = '#ffffff';
-        g.fillRect(0, 0, vpw, sh);
+        // colors come from the theme (--slider-* in style.css); a canvas can't use CSS
+        // variables directly. Before the canvas is in the document there is no theme
+        // to read, so fall back to the light colors.
+        if (this.element.isConnected)
+            this.retriedDetached = false;
+        else if (!this.retriedDetached) {
+            // not in the document yet (just constructed, and appended right after): paint
+            // once more on the next frame. Only once, so a removed slider stops trying.
+            this.retriedDetached = true;
+            requestAnimationFrame(() => this.draw());
+        }
+        const css = getComputedStyle(this.element);
+        const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
 
-        g.strokeStyle = this.enabled ? '#000000' : 'lightgrey';
-        g.lineWidth = 1.0;
+        // the canvas is as wide as its container; take that width (the mouse handlers use it too)
+        if (this.element.clientWidth > 0)
+            this.vpw = this.element.clientWidth;
 
-        // left arrow
-        g.beginPath();
-        g.moveTo(hm + sh - 3, 0);
-        g.lineTo(hm, sh / 2);
-        g.lineTo(hm + sh - 3, sh);
-        // right arrow
-        g.moveTo(vpw - hm - sh + 3, 0);
-        g.lineTo(vpw - hm, sh / 2);
-        g.lineTo(vpw - hm - sh + 3, sh);
-        g.stroke();
+        const vpw = this.vpw;
+
+        // match the backing store to the screen's pixel density, so the slider stays sharp
+        const dpr = window.devicePixelRatio || 1;
+        if (this.element.width !== Math.round(vpw * dpr) || this.element.height !== Math.round(sh * dpr)) {
+            this.element.width  = Math.round(vpw * dpr);
+            this.element.height = Math.round(sh * dpr);
+        }
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        // transparent background: the sidebar shows through
+        g.clearRect(0, 0, vpw, sh);
+
+        // step buttons: a chevron centered in each end's click area (see buttonAt), on a
+        // rounded background while hovered or pressed. The one that can't step any further
+        // (value at min or max) is dimmed.
+        const edge = hm + sh;
+        for (const dir of [-1, 1]) {
+            const cx = dir < 0 ? edge / 2 : vpw - edge / 2;
+            if (this.enabled && (this.hoverButton === dir || this.pressedButton === dir)) {
+                g.fillStyle = this.pressedButton === dir
+                    ? color('--slider-button-active', '#d5dae1') : color('--slider-button-hover', '#e7ebf0');
+                g.beginPath();
+                g.roundRect(cx - 7, 0, 14, sh, 4);
+                g.fill();
+            }
+            const atEnd = dir < 0 ? this.val <= this.min : this.val >= this.max;
+            g.strokeStyle = this.enabled && !atEnd
+                ? color('--slider-arrow', '#57606a') : color('--slider-disabled', '#c4cad2');
+            g.lineWidth = 1.75;
+            g.lineCap = 'round';
+            g.lineJoin = 'round';
+            const w = 2.25, h = 3.75;   // half width and half height of the chevron
+            g.beginPath();
+            g.moveTo(cx - dir * w + dir * 0.5, sh / 2 - h);
+            g.lineTo(cx + dir * w + dir * 0.5, sh / 2);
+            g.lineTo(cx - dir * w + dir * 0.5, sh / 2 + h);
+            g.stroke();
+        }
+        g.lineJoin = 'miter';
 
         if (this.enabled) {
-            // grey track
-            g.strokeStyle = 'grey';
+            // track
+            g.strokeStyle = color('--slider-track', '#d0d6de');
             g.lineWidth = 5.0;
+            g.lineCap = 'round';
             g.beginPath();
             g.moveTo(hm + sh + bm, sh / 2);
             g.lineTo(vpw - hm - sh - bm, sh / 2);
@@ -246,18 +326,21 @@ export class Scrollbar {
 
             // red (or highlight) filled portion
             g.strokeStyle = (this.attachedElm?.needsHighlight())
-                ? (CircuitElm.selectColor?.getHexValue() ?? 'red') : 'red';
+                ? (CircuitElm.selectColor?.getHexValue() ?? 'red') : color('--slider-fill', '#e5534b');
             g.beginPath();
             g.moveTo(hm + sh + bm, sh / 2);
             g.lineTo(p, sh / 2);
             g.stroke();
+            g.lineCap = 'butt';
 
-            // handle: white fill with black border
-            g.strokeStyle = '#000000';
+            // handle
+            g.strokeStyle = color('--slider-thumb-border', '#57606a');
             g.lineWidth = 1.0;
-            g.fillStyle = '#ffffff';
-            g.fillRect(p - 2, 2, 5, sh - 4);
-            g.strokeRect(p - 2, 2, 5, sh - 4);
+            g.fillStyle = color('--slider-thumb', '#ffffff');
+            g.beginPath();
+            g.roundRect(p - 2.5, 1.5, 6, sh - 3, 2);
+            g.fill();
+            g.stroke();
         }
     }
 
@@ -542,6 +625,12 @@ export class UIManager {
     static readonly MENUBARHEIGHT = 30;
     static readonly TOOLBARHEIGHT = 40;
     static VERTICALPANELWIDTH = 166; // default
+    // the sidebar's width limits when the user drags its edge (see setSidebarWidth)
+    static readonly MIN_SIDEBAR_WIDTH = 128;
+    static readonly MAX_SIDEBAR_WIDTH = 400;
+    // dragging the edge to make the sidebar narrower than this hides it (see setSidebarCollapsed)
+    static readonly COLLAPSE_SIDEBAR_WIDTH = 64;
+    sidebarResizer: HTMLElement | null = null;
     lastResizeTime: number = 0;
 
     // For tracking shift double-tap to open the command palette (see onKeyDown/onKeyUp).
@@ -636,6 +725,12 @@ export class UIManager {
         UIManager.VERTICALPANELWIDTH = Math.floor(width / 5);
         if (UIManager.VERTICALPANELWIDTH > 166) UIManager.VERTICALPANELWIDTH = 166;
         if (UIManager.VERTICALPANELWIDTH < 128) UIManager.VERTICALPANELWIDTH = 128;
+        // a width the user dragged the sidebar to before wins over that
+        try {
+            const stored = parseInt(localStorage.getItem("sidebarWidth") ?? "", 10);
+            if (stored > 0)
+                UIManager.VERTICALPANELWIDTH = UIManager.clampSidebarWidth(stored);
+        } catch (e) {}
         // the touch layout sizes the collapsed sidebar from this value; its contents (sliders,
         // labels) are laid out for exactly this width
         document.documentElement.style.setProperty('--vpanel-width', UIManager.VERTICALPANELWIDTH + 'px');
@@ -665,10 +760,9 @@ export class UIManager {
         // the collapsed layout shows a labelled button instead of a bare burger glyph
         topPanelCheckboxLabel.textContent = Locale.LS("Menu");
 
-        // make buttons side by side if there's room
-        this.buttonPanel = (UIManager.VERTICALPANELWIDTH === 166)
-            ? Object.assign(document.createElement('div'), { style: { display: 'flex', flexDirection: 'row' } })
-            : Object.assign(document.createElement('div'), { style: { display: 'flex', flexDirection: 'column' } });
+        // Reset and Run/Stop: side by side if there's room (layout: .sidebarButtons in style.css)
+        this.buttonPanel = document.createElement('div');
+        this.buttonPanel.className = 'sidebarButtons';
 
         this.menus.pasteItem.setEnabled(false);
 
@@ -717,6 +811,16 @@ export class UIManager {
             }
         });
         this.menus.printableCheckItem.setState(printable);
+
+        // UI theme: ?theme=light|dark|system for this page only, otherwise the stored choice
+        let theme: string | null = null;
+        try { theme = qp.getValue("theme"); } catch (e) {}
+        if (theme == null) {
+            try { theme = localStorage.getItem("uiTheme"); } catch (e) {}
+        }
+        this.setTheme(theme ?? "system", false);
+        // following the system: the CSS switches by itself, but the slider canvases need a repaint
+        window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => Scrollbar.redrawAll());
 
         this.menus.conventionCheckItem.setCommand({
             execute: () => {
@@ -775,6 +879,22 @@ export class UIManager {
             `position:absolute;top:${mbh + UIManager.TOOLBARHEIGHT}px;right:${vpw}px;bottom:0;left:0;overflow:hidden;`;
         this.layoutPanel.appendChild(this.canvasWrapper);
 
+        if (!hideSidebar) {
+            this.createSidebarResizer();
+            // On a big screen the sidebar was hidden by dragging its edge; its tab brings it
+            // back docked. (In the phone layout the tab opens it as a drawer over the canvas.)
+            sidePanelCheckbox.addEventListener('change', () => {
+                if (this.sidebarCollapsed && !UIManager.isDrawerLayout()) {
+                    sidePanelCheckbox.checked = false;
+                    this.setSidebarCollapsed(false);
+                }
+            });
+            try {
+                if (localStorage.getItem("sidebarCollapsed") === "true")
+                    this.setSidebarCollapsed(true, false);
+            } catch (e) {}
+        }
+
         document.body.appendChild(this.layoutPanel);
 
         this.cv = document.createElement('canvas');
@@ -782,6 +902,9 @@ export class UIManager {
         this.canvasWrapper.appendChild(this.cv);
 
         window.addEventListener('resize', () => {
+            // a sidebar dragged wide may not fit a smaller window
+            if (this.sidebarResizer && UIManager.clampSidebarWidth(UIManager.VERTICALPANELWIDTH) !== UIManager.VERTICALPANELWIDTH)
+                this.setSidebarWidth(UIManager.VERTICALPANELWIDTH);
             // canvas hasn't been laid out yet, so we can't recenter here
             this.lastResizeTime = Date.now();
             this.repaint();
@@ -871,17 +994,17 @@ export class UIManager {
 
         l = document.createElement('div');
         l.textContent = Locale.LS("Current Circuit:");
-        l.className = 'topSpace';
+        l.className = 'topSpace sidebarSection';
         this.verticalPanel.appendChild(l);
 
         this.titleLabel = document.createElement('div');
+        this.titleLabel.className = 'sidebarCircuitTitle';
         this.titleLabel.textContent = "Label";
         this.verticalPanel.appendChild(this.titleLabel);
 
         this.iFrame = document.createElement('iframe');
         this.iFrame.src = 'iframe.html';
-        this.iFrame.style.width = UIManager.VERTICALPANELWIDTH + 'px';
-        this.iFrame.style.height = '100px';
+        this.iFrame.style.width = '100%';   // height: style.css (the rest of the sidebar)
         this.iFrame.scrolling = 'no';
         this.verticalPanel.appendChild(this.iFrame);
 
@@ -1641,6 +1764,102 @@ export class UIManager {
     enableItems(): void {
     }
 
+    // ---- Sidebar width ----
+
+    // a sidebar width within the limits, and leaving at least half the window to the circuit
+    static clampSidebarWidth(w: number): number {
+        const max = Math.min(UIManager.MAX_SIDEBAR_WIDTH, Math.floor(window.innerWidth / 2));
+        return Math.round(Math.max(UIManager.MIN_SIDEBAR_WIDTH, Math.min(w, max)));
+    }
+
+    // the width the sidebar gets when the user hasn't picked one: a fifth of the window, within limits
+    static defaultSidebarWidth(): number {
+        return Math.max(128, Math.min(166, Math.floor(window.innerWidth / 5)));
+    }
+
+    // true if the media query in style.css shows the sidebar as a drawer (phones, touch screens)
+    static isDrawerLayout(): boolean {
+        return window.matchMedia('only screen and (max-width: 600px), (pointer: coarse)').matches;
+    }
+
+    // Hide the sidebar (dragged narrower than COLLAPSE_SIDEBAR_WIDTH), leaving the tab that the
+    // phone layout uses to open it; the html.sidebarCollapsed rules in style.css apply that
+    // layout's sidebar rules. The sidebar keeps its width for when it comes back.
+    sidebarCollapsed = false;
+    setSidebarCollapsed(c: boolean, remember: boolean = true): void {
+        if (c === this.sidebarCollapsed) return;
+        this.sidebarCollapsed = c;
+        document.documentElement.classList.toggle('sidebarCollapsed', c);
+        if (remember) {
+            try { localStorage.setItem("sidebarCollapsed", String(c)); } catch (e) {}
+        }
+        if (!this.cv) return;   // still building the layout
+        this.setCanvasSize();
+        Scrollbar.redrawAll();
+        this.repaint();
+    }
+
+    // Resize the sidebar, and the toolbar and canvas beside it. The circuit stays where it is.
+    setSidebarWidth(w: number): void {
+        w = UIManager.clampSidebarWidth(w);
+        UIManager.VERTICALPANELWIDTH = w;
+        document.documentElement.style.setProperty('--vpanel-width', w + 'px');
+        this.verticalPanel.style.width = w + 'px';
+        this.toolbar.element.style.right = w + 'px';
+        this.canvasWrapper.style.right = w + 'px';
+        if (this.sidebarResizer)
+            this.sidebarResizer.style.right = w + 'px';
+        this.setCanvasSize();
+        Scrollbar.redrawAll();
+        this.repaint();
+    }
+
+    // The handle on the sidebar's left edge: drag it to resize the sidebar (the width is
+    // remembered), double-click it to go back to the default width.
+    private createSidebarResizer(): void {
+        const h = document.createElement('div');
+        h.className = 'sidebarResizer';
+        h.title = Locale.LS("Drag to resize, double-click to reset");
+        h.style.top = UIManager.MENUBARHEIGHT + 'px';
+        h.style.right = UIManager.VERTICALPANELWIDTH + 'px';
+        this.sidebarResizer = h;
+        this.layoutPanel.appendChild(h);
+
+        let startX = 0, startWidth = 0;
+        h.addEventListener('pointerdown', (e: PointerEvent) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            startX = e.clientX;
+            startWidth = UIManager.VERTICALPANELWIDTH;
+            h.setPointerCapture(e.pointerId);
+            h.classList.add('dragging');
+        });
+        h.addEventListener('pointermove', (e: PointerEvent) => {
+            if (!h.hasPointerCapture(e.pointerId)) return;
+            // dragging left makes the sidebar wider; far enough right hides it, and it comes
+            // back at the width it had when the drag started
+            const w = startWidth + startX - e.clientX;
+            const collapse = w < UIManager.COLLAPSE_SIDEBAR_WIDTH;
+            this.setSidebarWidth(collapse ? startWidth : w);
+            this.setSidebarCollapsed(collapse, false);
+        });
+        const end = (e: PointerEvent) => {
+            if (!h.hasPointerCapture(e.pointerId)) return;
+            h.releasePointerCapture(e.pointerId);
+            h.classList.remove('dragging');
+            try {
+                localStorage.setItem("sidebarWidth", String(UIManager.VERTICALPANELWIDTH));
+                localStorage.setItem("sidebarCollapsed", String(this.sidebarCollapsed));
+            } catch (ex) {}
+        };
+        h.addEventListener('pointerup', end);
+        h.addEventListener('pointercancel', end);
+        h.addEventListener('dblclick', () => {
+            try { localStorage.removeItem("sidebarWidth"); } catch (ex) {}
+            this.setSidebarWidth(UIManager.defaultSidebarWidth());
+        });
+    }
+
     setToolbar(): void {
         const showing = this.menus.toolbarCheckItem.getState();
         this.toolbar.element.style.display = showing ? 'flex' : 'none';
@@ -2273,18 +2492,8 @@ export class UIManager {
     setiFrameHeight(): void {
         if (this.iFrame == null)
             return;
-        let cumheight = 0;
-        const children = Array.from(this.verticalPanel.children) as HTMLElement[];
-        for (const child of children) {
-            if (child === this.iFrame) break;
-            if (this.loadFileInput && child === this.loadFileInput.element) continue;
-            cumheight += child.offsetHeight;
-            if (child.className.includes('topSpace'))
-                cumheight += 12;
-        }
-        let ih = window.innerHeight - (this.hideMenu ? 0 : UIManager.MENUBARHEIGHT) - cumheight;
-        if (ih < 0) ih = 0;
-        this.iFrame.style.height = ih + 'px';
+        // nothing to do: the frame takes the rest of the sidebar's height by itself, as the
+        // sidebar is a flex column (see .verticalPanel in style.css)
     }
 
     setColors(positiveColor: string | null, negativeColor: string | null,
@@ -2350,6 +2559,26 @@ export class UIManager {
         } catch (e) {
             return val;
         }
+    }
+
+    // Switch the UI theme: "light", "dark", or "system" (follow the system setting; anything
+    // else counts as that too). style.css does the switching, keyed on <html data-theme>.
+    // The circuit canvas keeps its own colors (Options->White Background).
+    setTheme(theme: string, store: boolean = true): void {
+        if (theme !== "light" && theme !== "dark")
+            theme = "system";
+        const root = document.documentElement;
+        if (theme === "system")
+            delete root.dataset.theme;
+        else
+            root.dataset.theme = theme;
+        this.menus.themeSystemCheckItem.setState(theme === "system");
+        this.menus.themeLightCheckItem.setState(theme === "light");
+        this.menus.themeDarkCheckItem.setState(theme === "dark");
+        if (store) {
+            try { localStorage.setItem("uiTheme", theme); } catch (e) {}
+        }
+        Scrollbar.redrawAll();
     }
 
     setOptionInStorage(key: string, val: boolean): void {
