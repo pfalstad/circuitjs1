@@ -19,6 +19,8 @@
 
 import { ChipElm, Pin } from "./ChipElm";
 import { StringTokenizer } from "./StringTokenizer";
+import { chipStart } from "./digital/chip_desc";
+import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 
 export class HalfAdderElm extends ChipElm {
     hasReset(): boolean { return false; }
@@ -53,6 +55,23 @@ export class HalfAdderElm extends ChipElm {
     execute(): void {
         this.pins[0].value = this.pins[2].value !== this.pins[3].value;
         this.pins[1].value = this.pins[2].value && this.pins[3].value;
+    }
+
+    /** Purely combinational: S = A ^ B, C = A & B, one cell each, delays from dice-ts's 7486
+     * (XOR) and 7408 (AND) (~/Projects/dice-ts/src/chips/).  Without this the digital engine
+     * leaves the element out of the netlist and its outputs never change.  External pin
+     * numbers are post index + 1 (posts: 0 S, 1 C, 2 A, 3 B), like FullAdderElm's. */
+    digitalSynthesis(): DigitalSynthesis {
+        const pinMap = new Map<number, number>();
+        for (let i = 0; i < 4; i++) pinMap.set(i, i + 1);
+        const S = 1, C = 2, A = 3, B = 4;
+        return {
+            desc: [
+                chipStart((pin) => { pin[S] = pin[A] ^ pin[B]; }).inputPins(A, B).outputPin(S).outputDelayNs(15.0, 11.0),
+                chipStart((pin) => { pin[C] = pin[A] & pin[B]; }).inputPins(A, B).outputPin(C).outputDelayNs(17.5, 12.0),
+            ],
+            pinMap,
+        };
     }
     showPropertiesOnCreate(): boolean { return false; }
     getDumpType(): number { return 195; }
