@@ -309,6 +309,16 @@ export class JSInterface {
             hook((window as any).CircuitJS1, svgData);
     }
 
+    // called when the user toggles a switch (click, release of a momentary switch, or
+    // keyboard shortcut).  not called for changes made through the JS interface.
+    callSwitchHook(elm: any): void {
+        const hook = (window as any).CircuitJS1?.onswitch;
+        if (!hook)
+            return;
+        elm.addJSMethods();
+        hook((window as any).CircuitJS1, elm.getJavaScriptObject());
+    }
+
     // Called on a single click that lands on a circuit element (see MouseManager.onClick()).
     // `index` is the element's position in the list returned by getElements().
     callClickElmHook(index: number, elm: any): void {
