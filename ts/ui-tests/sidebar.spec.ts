@@ -105,10 +105,33 @@ test.describe("resizing the sidebar", () => {
     });
 
     test("the width stays within limits", async ({ sim, page }) => {
-        await dragEdge(page, 300);
+        // (166 - 70 = 96: narrower than the minimum, but not narrow enough to hide it)
+        await dragEdge(page, 70);
         expect((await widths(page)).sidebar).toBe(128);
         await dragEdge(page, -1000);
         expect((await widths(page)).sidebar).toBe(400);
+    });
+
+    test("dragging the edge far right hides the sidebar, and its tab brings it back", async ({ sim, page }) => {
+        await dragEdge(page, 150);
+        let w = await widths(page);
+        expect(w.sidebar).toBe(0);
+        expect(w.canvasWidth).toBe(1200);
+        await expect(page.locator(".triggerLabel")).toBeVisible();
+        await expect(page.locator(".sidebarResizer")).toBeHidden();
+
+        // still hidden after a reload
+        await page.reload();
+        await page.waitForFunction(() => (window as any).__app?.mouse != null);
+        expect((await widths(page)).canvasWidth).toBe(1200);
+
+        // the tab brings it back docked, at the width it had before
+        await page.locator(".triggerLabel").click();
+        w = await widths(page);
+        expect(w.sidebar).toBe(166);
+        expect(w.canvasWidth).toBe(1200 - 166);
+        await expect(page.locator(".triggerLabel")).toBeHidden();
+        expect(await page.evaluate(() => localStorage.getItem("sidebarCollapsed"))).toBe("false");
     });
 
     test("double-clicking the edge goes back to the default width", async ({ sim, page }) => {

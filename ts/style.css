@@ -798,6 +798,50 @@ td.gwt-MenuItem.open > .menuDropdown {
     }
 }
 
+/* The sidebar hidden on a big screen by dragging its edge (UIManager.setSidebarCollapsed):
+   the phone layout's collapsed sidebar and its tab, from the media query above. Clicking the
+   tab brings the sidebar back docked rather than as a drawer. */
+html.sidebarCollapsed .triggerLabel {
+    display: initial;
+    border-radius: 10px 0 0 10px;
+    background: var(--bg-chrome);
+    color: var(--text);
+    width: 20px;
+    height: 50px;
+    position: absolute;
+    top: 50px;
+    right: 0;
+    z-index: 1;
+    cursor: pointer;
+}
+html.sidebarCollapsed .triggerLabel::before {
+    content: "‖";
+    font-size: 32px;
+    padding-left: 3px;
+    position: absolute;
+    padding-top: 5px;
+}
+html.sidebarCollapsed .trigger:not(:checked) ~ .verticalPanel {
+    width: 0 !important;
+    padding-left: 0;
+    padding-right: 0;
+    border-left: 0;
+    overflow: hidden;
+}
+html.sidebarCollapsed .mainToolbar, html.sidebarCollapsed .canvasWrapper {
+    right: 0 !important;
+}
+html.sidebarCollapsed .canvasWrapper {
+    width: 100% !important;
+}
+/* the edge follows the drag to the window's edge, and goes once the drag ends */
+html.sidebarCollapsed .sidebarResizer {
+    right: 0 !important;
+}
+html.sidebarCollapsed .sidebarResizer:not(.dragging) {
+    display: none;
+}
+
 /* ---- Scope Properties Dialog channel buttons ---- */
 
 .chbut {

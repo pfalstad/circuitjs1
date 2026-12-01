@@ -611,6 +611,8 @@ export class UIManager {
     // the sidebar's width limits when the user drags its edge (see setSidebarWidth)
     static readonly MIN_SIDEBAR_WIDTH = 128;
     static readonly MAX_SIDEBAR_WIDTH = 400;
+    // dragging the edge to make the sidebar narrower than this hides it (see setSidebarCollapsed)
+    static readonly COLLAPSE_SIDEBAR_WIDTH = 64;
     sidebarResizer: HTMLElement | null = null;
     lastResizeTime: number = 0;
 
@@ -860,8 +862,21 @@ export class UIManager {
             `position:absolute;top:${mbh + UIManager.TOOLBARHEIGHT}px;right:${vpw}px;bottom:0;left:0;overflow:hidden;`;
         this.layoutPanel.appendChild(this.canvasWrapper);
 
-        if (!hideSidebar)
+        if (!hideSidebar) {
             this.createSidebarResizer();
+            // On a big screen the sidebar was hidden by dragging its edge; its tab brings it
+            // back docked. (In the phone layout the tab opens it as a drawer over the canvas.)
+            sidePanelCheckbox.addEventListener('change', () => {
+                if (this.sidebarCollapsed && !UIManager.isDrawerLayout()) {
+                    sidePanelCheckbox.checked = false;
+                    this.setSidebarCollapsed(false);
+                }
+            });
+            try {
+                if (localStorage.getItem("sidebarCollapsed") === "true")
+                    this.setSidebarCollapsed(true, false);
+            } catch (e) {}
+        }
 
         document.body.appendChild(this.layoutPanel);
 
@@ -1703,6 +1718,28 @@ export class UIManager {
         return Math.max(128, Math.min(166, Math.floor(window.innerWidth / 5)));
     }
 
+    // true if the media query in style.css shows the sidebar as a drawer (phones, touch screens)
+    static isDrawerLayout(): boolean {
+        return window.matchMedia('only screen and (max-width: 600px), (pointer: coarse)').matches;
+    }
+
+    // Hide the sidebar (dragged narrower than COLLAPSE_SIDEBAR_WIDTH), leaving the tab that the
+    // phone layout uses to open it; the html.sidebarCollapsed rules in style.css apply that
+    // layout's sidebar rules. The sidebar keeps its width for when it comes back.
+    sidebarCollapsed = false;
+    setSidebarCollapsed(c: boolean, remember: boolean = true): void {
+        if (c === this.sidebarCollapsed) return;
+        this.sidebarCollapsed = c;
+        document.documentElement.classList.toggle('sidebarCollapsed', c);
+        if (remember) {
+            try { localStorage.setItem("sidebarCollapsed", String(c)); } catch (e) {}
+        }
+        if (!this.cv) return;   // still building the layout
+        this.setCanvasSize();
+        Scrollbar.redrawAll();
+        this.repaint();
+    }
+
     // Resize the sidebar, and the toolbar and canvas beside it. The circuit stays where it is.
     setSidebarWidth(w: number): void {
         w = UIManager.clampSidebarWidth(w);
@@ -1740,14 +1777,21 @@ export class UIManager {
         });
         h.addEventListener('pointermove', (e: PointerEvent) => {
             if (!h.hasPointerCapture(e.pointerId)) return;
-            // dragging left makes the sidebar wider
-            this.setSidebarWidth(startWidth + startX - e.clientX);
+            // dragging left makes the sidebar wider; far enough right hides it, and it comes
+            // back at the width it had when the drag started
+            const w = startWidth + startX - e.clientX;
+            const collapse = w < UIManager.COLLAPSE_SIDEBAR_WIDTH;
+            this.setSidebarWidth(collapse ? startWidth : w);
+            this.setSidebarCollapsed(collapse, false);
         });
         const end = (e: PointerEvent) => {
             if (!h.hasPointerCapture(e.pointerId)) return;
             h.releasePointerCapture(e.pointerId);
             h.classList.remove('dragging');
-            try { localStorage.setItem("sidebarWidth", String(UIManager.VERTICALPANELWIDTH)); } catch (ex) {}
+            try {
+                localStorage.setItem("sidebarWidth", String(UIManager.VERTICALPANELWIDTH));
+                localStorage.setItem("sidebarCollapsed", String(this.sidebarCollapsed));
+            } catch (ex) {}
         };
         h.addEventListener('pointerup', end);
         h.addEventListener('pointercancel', end);
