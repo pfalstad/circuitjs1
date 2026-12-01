@@ -318,6 +318,8 @@ export class CapacitorElm extends CircuitElm {
                 if (fpi.findPath(this.getNode(0))) {
                     // loop of ideal capacitors; set a small series resistance to avoid
                     // oscillation in case one of them has voltage on it
+                    CirSim.console("capacitor at (" + this.x + "," + this.y + ")-(" + this.x2 + "," + this.y2 +
+                                   ") is in a loop of ideal capacitors/voltage sources; giving it .1 ohm series resistance");
                     this.setSeriesResistance(.1);
                     return false;
                 }

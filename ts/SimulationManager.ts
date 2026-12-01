@@ -1212,11 +1212,13 @@ export class SimulationManager {
 	let i: number;
 
 	// preStampCircuit returns false if there's an error.  It can return false if we have capacitor loops
-	// but we just need to try again in that case.  Try again 10 times to avoid infinite loop.
-	for (i = 0; i !== 10; i++)
+	// but we just need to try again in that case (each try fixes one loop).  Give up after 50 tries
+	// to avoid an infinite loop.
+	const maxTries = 50;
+	for (i = 0; i !== maxTries; i++)
 	    if (this.preStampCircuit(false))
 		break;
-	if (i === 10)
+	if (i === maxTries)
 	    this.stop("failed to stamp circuit", null);
 
 	this.stampCircuit();
