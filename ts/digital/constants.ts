@@ -37,3 +37,15 @@ export let promotionEnabled = true;
 export function setPromotionEnabled(on: boolean): void {
     promotionEnabled = on;
 }
+
+// Options > Other Options > "Optimize Only Elements With a Setting": when set (and
+// promotionEnabled), an element type with no per-element "Disable Optimization" setting runs
+// unoptimized, and an element that has the setting follows it. For circuits where only a few
+// parts are periodic (the Apple II's timing chain and video counters, say): optimizing the
+// non-periodic rest - a ROM, a shift register of video data - costs far more than it saves.
+// See SimulationManager.initDigitalCircuit().
+export let optimizeSelectedOnly = false;
+
+export function setOptimizeSelectedOnly(on: boolean): void {
+    optimizeSelectedOnly = on;
+}

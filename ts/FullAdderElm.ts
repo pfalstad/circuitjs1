@@ -26,6 +26,10 @@ import { appendInfoLine, digitalStateTextForOutput } from "./digital/DigitalGrap
 import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 
 export class FullAdderElm extends ChipElm {
+    // "Disable Optimization", handled by ChipElm (see hasGenericOptimizationSetting())
+    optimizationDisabled = false;
+    hasGenericOptimizationSetting(): boolean { return true; }
+
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
     constructor(xxOrXa: number, yyOrYa: number, xb?: number, yb?: number, f?: number, st?: StringTokenizer) {

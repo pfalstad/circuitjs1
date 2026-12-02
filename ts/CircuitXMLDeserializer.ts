@@ -20,7 +20,7 @@
 import { CirSim } from "./CirSim";
 import { CircuitElm } from "./CircuitElm";
 import { CircuitLoader } from "./CircuitLoader";
-import { setPromotionEnabled } from "./digital/constants";
+import { setPromotionEnabled, setOptimizeSelectedOnly } from "./digital/constants";
 import { DiodeModel } from "./DiodeModel";
 import { RelayModel } from "./RelayModel";
 import { TransistorModel } from "./TransistorModel";
@@ -63,6 +63,7 @@ export class CircuitXMLDeserializer {
             sim.minTimeStep = this.parseDoubleAttr("mts", sim.minTimeStep);
             sim.solverType  = this.parseIntAttr("st", sim.solverType);
             setPromotionEnabled(this.parseIntAttr("ddopt", 0) === 0);
+            setOptimizeSelectedOnly(this.parseIntAttr("dosel", 0) !== 0);
             this.readSimTime();
             this.app.setGrid();
         }

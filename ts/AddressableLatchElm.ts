@@ -35,6 +35,10 @@ import type { DigitalInitialState, DigitalSynthesis } from "./digital/DigitalGra
  *
  * The latch state is the output pins' own values, which ChipElm saves and restores. */
 export class AddressableLatchElm extends ChipElm implements DigitalInitialState {
+    // "Disable Optimization", handled by ChipElm (see hasGenericOptimizationSetting())
+    optimizationDisabled = false;
+    hasGenericOptimizationSetting(): boolean { return true; }
+
     // post layout: A0..A(n-1), D, /G, /CLR, then Q0..Q(2^n-1)
     addrPost(i: number): number { return i; }
     get dPost(): number { return this.bits; }

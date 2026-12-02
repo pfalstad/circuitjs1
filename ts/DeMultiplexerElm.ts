@@ -32,6 +32,10 @@ import { appendInfoLine, digitalStateTextForOutput } from "./digital/DigitalGrap
 import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 
 export class DeMultiplexerElm extends ChipElm {
+    // "Disable Optimization", handled by ChipElm (see hasGenericOptimizationSetting())
+    optimizationDisabled = false;
+    hasGenericOptimizationSetting(): boolean { return true; }
+
     static readonly FLAG_BUS_SELECT = 1 << 3;
     static readonly FLAG_INVERT_OUTPUTS = 1 << 4;
     // G1, /G2A, /G2B (74138): unless G1 is high and both /G2s are low, every output is idle

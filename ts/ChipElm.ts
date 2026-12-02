@@ -183,6 +183,13 @@ export abstract class ChipElm extends CircuitElm {
     // index (after the digital/bus fields) of the first pin layout field in the edit dialog,
     // found by getEditInfo(); -1 if not known yet
     private pinLayoutEditBase: number = -1;
+    // index (in getChipEditInfo()'s numbering) of the "Disable Optimization" field that
+    // hasGenericOptimizationSetting() adds after the chip's own fields; -1 if not known yet
+    private optEditIndex: number = -1;
+    // the per-element optimization setting (see DigitalSynthesis.optimizationDisabled). Only
+    // declared here: a subclass that has the setting gives it a value, so whether it's there
+    // says whether the element has one (DigitalGraphBuilder's hasOptimizationSetting())
+    declare optimizationDisabled?: boolean;
     private pinLayoutChoices: (PinLayoutModel | null)[] = [];
 
     static readonly FLAG_SMALL         = 1;
@@ -582,8 +589,15 @@ export abstract class ChipElm extends CircuitElm {
         this.justLoaded = false;
     }
 
+    /** True for a subclass whose "Disable Optimization" setting ChipElm handles: the field after
+     * the chip's own, saved as "nopt". Such a subclass must also give optimizationDisabled a
+     * value (false). Subclasses that handle the setting themselves (DFlipFlopElm, ...) don't. */
+    hasGenericOptimizationSetting(): boolean { return false; }
+
     dumpXml(doc: Document, elem: Element): void {
         super.dumpXml(doc, elem);
+        if (this.hasGenericOptimizationSetting() && this.optimizationDisabled)
+            CircuitXMLSerializer.dumpAttr(elem, "nopt", true);
         if (this.bits > 0)
             CircuitXMLSerializer.dumpAttr(elem, "bi", this.bits);
         if (this.highVoltage !== 5)
@@ -623,6 +637,8 @@ export abstract class ChipElm extends CircuitElm {
         this.bits        = xml.parseIntAttr("bi", this.bits);
         this.highVoltage = xml.parseDoubleAttr("hv", this.highVoltage);
         this.bitOrder    = xml.parseIntAttr("bo", this.bitOrder);
+        if (this.hasGenericOptimizationSetting())
+            this.optimizationDisabled = xml.parseBooleanAttr("nopt", !!this.optimizationDisabled);
         if (!stateRestore) {
             this.pinLayoutName = xml.parseStringAttr("pl", null);
             this.pinLayout = this.pinLayoutName === null ? null :
@@ -766,12 +782,21 @@ export abstract class ChipElm extends CircuitElm {
         if (ei !== null) {
             if (n >= this.pinLayoutEditBase)
                 this.pinLayoutEditBase = -1;
+            if (n >= this.optEditIndex)
+                this.optEditIndex = -1;
             return this.lockIfStructural(ei);
+        }
+        if (this.hasGenericOptimizationSetting()) {
+            // (fields are asked for in order, so a lower n means the chip has fewer fields now)
+            if (this.optEditIndex < 0 || n < this.optEditIndex)
+                this.optEditIndex = n;
+            if (n === this.optEditIndex)
+                return EditInfo.createCheckbox("Disable Optimization", !!this.optimizationDisabled);
         }
         // pin layout fields go after the chip's own fields
         if (!this.allowsPinLayout())
             return null;
-        if (this.pinLayoutEditBase < 0)
+        if (this.pinLayoutEditBase < 0 || n < this.pinLayoutEditBase)
             this.pinLayoutEditBase = n;
         return this.getPinLayoutEditInfo(n - this.pinLayoutEditBase);
     }
@@ -853,6 +878,10 @@ export abstract class ChipElm extends CircuitElm {
                 return;
             }
             n--;
+        }
+        if (this.hasGenericOptimizationSetting() && n === this.optEditIndex) {
+            this.optimizationDisabled = ei.checkbox!.getState();
+            return;
         }
         if (this.pinLayoutEditBase >= 0 && n >= this.pinLayoutEditBase) {
             this.setPinLayoutEditValue(n - this.pinLayoutEditBase, ei);

@@ -31,6 +31,10 @@ import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 import { parseIntStrict } from "./NumberParse";
 
 export class Counter2Elm extends ChipElm implements DigitalInitialState {
+    // "Disable Optimization", handled by ChipElm (see hasGenericOptimizationSetting())
+    optimizationDisabled = false;
+    hasGenericOptimizationSetting(): boolean { return true; }
+
     modulus: number = 0;
 
     /** DigitalInitialState - see its own docstring. this.pins[post].value holds the count

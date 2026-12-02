@@ -63,6 +63,14 @@ export function isDigitalSynthesizable(elm: any): elm is DigitalSynthesizable {
     return elm != null && typeof elm.digitalSynthesis === "function";
 }
 
+/** Whether an element has a per-element "Disable Optimization" setting: an optimizationDisabled
+ * field (GateElm, InverterElm, DFlipFlopElm, ..., and the ChipElms whose
+ * hasGenericOptimizationSetting() adds one). Elements without one run unoptimized under
+ * "Optimize Only Elements With a Setting" (digital/constants.ts's optimizeSelectedOnly). */
+export function hasOptimizationSetting(elm: any): boolean {
+    return typeof elm?.optimizationDisabled === "boolean";
+}
+
 /**
  * A single-post element whose value is a hardwired constant - a RailElm DC tie, the common
  * "pull this pin to +5V/GND" idiom. Rather than synthesizing a per-instance chip for something
@@ -899,7 +907,10 @@ function synthesizeAll(elmList: any[]): Map<any, SynthEntry> {
             const synth = elm.digitalSynthesis();
             if (synth != null)
                 synthMap.set(elm, { name: "e" + counter++, desc: synth.desc, pinMap: synth.pinMap, isTie: false,
-                    queueSize: synth.queueSize, optimizationDisabled: synth.optimizationDisabled });
+                    queueSize: synth.queueSize,
+                    // the element's own setting, for the ChipElms whose setting ChipElm handles
+                    // (hasGenericOptimizationSetting()) rather than their digitalSynthesis()
+                    optimizationDisabled: synth.optimizationDisabled || (elm as any).optimizationDisabled === true });
         }
     }
     return synthMap;

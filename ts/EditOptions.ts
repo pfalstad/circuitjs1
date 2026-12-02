@@ -26,7 +26,7 @@ import { CircuitElm } from "./CircuitElm";
 import { CirSim } from "./CirSim";
 import { SimulationManager } from "./SimulationManager";
 import { Locale } from "./Locale";
-import { setPromotionEnabled, promotionEnabled } from "./digital/constants";
+import { setPromotionEnabled, promotionEnabled, setOptimizeSelectedOnly, optimizeSelectedOnly } from "./digital/constants";
 import { loadWasmEngine, wasmEngineLoaded } from "./digital/wasmEngine";
 
 export class EditOptions implements Editable {
@@ -138,6 +138,12 @@ export class EditOptions implements Editable {
         }
 
         if (n === 21) {
+            const ei = new EditInfo("", 0, -1, -1);
+            ei.checkbox = new Checkbox("Optimize Only Elements With a Setting", optimizeSelectedOnly);
+            return ei;
+        }
+
+        if (n === 22) {
             const ei = new EditInfo("Digital Engine", 0, -1, -1);
             ei.choice = new Choice();
             ei.choice.add(Locale.LS("WebAssembly"));
@@ -148,7 +154,7 @@ export class EditOptions implements Editable {
 
         // add new options here (before the adjustTimeStep conditional below)
 
-        if (n === 22 && this.sim.adjustTimeStep)
+        if (n === 23 && this.sim.adjustTimeStep)
             return new EditInfo("Minimum time step size (s)", this.sim.minTimeStep, 0, 0).setPositive();
 
         // do not add new options here because they will be hidden unless adjustTimeStep is set
@@ -271,6 +277,10 @@ export class EditOptions implements Editable {
             this.app.needAnalyze();
         }
         if (n === 21) {
+            setOptimizeSelectedOnly(ei.checkbox!.getState());
+            this.app.needAnalyze();
+        }
+        if (n === 22) {
             // Switching rebuilds the circuit, which carries its state over the same way an edit does.
             const engine = ei.choice!.getSelectedIndex() === 0 ? "wasm" : "ts";
             if (engine !== this.sim.digitalEngine) {
@@ -285,7 +295,7 @@ export class EditOptions implements Editable {
                 }
             }
         }
-        if (n === 22 && ei.value > 0)
+        if (n === 23 && ei.value > 0)
             this.sim.minTimeStep = ei.value;
     }
 

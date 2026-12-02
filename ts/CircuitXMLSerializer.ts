@@ -24,7 +24,7 @@
 
 import { CirSim } from "./CirSim";
 import { CircuitElm } from "./CircuitElm";
-import { promotionEnabled } from "./digital/constants";
+import { promotionEnabled, optimizeSelectedOnly } from "./digital/constants";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 
 export class CircuitXMLSerializer {
@@ -137,6 +137,9 @@ export class CircuitXMLSerializer {
         // Options > Other Options > Disable Digital Optimization (XML only, not in the text format)
         if (!promotionEnabled)
             CircuitXMLSerializer.dumpAttr(root, "ddopt", 1);
+        // Optimize Only Elements With a Setting (see digital/constants.ts)
+        if (optimizeSelectedOnly)
+            CircuitXMLSerializer.dumpAttr(root, "dosel", 1);
         // the simulation time, so the clocks pick up on the same phase as the elements' saved
         // state (readers that don't know it ignore it)
         if (!comparing && sim.t > 0)

@@ -58,6 +58,10 @@ function buildMuxTree(leaves: number[], selectPins: number[], allocPin: () => nu
 }
 
 export class MultiplexerElm extends ChipElm {
+    // "Disable Optimization", handled by ChipElm (see hasGenericOptimizationSetting())
+    optimizationDisabled = false;
+    hasGenericOptimizationSetting(): boolean { return true; }
+
     static readonly FLAG_INVERTED_OUTPUT = 1 << 1;
     static readonly FLAG_STROBE         = 1 << 2;
     static readonly FLAG_BUS_SELECT     = 1 << 3;

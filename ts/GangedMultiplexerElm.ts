@@ -32,6 +32,10 @@ import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
  * Kept as its own element (rather than a mode bolted onto MultiplexerElm) since it only ever
  * has one select bit and doesn't need MultiplexerElm's bus-input/bus-output machinery. */
 export class GangedMultiplexerElm extends ChipElm {
+    // "Disable Optimization", handled by ChipElm (see hasGenericOptimizationSetting())
+    optimizationDisabled = false;
+    hasGenericOptimizationSetting(): boolean { return true; }
+
     static readonly FLAG_INVERTED_OUTPUT = 1 << 1;
     static readonly FLAG_STROBE          = 1 << 2;
 

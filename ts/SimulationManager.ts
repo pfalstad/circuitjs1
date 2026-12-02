@@ -28,8 +28,8 @@ import { Locale } from "./Locale";
 import { DMatrixSparseCSC } from "./matrix/DMatrixSparseCSC";
 import { SparseLU } from "./matrix/SparseLU";
 import { HookRegistry } from "./HookRegistry";
-import { setTimescale, promotionEnabled } from "./digital/constants";
-import { buildDigitalGraph, syncDigitalToNodesNew, setCurrentDigitalGraph, syncNodesToPassiveChips, seedDigitalGraph, disposeDigitalGraph, snapshotDigitalState, takeLoadedDigitalState } from "./digital/DigitalGraphBuilder";
+import { setTimescale, promotionEnabled, optimizeSelectedOnly } from "./digital/constants";
+import { hasOptimizationSetting, buildDigitalGraph, syncDigitalToNodesNew, setCurrentDigitalGraph, syncNodesToPassiveChips, seedDigitalGraph, disposeDigitalGraph, snapshotDigitalState, takeLoadedDigitalState } from "./digital/DigitalGraphBuilder";
 import type { EngineName } from "./digital/engine";
 import { AnalogOutputs } from "./digital/AnalogOutputs";
 import type { DigitalGraph } from "./digital/DigitalGraphBuilder";
@@ -1341,6 +1341,11 @@ export class SimulationManager {
 
         if (!promotionEnabled)
             for (const chip of this.digitalGraph.circuit.chips) chip.optimizationDisabled = true;
+        else if (optimizeSelectedOnly)
+            // an element with the setting already applied it (buildDigitalGraph())
+            for (const [elm, chips] of this.digitalGraph.chipsByElm)
+                if (!hasOptimizationSetting(elm))
+                    for (const chip of chips) chip.optimizationDisabled = true;
 
         // Let every cold-start self-correcting source (LogicInputElm and friends - see
         // Circuit.drainZeroDelayEvents()'s own docstring) finish settling to its real configured
