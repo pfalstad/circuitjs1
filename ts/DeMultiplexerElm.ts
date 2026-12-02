@@ -28,6 +28,7 @@ import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseIntStrict } from "./NumberParse";
 import { chipStart } from "./digital/chip_desc";
 import type { ChipDesc, ChipLogic } from "./digital/chip_desc";
+import { appendInfoLine, digitalStateTextForOutput } from "./digital/DigitalGraphBuilder";
 import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
 
 export class DeMultiplexerElm extends ChipElm {
@@ -77,6 +78,20 @@ export class DeMultiplexerElm extends ChipElm {
     }
 
     getChipName(): string { return "Demultiplexer"; }
+
+    getInfo(arr: string[]): void {
+        super.getInfo(arr);
+        // one line per output post; bus outputs share a label, so add the bit index
+        let k = 0;
+        for (const pin of this.pins) {
+            if (!pin.output) continue;
+            if (ChipElm.app.developerMode) {
+                const name = pin.busWidth > 1 ? `${pin.text}[${pin.busZ}]` : pin.text;
+                appendInfoLine(arr, `${name}: ${digitalStateTextForOutput(this, k)}`);
+            }
+            k++;
+        }
+    }
 
     dumpXml(doc: Document, elem: Element): void {
         super.dumpXml(doc, elem);
