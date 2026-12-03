@@ -335,11 +335,10 @@ export class CommandPaletteRegistry {
         CommandPaletteRegistry.addToggle("options:disableediting", "Disable Editing", "Options", "disable editing readonly", {
             execute: () => { noEdit.toggle(); }
         });
-        const mouseWheelEdit = m.mouseWheelEditCheckItem;
         CommandPaletteRegistry.addToggle("options:mousewheeledit", "Edit Values With Mouse Wheel", "Options", "mouse wheel edit values", {
             execute: () => {
-                mouseWheelEdit.setState(!mouseWheelEdit.getState());
-                app.setOptionInStorage("mouseWheelEdit", mouseWheelEdit.getState());
+                ui.mouseWheelEdit = !ui.mouseWheelEdit;
+                app.setOptionInStorage("mouseWheelEdit", ui.mouseWheelEdit);
             }
         });
 

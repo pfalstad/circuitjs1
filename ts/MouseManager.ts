@@ -1772,7 +1772,7 @@ export class MouseManager {
 	    // plain wheel: guess.  once we start zooming, don't allow other uses of mouse wheel for a while
 	    // so we don't accidentally edit a resistor value while zooming
 	    const zooming = Date.now() < this.zoomTime + 1000;
-	    const zoomOnly = zooming || this.ui.isReadOnly() || !this.sim.menus.mouseWheelEditCheckItem.getState();
+	    const zoomOnly = zooming || this.ui.isReadOnly() || !this.ui.mouseWheelEdit;
 	    const handled = (!zoomOnly && this.wheelEditElm(e)) || this.wheelScope(e, !zooming);
 	    if (!handled)
 		this.wheelZoom(e);

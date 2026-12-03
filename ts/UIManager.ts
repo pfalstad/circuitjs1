@@ -256,6 +256,8 @@ export class UIManager {
     powerBar: Scrollbar;
     contextPanel: HTMLElement | null = null;
     mouse: MouseManager;
+    // plain mouse wheel edits the value of the component under the mouse (alt+wheel always does)
+    mouseWheelEdit: boolean = false;
 
     mouseModeStr: string = "Select";
 
@@ -362,7 +364,7 @@ export class UIManager {
             convention    = qp.getBooleanValue("conventionalCurrent",
                                this.getOptionFromStorage("conventionalCurrent", true));
             noEditing     = !qp.getBooleanValue("editable", true);
-            mouseWheelEdit = qp.getBooleanValue("mouseWheelEdit", this.getOptionFromStorage("mouseWheelEdit", true));
+            mouseWheelEdit = qp.getBooleanValue("mouseWheelEdit", this.getOptionFromStorage("mouseWheelEdit", false));
             positiveColor = qp.getValue("positiveColor");
             negativeColor = qp.getValue("negativeColor");
             neutralColor  = qp.getValue("neutralColor");
@@ -510,7 +512,7 @@ export class UIManager {
         });
         this.menus.conventionCheckItem.setState(convention);
         this.menus.noEditCheckItem.setState(noEditing);
-        this.menus.mouseWheelEditCheckItem.setState(mouseWheelEdit);
+        this.mouseWheelEdit = mouseWheelEdit;
 
         this.loadShortcuts();
 
