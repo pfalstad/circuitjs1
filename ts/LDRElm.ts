@@ -12,7 +12,7 @@ import { Graphics } from "./Graphics";
 import { Locale } from "./Locale";
 import { CustomLogicModel } from "./CustomLogicModel";
 import { StringTokenizer } from "./StringTokenizer";
-import { Scrollbar } from "./UIManager";
+import { Scrollbar } from "./Scrollbar";
 import { parseFloatStrict } from "./NumberParse";
 
 export class LDRElm extends CircuitElm {

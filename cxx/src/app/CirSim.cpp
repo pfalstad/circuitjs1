@@ -367,7 +367,6 @@ void CirSim::createMenus() {
             CircuitElm::currentColor = options.conventionalCurrent ? Color::yellow : Color::cyan;
     });
     addToggle("Disable Editing", options.noEdit);
-    addToggle("Edit Values With Mouse Wheel", options.mouseWheelEdit, "mouseWheelEdit");
     connect(opts, &QMenu::aboutToShow, this, [optToggles] {
         for (auto &[a, flag] : optToggles)
             a->setChecked(*flag);
@@ -856,7 +855,7 @@ void CirSim::loadOptions() {
     options.showOhm = getOptionFromStorage("showOhm", false);
     options.printable = getOptionFromStorage("whiteBackground", false);
     options.conventionalCurrent = getOptionFromStorage("conventionalCurrent", true);
-    options.mouseWheelEdit = getOptionFromStorage("mouseWheelEdit", true);
+    options.mouseWheelEdit = getOptionFromStorage("mouseWheelEdit", false);
     options.crossHair = getOptionFromStorage("crossHair", false);
     showPropsOnCreate = getOptionFromStorage("showPropsOnCreate", false);
     showPropsOnClick = getOptionFromStorage("showPropsOnClick", true);

@@ -36,7 +36,6 @@ import { SubcircuitModel } from "./SubcircuitModel";
 import { CircuitLoader } from "./CircuitLoader";
 import { EditSubcircuitModelDialog } from "./EditSubcircuitModelDialog";
 import { KeyNames } from "./KeyNames";
-import { ScrollValuePopup } from "./ScrollValuePopup";
 import { Toolbar } from "./Toolbar";
 import { SubcircuitBar } from "./SubcircuitBar";
 import { MyCommand } from "./MyCommand";
@@ -44,6 +43,7 @@ import { parseIntStrict, parseFloatStrict } from "./NumberParse";
 import { CommandPaletteRegistry } from "./CommandPaletteRegistry";
 import { EditDialog } from "./EditDialog";
 import { ComponentSearch } from "./ComponentSearch";
+import { Scrollbar } from "./Scrollbar";
 
 // GWT KeyCodes equivalents
 const KEY_BACKSPACE = 8;
@@ -58,324 +58,6 @@ const KEY_DOWN      = 40;
 const KEY_A = 65, KEY_C = 67, KEY_D = 68, KEY_N = 78;
 const KEY_O = 79, KEY_P = 80, KEY_S = 83, KEY_V = 86;
 const KEY_X = 88, KEY_Y = 89, KEY_Z = 90;
-
-// the Scrollbar drawn on each slider canvas, so redrawAll() can repaint them after a theme change
-const scrollbarOfCanvas = new WeakMap<HTMLCanvasElement, Scrollbar>();
-
-export class Scrollbar {
-    static readonly HORIZONTAL = 1;
-    private static readonly HMARGIN    = 2;
-    private static readonly SCROLLHEIGHT = 16;
-    private static readonly BARMARGIN  = 3;
-
-    element: HTMLCanvasElement;
-    private g: CanvasRenderingContext2D;
-    private min: number;
-    private max: number;
-    private val: number;
-    private stepSize: number = 0;
-    private dragging: boolean = false;
-    private enabled: boolean = true;
-    private command: (() => void) | null = null;
-    attachedElm: any = null;
-    private vpw: number;
-    private retriedDetached = false;
-    // the step button (-1 left, +1 right, 0 none) under the mouse, and whether it's pressed
-    private hoverButton = 0;
-    private pressedButton = 0;
-
-    constructor(orientation: number, value: number, visible: number, min: number, max: number,
-                cmd?: () => void, elm?: any) {
-        this.vpw = UIManager.VERTICALPANELWIDTH;
-        this.min = min;
-        this.max = max - 1;
-        this.val = value;
-        if (cmd) this.command = cmd;
-        if (elm)  this.attachedElm = elm;
-
-        const can = document.createElement('canvas');
-        can.className = 'sliderBar';
-        scrollbarOfCanvas.set(can, this);
-        can.width  = this.vpw;
-        can.height = Scrollbar.SCROLLHEIGHT;
-        // as wide as the sidebar's content (see draw(), which then measures it)
-        can.style.width   = '100%';
-        can.style.height  = Scrollbar.SCROLLHEIGHT + 'px';
-        can.style.display = 'block';
-        can.style.cursor  = 'default';
-        // A finger that lands on a slider while trying to scroll the sidebar used to drag the
-        // slider instead: the touch handlers cancelled every gesture. With pan-y the browser
-        // keeps vertical drags (scrolling the panel) and only horizontal drags reach the slider.
-        can.style.touchAction = 'pan-y';
-        this.element = can;
-        this.g = can.getContext('2d')!;
-
-        can.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            this.pressedButton = this.buttonAt(e.offsetX);
-            this.doMouseDown(e.offsetX, true);
-        });
-        can.addEventListener('mousemove', (e) => {
-            e.preventDefault();
-            this.setHoverButton(this.dragging ? 0 : this.buttonAt(e.offsetX));
-            if (this.dragging && e.buttons === 0) { this.dragging = false; return; }
-            this.doMouseMove(e.offsetX);
-        });
-        can.addEventListener('mouseup', (e) => {
-            e.preventDefault();
-            if (this.pressedButton !== 0) {
-                this.pressedButton = 0;
-                this.draw();
-            }
-            if (this.enabled && this.dragging) {
-                this.val = this.calcValueFromPos(e.offsetX);
-                this.dragging = false;
-                this.draw();
-                if (this.command) this.command();
-            }
-        });
-        can.addEventListener('mouseout', () => {
-            this.pressedButton = 0;
-            this.setHoverButton(0);
-            if (this.dragging) return;
-            if (this.enabled && this.attachedElm?.isMouseElm())
-                CirSim.theApp.mouse.setMouseElm(null);
-        });
-        can.addEventListener('mouseover', () => {
-            if (this.enabled && this.attachedElm)
-                CirSim.theApp.mouse.setMouseElm(this.attachedElm);
-        });
-        can.addEventListener('wheel', (e) => this.onMouseWheel(e), { passive: false });
-
-        // Do not cancel the gesture on touchstart: a vertical drag has to stay available for
-        // scrolling the sidebar (touch-action: pan-y above). The slider only takes horizontal
-        // moves, and only once the gesture has clearly gone sideways.
-        let touchStartX = 0, touchStartY = 0;
-        can.addEventListener('touchstart', (e) => {
-            const t = e.touches[0];
-            touchStartX = t.clientX; touchStartY = t.clientY;
-            this.dragging = false;
-            this.doMouseDown(t.clientX - can.getBoundingClientRect().left, false);
-        }, { passive: true });
-        can.addEventListener('touchmove', (e) => {
-            const t = e.touches[0];
-            const dx = Math.abs(t.clientX - touchStartX), dy = Math.abs(t.clientY - touchStartY);
-            if (dy > dx) { this.dragging = false; return; }   // vertical: let the panel scroll
-            e.preventDefault();
-            this.doMouseMove(t.clientX - can.getBoundingClientRect().left);
-        }, { passive: false });
-        can.addEventListener('touchend', (e) => {
-            e.preventDefault();
-            if (this.enabled && this.dragging) {
-                this.dragging = false;
-                this.draw();
-                if (this.command) this.command();
-            }
-        });
-        can.addEventListener('touchcancel', (e) => {
-            e.preventDefault();
-            this.dragging = false;
-        });
-
-        this.draw();
-    }
-
-    private doMouseDown(x: number, mouse: boolean): void {
-        if (!this.enabled) return;
-        const vpw = this.vpw;
-        const hm = Scrollbar.HMARGIN;
-        const sh = Scrollbar.SCROLLHEIGHT;
-        const bm = Scrollbar.BARMARGIN;
-        const step = this.stepSize > 0 ? Math.max(1, Math.round(this.stepSize)) : 1;
-        if (x < hm + sh) {
-            this.val = this.snapToStep(Math.max(this.min, this.val - step));
-        } else if (x > vpw - hm - sh) {
-            this.val = this.snapToStep(Math.min(this.max, this.val + step));
-        } else {
-            this.val = this.calcValueFromPos(x);
-            this.dragging = true;
-        }
-        this.draw();
-        if (this.command) this.command();
-    }
-
-    // which step button is at x: -1 (left), +1 (right), or 0 (the track)
-    private buttonAt(x: number): number {
-        if (!this.enabled) return 0;
-        const edge = Scrollbar.HMARGIN + Scrollbar.SCROLLHEIGHT;
-        return x < edge ? -1 : x > this.vpw - edge ? 1 : 0;
-    }
-
-    private setHoverButton(b: number): void {
-        if (b === this.hoverButton) return;
-        this.hoverButton = b;
-        this.element.style.cursor = b !== 0 ? 'pointer' : 'default';
-        this.draw();
-    }
-
-    private doMouseMove(x: number): void {
-        if (!this.enabled || !this.dragging) return;
-        this.val = this.calcValueFromPos(x);
-        this.draw();
-        if (this.command) this.command();
-    }
-
-    private calcValueFromPos(x: number): number {
-        const vpw = this.vpw;
-        const hm = Scrollbar.HMARGIN;
-        const sh = Scrollbar.SCROLLHEIGHT;
-        const bm = Scrollbar.BARMARGIN;
-        let v = this.min + (this.max - this.min) * (x - hm - sh - bm) / (vpw - 2 * (hm + sh + bm));
-        v = Math.max(this.min, Math.min(this.max, v));
-        return this.snapToStep(Math.round(v));
-    }
-
-    private snapToStep(v: number): number {
-        if (this.stepSize > 0) {
-            v = Math.round((v - this.min) / this.stepSize) * this.stepSize + this.min;
-            v = Math.max(this.min, Math.min(this.max, v));
-        }
-        return Math.round(v);
-    }
-
-    setStepSize(step: number): void { this.stepSize = step; }
-
-    // repaint every slider in the document, e.g. after the UI theme changed
-    static redrawAll(): void {
-        document.querySelectorAll('canvas.sliderBar').forEach(c =>
-            scrollbarOfCanvas.get(c as HTMLCanvasElement)?.draw());
-    }
-
-    draw(): void {
-        const g = this.g;
-        const sh  = Scrollbar.SCROLLHEIGHT;
-        const hm  = Scrollbar.HMARGIN;
-        const bm  = Scrollbar.BARMARGIN;
-
-        // colors come from the theme (--slider-* in style.css); a canvas can't use CSS
-        // variables directly. Before the canvas is in the document there is no theme
-        // to read, so fall back to the light colors.
-        if (this.element.isConnected)
-            this.retriedDetached = false;
-        else if (!this.retriedDetached) {
-            // not in the document yet (just constructed, and appended right after): paint
-            // once more on the next frame. Only once, so a removed slider stops trying.
-            this.retriedDetached = true;
-            requestAnimationFrame(() => this.draw());
-        }
-        const css = getComputedStyle(this.element);
-        const color = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-
-        // the canvas is as wide as its container; take that width (the mouse handlers use it too)
-        if (this.element.clientWidth > 0)
-            this.vpw = this.element.clientWidth;
-
-        const vpw = this.vpw;
-
-        // match the backing store to the screen's pixel density, so the slider stays sharp
-        const dpr = window.devicePixelRatio || 1;
-        if (this.element.width !== Math.round(vpw * dpr) || this.element.height !== Math.round(sh * dpr)) {
-            this.element.width  = Math.round(vpw * dpr);
-            this.element.height = Math.round(sh * dpr);
-        }
-        g.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        // transparent background: the sidebar shows through
-        g.clearRect(0, 0, vpw, sh);
-
-        // step buttons: a chevron centered in each end's click area (see buttonAt), on a
-        // rounded background while hovered or pressed. The one that can't step any further
-        // (value at min or max) is dimmed.
-        const edge = hm + sh;
-        for (const dir of [-1, 1]) {
-            const cx = dir < 0 ? edge / 2 : vpw - edge / 2;
-            if (this.enabled && (this.hoverButton === dir || this.pressedButton === dir)) {
-                g.fillStyle = this.pressedButton === dir
-                    ? color('--slider-button-active', '#d5dae1') : color('--slider-button-hover', '#e7ebf0');
-                g.beginPath();
-                g.roundRect(cx - 7, 0, 14, sh, 4);
-                g.fill();
-            }
-            const atEnd = dir < 0 ? this.val <= this.min : this.val >= this.max;
-            g.strokeStyle = this.enabled && !atEnd
-                ? color('--slider-arrow', '#57606a') : color('--slider-disabled', '#c4cad2');
-            g.lineWidth = 1.75;
-            g.lineCap = 'round';
-            g.lineJoin = 'round';
-            const w = 2.25, h = 3.75;   // half width and half height of the chevron
-            g.beginPath();
-            g.moveTo(cx - dir * w + dir * 0.5, sh / 2 - h);
-            g.lineTo(cx + dir * w + dir * 0.5, sh / 2);
-            g.lineTo(cx - dir * w + dir * 0.5, sh / 2 + h);
-            g.stroke();
-        }
-        g.lineJoin = 'miter';
-
-        if (this.enabled) {
-            // track
-            g.strokeStyle = color('--slider-track', '#d0d6de');
-            g.lineWidth = 5.0;
-            g.lineCap = 'round';
-            g.beginPath();
-            g.moveTo(hm + sh + bm, sh / 2);
-            g.lineTo(vpw - hm - sh - bm, sh / 2);
-            g.stroke();
-
-            const p = hm + sh + bm +
-                (vpw - 2 * (hm + sh + bm)) * (this.val - this.min) / (this.max - this.min);
-
-            // red (or highlight) filled portion
-            g.strokeStyle = (this.attachedElm?.needsHighlight())
-                ? (CircuitElm.selectColor?.getHexValue() ?? 'red') : color('--slider-fill', '#e5534b');
-            g.beginPath();
-            g.moveTo(hm + sh + bm, sh / 2);
-            g.lineTo(p, sh / 2);
-            g.stroke();
-            g.lineCap = 'butt';
-
-            // handle
-            g.strokeStyle = color('--slider-thumb-border', '#57606a');
-            g.lineWidth = 1.0;
-            g.fillStyle = color('--slider-thumb', '#ffffff');
-            g.beginPath();
-            g.roundRect(p - 2.5, 1.5, 6, sh - 3, 2);
-            g.fill();
-            g.stroke();
-        }
-    }
-
-    onMouseWheel(e: WheelEvent): void {
-        e.preventDefault();
-        if (this.enabled) this.setValue(this.val + Math.round(ScrollValuePopup.normalizeWheelDelta(e) / 3));
-    }
-
-    getValue(): number { return this.val; }
-
-    setValue(v: number): void {
-        if (v < this.min) v = this.min;
-        else if (v > this.max) v = this.max;
-        this.val = v;
-        this.draw();
-        if (this.command) this.command();
-    }
-
-    getMin(): number { return this.min; }
-    getMax(): number { return this.max; }
-
-    // min/max are inclusive (unlike the constructor's max, which is exclusive).
-    // The current value is clamped into the new range.
-    setBounds(min: number, max: number): void {
-        if (!(max > min)) return;
-        this.min = min;
-        this.max = max;
-        this.setValue(this.val);
-    }
-
-    enable():  void { this.enabled = true;  this.draw(); }
-    disable(): void { this.enabled = false; this.dragging = false; this.draw(); }
-
-    addChangeHandler(fn: () => void): void { this.command = fn; }
-}
 
 export class LoadFile {
     element: HTMLInputElement;
@@ -574,6 +256,8 @@ export class UIManager {
     powerBar: Scrollbar;
     contextPanel: HTMLElement | null = null;
     mouse: MouseManager;
+    // plain mouse wheel edits the value of the component under the mouse (alt+wheel always does)
+    mouseWheelEdit: boolean = false;
 
     mouseModeStr: string = "Select";
 
@@ -585,11 +269,6 @@ export class UIManager {
     steps: number = 0;
     framerate: number = 0;
     steprate: number = 0;
-    // Digital performance readout (see updatePerfReadout()): wall ms spent in updateCircuit()
-    // this second, and sim time at the start of the second.
-    busyMs: number = 0;
-    secSimTime: number = 0;
-    perfReadout: string[] | null = null;
     needsRepaint: boolean = false;
     hideInfoBox: boolean = false;
     hideMenu: boolean = false;
@@ -685,7 +364,7 @@ export class UIManager {
             convention    = qp.getBooleanValue("conventionalCurrent",
                                this.getOptionFromStorage("conventionalCurrent", true));
             noEditing     = !qp.getBooleanValue("editable", true);
-            mouseWheelEdit = qp.getBooleanValue("mouseWheelEdit", this.getOptionFromStorage("mouseWheelEdit", true));
+            mouseWheelEdit = qp.getBooleanValue("mouseWheelEdit", this.getOptionFromStorage("mouseWheelEdit", false));
             positiveColor = qp.getValue("positiveColor");
             negativeColor = qp.getValue("negativeColor");
             neutralColor  = qp.getValue("neutralColor");
@@ -833,7 +512,7 @@ export class UIManager {
         });
         this.menus.conventionCheckItem.setState(convention);
         this.menus.noEditCheckItem.setState(noEditing);
-        this.menus.mouseWheelEditCheckItem.setState(mouseWheelEdit);
+        this.mouseWheelEdit = mouseWheelEdit;
 
         this.loadShortcuts();
 
@@ -957,22 +636,22 @@ export class UIManager {
         this.verticalPanel.appendChild(l);
 
         // was max of 140
-        this.speedBar = new Scrollbar(Scrollbar.HORIZONTAL, 3, 1, 0, 660);
+        this.speedBar = new Scrollbar(Scrollbar.HORIZONTAL, 3, 1, 0, 260);
         this.verticalPanel.appendChild(this.speedBar.element);
 
         l = document.createElement('div');
         l.textContent = Locale.LS("Current Speed");
         l.className = 'topSpace';
-        //this.verticalPanel.appendChild(l);
+        this.verticalPanel.appendChild(l);
         this.currentBar = new Scrollbar(Scrollbar.HORIZONTAL, 50, 1, 1, 100);
-        //this.verticalPanel.appendChild(this.currentBar.element);
+        this.verticalPanel.appendChild(this.currentBar.element);
 
         this.powerLabel = document.createElement('div');
         this.powerLabel.textContent = Locale.LS("Power Brightness");
         this.powerLabel.className = 'topSpace';
-        //this.verticalPanel.appendChild(this.powerLabel);
+        this.verticalPanel.appendChild(this.powerLabel);
         this.powerBar = new Scrollbar(Scrollbar.HORIZONTAL, 50, 1, 1, 100);
-        //this.verticalPanel.appendChild(this.powerBar.element);
+        this.verticalPanel.appendChild(this.powerBar.element);
         this.setPowerBarEnable();
 
         /*
@@ -1105,7 +784,7 @@ export class UIManager {
         if (this.elmList == null)
             return;
 
-        const bounds = this.getZoomInBounds() ?? this.getCircuitBounds();
+        const bounds = this.getCircuitBounds();
         this.setCircuitArea();
 
         let scale = 1;
@@ -1131,17 +810,6 @@ export class UIManager {
             this.app.transform[4] = (this.app.circuitArea.width - bounds.width * scale) / 2 - bounds.x * scale;
             this.app.transform[5] = barHeight + (cheight - bounds.height * scale) / 2 - bounds.y * scale;
         }
-    }
-
-    getZoomInBounds(): Rectangle | null {
-        if (this.elmList == null)
-            return null;
-        for (const ce of this.elmList) {
-            // (BoxElm is loaded lazily, so it isn't imported here)
-            if (ce.isBoxElm() && (ce as any).zoomIn())
-                return ce.getBoundingBox();
-        }
-        return null;
     }
 
     getCircuitBounds(): Rectangle | null {
@@ -1220,7 +888,6 @@ export class UIManager {
     // ---- Drawing/Display ----
 
     updateCircuit(): void {
-        const frameStart = performance.now();
         const perfmon = new PerfMonitor();
         perfmon.startContext("updateCircuit()");
 
@@ -1313,7 +980,6 @@ export class UIManager {
         }
 
         if (sysTime - this.secTime >= 1000) {
-            this.updatePerfReadout(sysTime - this.secTime);
             this.framerate = this.frames;
             this.steprate = this.steps;
             this.frames = 0;
@@ -1519,33 +1185,6 @@ export class UIManager {
         try {
             this.app.jsInterface?.callUpdateHook();
         } catch (e) {}
-        this.busyMs += performance.now() - frameStart;
-    }
-
-    // Once a second: which digital engine is running, the speed actually achieved, how much of
-    // the second the app was busy, how fast the engine itself runs (sim time per second of
-    // engine time), and from those an estimate of the top speed - what the rest of the frame
-    // costs stays put, the engine's share scales with speed.
-    private updatePerfReadout(elapsedMs: number): void {
-        const sim = this.app.sim;
-        const simMs = (sim.t - this.secSimTime) * 1000;
-        const engineMs = sim.digitalEngineMs;
-        const busyMs = this.busyMs;
-        this.secSimTime = sim.t;
-        sim.digitalEngineMs = 0;
-        this.busyMs = 0;
-        if (!sim.digitalReady || simMs <= 0 || engineMs <= 0 || elapsedMs > 5000) {
-            this.perfReadout = null;
-            return;
-        }
-        const fmt = (x: number) => x >= 10 ? x.toFixed(0) : x.toFixed(2);
-        const engineMsPerSimMs = engineMs / simMs;
-        const otherMs = Math.max(0, busyMs - engineMs);
-        const maxSpeed = (elapsedMs - otherMs) / engineMsPerSimMs / elapsedMs;
-        this.perfReadout = [
-            `${sim.digitalEngine}: ${fmt(simMs / elapsedMs)}x, busy ${Math.round(100 * busyMs / elapsedMs)}%`,
-            `engine ${fmt(1 / engineMsPerSimMs)}x, est. max ${fmt(maxSpeed)}x`,
-        ];
     }
 
     // called when updateCircuit() itself threw an exception, so drawBottomArea()
@@ -1607,7 +1246,7 @@ export class UIManager {
         if (this.app.stopMessage != null) {
             g.drawString(this.app.stopMessage, 10, this.canvasHeight - 10);
         } else if (!this.hideInfoBox) {
-            const info: (string | null)[] = new Array(20).fill(null);
+            const info: (string | null)[] = new Array(10).fill(null);
             if (this.mouse.getMouseElm() != null) {
                 if (this.mouse.mousePost === -1) {
                     this.mouse.getMouseElm().getInfo(info);
@@ -1641,8 +1280,6 @@ export class UIManager {
                 if (timerate >= 0.1 && this.steprate >= nominalSteprate * 0.9)
                     info[0] += " (" + CircuitElm.showFormat.format(timerate) + "x)";
                 info[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(this.app.sim.timeStep);
-                if (this.perfReadout != null && this.app.simIsRunning() && this.app.developerMode)
-                    [info[2], info[3]] = this.perfReadout;
             }
             if (this.app.hintType !== -1) {
                 let i: number;

@@ -417,7 +417,6 @@ export class Menus {
     themeDarkCheckItem       = new CheckItem();
     conventionCheckItem      = new CheckItem(true);
     noEditCheckItem          = new CheckItem();
-    mouseWheelEditCheckItem  = new CheckItem(true);
     toolbarCheckItem         = new CheckItem(true);
 
     menuBar: HTMLElement = document.createElement('nav');
@@ -600,9 +599,6 @@ export class Menus {
         optMenu.addSubmenu(subheadHtml + Locale.LS("UI Theme"), themeMenu);
         optMenu.addCheckItem(this.conventionCheckItem, "Conventional Current Motion");
         optMenu.addCheckItem(this.noEditCheckItem, "Disable Editing");
-        optMenu.addCheckItem(this.mouseWheelEditCheckItem, "Edit Values With Mouse Wheel");
-        this.mouseWheelEditCheckItem.setCommand({ execute: () =>
-            this.app.ui?.setOptionInStorage("mouseWheelEdit", this.mouseWheelEditCheckItem.getState()) });
         optMenu.addCommand(subheadHtml + Locale.LS("Shortcuts..."),    "options", "shortcuts");
         optMenu.addMenuItem(this.optionsItem, subheadHtml + Locale.LS("Other Options..."), "options", "other");
         if (this.isElectron())

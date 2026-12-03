@@ -22,7 +22,7 @@ import { CircuitElm } from "./CircuitElm";
 import { CirSim } from "./CirSim";
 import { StringTokenizer } from "./StringTokenizer";
 import { CustomLogicModel } from "./CustomLogicModel";
-import { Scrollbar } from "./UIManager";
+import { Scrollbar } from "./Scrollbar";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
@@ -141,7 +141,7 @@ export class Adjustable {
         this.label = lbl;
         sim.addWidgetToVerticalPanel(lbl);
         const intValue = this.valueToSliderPosition(value);
-        this.slider = new Scrollbar(Scrollbar.HORIZONTAL, intValue, 1, 0, 100);
+        this.slider = new Scrollbar(Scrollbar.HORIZONTAL, intValue, 1, 0, 100, undefined, this.elm);
         if (this.sliderStep > 0 && this.maxValue !== this.minValue)
             this.slider.setStepSize(this.sliderStep * 100 / (this.maxValue - this.minValue));
         this.slider.addChangeHandler(() => this.execute());

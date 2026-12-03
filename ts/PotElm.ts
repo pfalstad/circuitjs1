@@ -25,7 +25,7 @@ import { Graphics } from "./Graphics";
 import { Point } from "./Point";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
-import { Scrollbar } from "./UIManager";
+import { Scrollbar } from "./Scrollbar";
 import { Locale } from "./Locale";
 import { SimulationManager } from "./SimulationManager";
 import { parseFloatStrict } from "./NumberParse";

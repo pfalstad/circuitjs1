@@ -105,15 +105,30 @@ export class EditOptions implements Editable {
             return new EditInfo("Mouse Wheel Sensitivity", this.app.mouse.wheelSensitivity).setPositive();
         if (n === 16) {
             const ei = new EditInfo("", 0, -1, -1);
-            ei.checkbox = new Checkbox("Auto-Run DC Operating Point on Reset", this.app.autoDCOnReset);
+            ei.checkbox = new Checkbox("Edit Values With Mouse Wheel", this.app.ui.mouseWheelEdit);
             return ei;
         }
         if (n === 17) {
             const ei = new EditInfo("", 0, -1, -1);
-            ei.checkbox = new Checkbox("Auto-Adjust Timestep", this.sim.adjustTimeStep);
+            const help = document.createElement("div");
+            help.style.cssText = "font-size:85%;opacity:0.75;margin-top:-4px;";
+            help.textContent = Locale.LS(this.app.menus.isMac
+                ? "Alt+Wheel or Cmd+Wheel always edits values."
+                : "Alt+Wheel always edits values.");
+            ei.widget = help;
             return ei;
         }
         if (n === 18) {
+            const ei = new EditInfo("", 0, -1, -1);
+            ei.checkbox = new Checkbox("Auto-Run DC Operating Point on Reset", this.app.autoDCOnReset);
+            return ei;
+        }
+        if (n === 19) {
+            const ei = new EditInfo("", 0, -1, -1);
+            ei.checkbox = new Checkbox("Auto-Adjust Timestep", this.sim.adjustTimeStep);
+            return ei;
+        }
+        if (n === 20) {
             const ei = new EditInfo("Matrix Solver", 0, -1, -1);
             ei.choice = new Choice();
             ei.choice.add(Locale.LS("Auto"));
@@ -122,10 +137,10 @@ export class EditOptions implements Editable {
             ei.choice.select(this.sim.solverType);
             return ei;
         }
-        if (n === 19)
+        if (n === 21)
             return new EditInfo("Value Label Font Size", CircuitElm.valueFontSize);
 
-        if (n === 20) {
+        if (n === 22) {
             const ei = new EditInfo("", 0, -1, -1);
             // Global, not per-element - see digital/constants.ts's own docstring on
             // promotionEnabled: this is the SAME switch the verification harness uses to compare
@@ -137,13 +152,13 @@ export class EditOptions implements Editable {
             return ei;
         }
 
-        if (n === 21) {
+        if (n === 23) {
             const ei = new EditInfo("", 0, -1, -1);
             ei.checkbox = new Checkbox("Optimize Only Elements With a Setting", optimizeSelectedOnly);
             return ei;
         }
 
-        if (n === 22) {
+        if (n === 24) {
             const ei = new EditInfo("Digital Engine", 0, -1, -1);
             ei.choice = new Choice();
             ei.choice.add(Locale.LS("WebAssembly"));
@@ -154,7 +169,7 @@ export class EditOptions implements Editable {
 
         // add new options here (before the adjustTimeStep conditional below)
 
-        if (n === 23 && this.sim.adjustTimeStep)
+        if (n === 25 && this.sim.adjustTimeStep)
             return new EditInfo("Minimum time step size (s)", this.sim.minTimeStep, 0, 0).setPositive();
 
         // do not add new options here because they will be hidden unless adjustTimeStep is set
@@ -257,30 +272,34 @@ export class EditOptions implements Editable {
             if (stor != null)
                 stor.setItem("wheelSensitivity", this.app.mouse.wheelSensitivity.toString());
         }
-        if (n === 16)
+        if (n === 16) {
+            this.app.ui.mouseWheelEdit = ei.checkbox!.getState();
+            this.app.ui.setOptionInStorage("mouseWheelEdit", this.app.ui.mouseWheelEdit);
+        }
+        if (n === 18)
             this.app.autoDCOnReset = ei.checkbox!.getState();
-        if (n === 17) {
+        if (n === 19) {
             this.sim.adjustTimeStep = ei.checkbox!.getState();
             ei.newDialog = true;
         }
-        if (n === 18) {
+        if (n === 20) {
             const newType = ei.choice!.getSelectedIndex();
             if (newType !== this.sim.solverType) {
                 this.sim.solverType = newType;
                 this.app.needAnalyze();
             }
         }
-        if (n === 19)
+        if (n === 21)
             CircuitElm.setValueFontSize(ei.value > 0 ? Math.trunc(ei.value) : 12);
-        if (n === 20) {
+        if (n === 22) {
             setPromotionEnabled(!ei.checkbox!.getState());
             this.app.needAnalyze();
         }
-        if (n === 21) {
+        if (n === 23) {
             setOptimizeSelectedOnly(ei.checkbox!.getState());
             this.app.needAnalyze();
         }
-        if (n === 22) {
+        if (n === 24) {
             // Switching rebuilds the circuit, which carries its state over the same way an edit does.
             const engine = ei.choice!.getSelectedIndex() === 0 ? "wasm" : "ts";
             if (engine !== this.sim.digitalEngine) {
@@ -295,7 +314,7 @@ export class EditOptions implements Editable {
                 }
             }
         }
-        if (n === 23 && ei.value > 0)
+        if (n === 25 && ei.value > 0)
             this.sim.minTimeStep = ei.value;
     }
 

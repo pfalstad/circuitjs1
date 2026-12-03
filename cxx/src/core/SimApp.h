@@ -179,7 +179,7 @@ public:
         bool printable = false;
         bool crossHair = false;
         bool noEdit = false;
-        bool mouseWheelEdit = true;
+        bool mouseWheelEdit = false;
     } options;
 
     virtual void setStopElm(CircuitElm *ce, const std::optional<std::string> &msg) {
