@@ -91,6 +91,8 @@ public:
     std::optional<Choice> choice;
     std::optional<EditButton> button;
     std::optional<TextArea> textArea;
+    // a small explanatory line shown under the field
+    std::optional<std::string> note;
     // set by setEditValue() to ask the dialog to rebuild itself (e.g. a choice changed
     // which fields exist)
     bool newDialog = false;

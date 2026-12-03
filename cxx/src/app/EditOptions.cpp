@@ -84,11 +84,20 @@ std::optional<EditInfo> EditOptions::getEditInfo(int n) {
         return EditInfo("Minimum Target Frame Rate", app->minFrameRate).setPositive();
     if (n == 15)
         return EditInfo("Mouse Wheel Sensitivity", app->mouse.wheelSensitivity).setPositive();
-    if (n == 16)
-        return EditInfo::createCheckbox("Auto-Run DC Operating Point on Reset", app->autoDCOnReset);
+    if (n == 16) {
+        EditInfo ei = EditInfo::createCheckbox("Edit Values With Mouse Wheel", app->options.mouseWheelEdit);
+#ifdef Q_OS_MACOS
+        ei.note = "Alt+Wheel or Cmd+Wheel always edits values.";
+#else
+        ei.note = "Alt+Wheel always edits values.";
+#endif
+        return ei;
+    }
     if (n == 17)
+        return EditInfo::createCheckbox("Auto-Run DC Operating Point on Reset", app->autoDCOnReset);
+    if (n == 18)
         return EditInfo::createCheckbox("Auto-Adjust Timestep", sim->adjustTimeStep);
-    if (n == 18) {
+    if (n == 19) {
         EditInfo ei("Matrix Solver", 0, -1, -1);
         ei.choice = Choice();
         ei.choice->add(Locale::LS("Auto"));
@@ -97,12 +106,12 @@ std::optional<EditInfo> EditOptions::getEditInfo(int n) {
         ei.choice->select(sim->solverType);
         return ei;
     }
-    if (n == 19)
+    if (n == 20)
         return EditInfo("Value Label Font Size", CircuitElm::valueFontSize);
 
     // add new options here (before the adjustTimeStep conditional below)
 
-    if (n == 20 && sim->adjustTimeStep)
+    if (n == 21 && sim->adjustTimeStep)
         return EditInfo("Minimum time step size (s)", sim->minTimeStep, 0, 0).setPositive();
 
     // do not add new options here because they will be hidden unless adjustTimeStep is set
@@ -203,22 +212,26 @@ void EditOptions::setEditValue(int n, EditInfo &ei) {
         if (Storage::localStorage != nullptr)
             Storage::localStorage->setItem("wheelSensitivity", jsNumberToString(app->mouse.wheelSensitivity));
     }
-    if (n == 16)
+    if (n == 16) {
+        app->options.mouseWheelEdit = ei.checkbox->getState();
+        app->setOptionInStorage("mouseWheelEdit", app->options.mouseWheelEdit);
+    }
+    if (n == 17)
         app->autoDCOnReset = ei.checkbox->getState();
-    if (n == 17) {
+    if (n == 18) {
         sim->adjustTimeStep = ei.checkbox->getState();
         ei.newDialog = true;
     }
-    if (n == 18) {
+    if (n == 19) {
         int newType = ei.choice->getSelectedIndex();
         if (newType != sim->solverType) {
             sim->solverType = newType;
             app->needAnalyze();
         }
     }
-    if (n == 19)
+    if (n == 20)
         CircuitElm::setValueFontSize(ei.value > 0 ? (int) std::trunc(ei.value) : 12);
-    if (n == 20 && ei.value > 0)
+    if (n == 21 && ei.value > 0)
         sim->minTimeStep = ei.value;
 }
 

@@ -295,6 +295,15 @@ void EditDialog::buildDialog() {
                 activeCol->addWidget(row);
             }
         }
+        if (ei.note) {
+            QLabel *note = new QLabel(LS(*ei.note));
+            note->setWordWrap(true);
+            QFont nf = note->font();
+            nf.setPointSizeF(nf.pointSizeF() * 0.85);
+            note->setFont(nf);
+            note->setEnabled(false);  // dimmed
+            activeCol->addWidget(note);
+        }
         if (ei.disabled && f.widget) {
             f.widget->setEnabled(false);
             if (firstInput == f.widget)

@@ -218,7 +218,19 @@ void CommandPaletteRegistry::buildStatic(CirSim *app) {
     add(app, "options:whitebackground", "White Background", "Options", "white background printable");
     add(app, "options:conventionalcurrent", "Conventional Current Motion", "Options", "conventional current");
     add(app, "options:disableediting", "Disable Editing", "Options", "disable editing readonly");
-    add(app, "options:mousewheeledit", "Edit Values With Mouse Wheel", "Options", "mouse wheel edit values");
+    {
+        // (in Other Options, not a menu item)
+        auto cmd = std::make_unique<PaletteCommand>();
+        cmd->id = "options:mousewheeledit";
+        cmd->label = LSq("Edit Values With Mouse Wheel");
+        cmd->category = "Options";
+        cmd->keywords = "mouse wheel edit values";
+        cmd->custom = [app] {
+            app->options.mouseWheelEdit = !app->options.mouseWheelEdit;
+            app->setOptionInStorage("mouseWheelEdit", app->options.mouseWheelEdit);
+        };
+        addCommand(std::move(cmd));
+    }
 
     add(app, "options:shortcuts", "Shortcuts...", "Options", "keyboard shortcuts keys");
     add(app, "options:other", "Other Options...", "Options", "options settings preferences");
