@@ -110,16 +110,64 @@ export class Scrollbar {
         this.element = can;
         this.g = can.getContext('2d')!;
 
+        // Once a drag starts, follow the mouse over the whole window (not just the canvas),
+        // until the button is released. The listeners are on window in the capture phase
+        // and stop propagation, so the circuit canvas doesn't see the moves or the release.
+        const xOf = (e: MouseEvent) => e.clientX - can.getBoundingClientRect().left;
+        const onDragMove = (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.buttons === 0) { endDrag(e, false); return; }
+            this.doMouseMove(xOf(e));
+        };
+        const onDragUp = (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            endDrag(e, true);
+        };
+        // an iframe (e.g. the one at the bottom of the sidebar) would swallow mouse events
+        // while the pointer is over it, so turn off its pointer events for the drag
+        const setIframesInert = (inert: boolean) =>
+            document.querySelectorAll('iframe').forEach(f =>
+                (f as HTMLElement).style.pointerEvents = inert ? 'none' : '');
+        // while dragging, nothing else (other sliders, the circuit canvas) reacts to the pointer
+        // entering or leaving it, so the dragged slider's element keeps the hover highlight
+        const swallow = (e: Event) => e.stopPropagation();
+        const endDrag = (e: MouseEvent, apply: boolean) => {
+            window.removeEventListener('mousemove', onDragMove, true);
+            window.removeEventListener('mouseup', onDragUp, true);
+            window.removeEventListener('mouseover', swallow, true);
+            window.removeEventListener('mouseout', swallow, true);
+            setIframesInert(false);
+            if (!this.dragging) return;
+            this.dragging = false;
+            if (this.enabled && apply)
+                this.val = this.calcValueFromPos(xOf(e));
+            this.draw();
+            if (this.enabled && this.command) this.command();
+            // released off the slider: undo the hover highlight that mouseout skipped while dragging
+            if (e.target !== can && this.enabled && this.attachedElm?.isMouseElm()) {
+                CirSim.theApp.mouse.setMouseElm(null);
+                CirSim.theApp.repaint();
+            }
+        };
+
         can.addEventListener('mousedown', (e) => {
             e.preventDefault();
             this.pressedButton = this.buttonAt(e.offsetX);
             this.doMouseDown(e.offsetX, true);
+            if (this.dragging) {
+                window.addEventListener('mousemove', onDragMove, true);
+                window.addEventListener('mouseup', onDragUp, true);
+                window.addEventListener('mouseover', swallow, true);
+                window.addEventListener('mouseout', swallow, true);
+                setIframesInert(true);
+            }
         });
         can.addEventListener('mousemove', (e) => {
             e.preventDefault();
-            this.setHoverButton(this.dragging ? 0 : this.buttonAt(e.offsetX));
-            if (this.dragging && e.buttons === 0) { this.dragging = false; return; }
-            this.doMouseMove(e.offsetX);
+            if (!this.dragging)
+                this.setHoverButton(this.buttonAt(e.offsetX));
         });
         can.addEventListener('mouseup', (e) => {
             e.preventDefault();
@@ -127,23 +175,21 @@ export class Scrollbar {
                 this.pressedButton = 0;
                 this.draw();
             }
-            if (this.enabled && this.dragging) {
-                this.val = this.calcValueFromPos(e.offsetX);
-                this.dragging = false;
-                this.draw();
-                if (this.command) this.command();
-            }
         });
         can.addEventListener('mouseout', () => {
             this.pressedButton = 0;
             this.setHoverButton(0);
             if (this.dragging) return;
-            if (this.enabled && this.attachedElm?.isMouseElm())
+            if (this.enabled && this.attachedElm?.isMouseElm()) {
                 CirSim.theApp.mouse.setMouseElm(null);
+                CirSim.theApp.repaint();
+            }
         });
         can.addEventListener('mouseover', () => {
-            if (this.enabled && this.attachedElm)
+            if (this.enabled && this.attachedElm) {
                 CirSim.theApp.mouse.setMouseElm(this.attachedElm);
+                CirSim.theApp.repaint();
+            }
         });
         can.addEventListener('wheel', (e) => this.onMouseWheel(e), { passive: false });
 
