@@ -12,7 +12,7 @@ import { EditInfo } from "./EditInfo";
 import { Graphics } from "./Graphics";
 import { Locale } from "./Locale";
 import { StringTokenizer } from "./StringTokenizer";
-import { Scrollbar } from "./UIManager";
+import { Scrollbar } from "./Scrollbar";
 import { parseFloatStrict } from "./NumberParse";
 
 export class ThermistorNTCElm extends CircuitElm {

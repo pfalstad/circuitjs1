@@ -22,7 +22,7 @@ import { CircuitElm } from "./CircuitElm";
 import { CirSim } from "./CirSim";
 import { StringTokenizer } from "./StringTokenizer";
 import { CustomLogicModel } from "./CustomLogicModel";
-import { Scrollbar } from "./UIManager";
+import { Scrollbar } from "./Scrollbar";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
