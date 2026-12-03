@@ -611,14 +611,24 @@ export class MouseManager {
 		}
 	    }
 	    // move connected routed wires' shared posts
+	    // (a wire post can touch several selected elements, e.g. a component and a label
+	    // on the same point; move it only once, or it comes off)
 	    if (this.sim.sim.routedWireMap != null) {
+		const moved = new Map<CircuitElm, Set<number>>();
 		for (const ce of this.ui.elmList) {
 		    if (!ce.isSelected()) continue;
 		    const conns = this.sim.sim.routedWireMap.get(ce);
 		    if (conns == null) continue;
 		    for (const conn of conns) {
-			if (!conn.wire.isSelected() && conn.wire.getPost(conn.wirePost).z === 0)
-			    conn.wire.movePoint(conn.wirePost, dx, dy);
+			if (conn.wire.isSelected() || conn.wire.getPost(conn.wirePost).z !== 0)
+			    continue;
+			let posts = moved.get(conn.wire);
+			if (posts == null)
+			    moved.set(conn.wire, posts = new Set());
+			if (posts.has(conn.wirePost))
+			    continue;
+			posts.add(conn.wirePost);
+			conn.wire.movePoint(conn.wirePost, dx, dy);
 		    }
 		}
 	    }
