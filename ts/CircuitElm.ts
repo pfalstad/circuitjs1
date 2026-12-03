@@ -651,13 +651,16 @@ export abstract class CircuitElm implements Editable {
                          parseIntStrict(xs[2]), parseIntStrict(xs[3]));
     }
 
-    // determine if moving this element by (dx,dy) will put it on top of another element
+    // determine if moving this element by (dx,dy) will put it on top of another element.
+    // Other selected elements are skipped, since they're moving by (dx,dy) too.
     allowMove(dx: number, dy: number): boolean {
         const nx = this.x + dx;
         const ny = this.y + dy;
         const nx2 = this.x2 + dx;
         const ny2 = this.y2 + dy;
         for (const ce of CircuitElm.app.elmList) {
+            if (ce.isSelected())
+                continue;
             if (ce.x === nx && ce.y === ny && ce.x2 === nx2 && ce.y2 === ny2)
                 return false;
             if (ce.x === nx2 && ce.y === ny2 && ce.x2 === nx && ce.y2 === ny)
