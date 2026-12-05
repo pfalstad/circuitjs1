@@ -25,6 +25,7 @@ import type { SerialDesc } from "./netlist";
 import type { EngineChip, EngineCircuit, EngineName } from "./engine";
 import type { SramMemory } from "./nativeKinds";
 import { WasmCircuit, WasmChip } from "./wasmEngine";
+import { CircuitNode } from "../CircuitNode";
 
 /**
  * What a digital-capable CircuitElm subclass returns from digitalSynthesis(): the ChipDesc[]
@@ -91,13 +92,19 @@ export function isDigitalTieSource(elm: any): elm is DigitalTieSource {
 /** The constant a node is tied to: "GND" if a ground is on it, else the tie of a constant source
  * on it (see DigitalTieSource), else null. Such a node's value never changes. */
 export function nodeTie(node: any): "VCC" | "GND" | null {
+    if (isGroundNode(node)) return "GND";
     const links: any[] = node?.links ?? [];
-    if (links.some(l => l.elm?.isGroundElm?.())) return "GND";
     for (const l of links) {
         const t = isDigitalTieSource(l.elm) ? l.elm.digitalTie() : null;
         if (t != null) return t;
     }
     return null;
+}
+
+/** Is `node` ground? The circuit's ground node, or one with a GroundElm on it. (The ground node
+ * needn't have a GroundElm on it: a circuit whose only grounds are inside subcircuits has none.) */
+function isGroundNode(node: any): boolean {
+    return node != null && (node === CircuitNode.ground || (node.links ?? []).some((l: any) => l.elm?.isGroundElm?.()));
 }
 
 interface SynthEntry {
@@ -605,6 +612,77 @@ function mergeNodeDrivers(candidates: DriverCandidate[], wantEnable: boolean, ce
 }
 
 /**
+ * Series-parallel reduction of the pass switches, so a transistor network (an NMOS gate's
+ * pull-down stack, a wired-NOR bus of many such gates) doesn't make one group too big for its
+ * resolver (see MAX_PASS_GROUP_INPUTS):
+ *
+ *  - several switches between the same two nodes become one, closed while any of them is (OR);
+ *  - a node that's nothing but switch terminals (no driver, nothing reading it, no charge, not a
+ *    rail or ground) joining exactly two switches is dropped, and they become one switch between
+ *    their other ends, closed while both are (AND); joining just one, it's a dead end, and its
+ *    switch is dropped.
+ *
+ * Neither changes any remaining node's value. A dropped node gets no resolver, so its voltage isn't
+ * shown. The closed signals of merged switches come a tick or so later than the originals.
+ */
+function reduceSeriesParallel<P extends { na: any; nb: any; closed: PinRef }>(pairs: P[],
+        synthMap: Map<any, SynthEntry>, extra: CircuitEntry[]): P[] {
+    // each pass switch's own switch-terminal posts
+    const terminals = new Map<any, Set<number>>();
+    for (const elm of synthMap.keys())
+        if (isDigitalPassSwitch(elm)) terminals.set(elm, new Set(elm.digitalPassPairs().flatMap(p => [p.a, p.b])));
+    // (a link past its element's posts is one of the element's internal nodes - a subcircuit's -
+    // not something that reads or drives it)
+    const isPost = (l: any) => typeof l.elm?.getPostCount !== "function" || l.num < l.elm.getPostCount();
+    const onlyTerminals = (n: any) => nodeTie(n) == null &&
+        (n.links ?? []).every((l: any) => !isPost(l) || terminals.get(l.elm)?.has(l.num) === true);
+
+    let cells = 0;
+    const name = () => "_ps" + cells++;
+    const live = new Set<P>(pairs);
+    const inc = new Map<any, Set<P>>();
+    const link = (p: P) => {
+        for (const n of [p.na, p.nb]) {
+            let set = inc.get(n);
+            if (!set) inc.set(n, set = new Set());
+            set.add(p);
+        }
+    };
+    const unlink = (p: P) => { live.delete(p); inc.get(p.na)!.delete(p); inc.get(p.nb)!.delete(p); };
+    const add = (na: any, nb: any, closed: PinRef) => { const p = { na, nb, closed } as P; live.add(p); link(p); };
+    const other = (p: P, n: any) => p.na === n ? p.nb : p.na;
+    pairs.forEach(link);
+
+    const work = [...inc.keys()];
+    while (work.length) {
+        const n = work.pop();
+        const at = inc.get(n)!;
+        const byOther = new Map<any, P[]>();
+        for (const p of at) {
+            const o = other(p, n), list = byOther.get(o);
+            if (list) list.push(p); else byOther.set(o, [p]);
+        }
+        for (const [o, list] of byOther) if (list.length > 1) {
+            list.forEach(unlink);
+            add(n, o, orTree(list.map(p => p.closed), name, extra));
+            work.push(o);
+        }
+        if (!onlyTerminals(n)) continue;
+        const rest = [...at];
+        if (rest.length === 1) {
+            unlink(rest[0]);
+            work.push(other(rest[0], n));
+        } else if (rest.length === 2) {
+            const [p, q] = rest, o1 = other(p, n), o2 = other(q, n);
+            unlink(p); unlink(q);
+            add(o1, o2, cellOf([p.closed, q.closed], (v) => v[0] & v[1], name(), extra));
+            work.push(o1, o2);
+        }
+    }
+    return [...live];
+}
+
+/**
  * Resolves the nodes whose value depends on more than their own drivers' outputs:
  *
  *  - nodes joined by pass switches (see DigitalPassSwitch), which form a group however the
@@ -638,15 +716,13 @@ function resolvePassGroups(synthMap: Map<any, SynthEntry>, candidatesByNode: Map
     // a tie source in general, but here it's what a DAC's bit switches, each choosing a reference
     // or ground, would otherwise all join through.
     const gndEntry: SynthEntry = { name: "_GND", desc: tieDesc(), pinMap: new Map([[0, TIE_OUT_PIN]]), isTie: true };
-    const groundCandidates = (n: any): DriverCandidate[] => {
-        const g = (n?.links ?? []).find((l: any) => l.elm?.isGroundElm?.());
-        return g ? [{ entry: gndEntry, pin: TIE_OUT_PIN, postIndex: 0, elm: g.elm }] : [];
-    };
+    const groundCandidates = (n: any): DriverCandidate[] =>
+        isGroundNode(n) ? [{ entry: gndEntry, pin: TIE_OUT_PIN, postIndex: 0, elm: {} }] : [];
     // a node with an ordinary (always-enabled) driver, or ground
     const hard = (n: any) => (candidatesByNode.get(n) ?? groundCandidates(n)).some(c => !isTri(c));
 
     type Pair = { na: any; nb: any; closed: PinRef };
-    const pairs: Pair[] = [];
+    let pairs: Pair[] = [];
     for (const [elm, entry] of synthMap) {
         if (!isDigitalPassSwitch(elm)) continue;
         for (const p of elm.digitalPassPairs()) {
@@ -655,6 +731,7 @@ function resolvePassGroups(synthMap: Map<any, SynthEntry>, candidatesByNode: Map
             pairs.push({ na, nb, closed: { name: entry.name, pin: p.closedPin } });
         }
     }
+    pairs = reduceSeriesParallel(pairs, synthMap, extra);
     // charge-storing nodes with tri-state drivers, as groups of their own unless a switch joined them
     const charged: any[] = [];
     for (const [node, candidates] of candidatesByNode)
@@ -1640,7 +1717,7 @@ export function syncDigitalToNodesNew(elmList: any[], graph: DigitalGraph): void
             if (typeof elm.getDigitalVoltage === "function")
                 elm.nodes[post].v = elm.getDigitalVoltage(high);
             else
-                elm.nodes[post].v = high ? elm.highVoltage : 0;
+                elm.nodes[post].v = high ? (typeof elm.highVoltage === "number" ? elm.highVoltage : 5) : 0;
             if (Array.isArray(elm.pins)) elm.pins[post].value = high;
         }
     }

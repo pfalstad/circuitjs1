@@ -76,6 +76,14 @@ export class ResistorElm extends CircuitElm {
     digitalTriStateEnablePin(postIndex: number): number | null { return this.isTriStateOutput(postIndex) ? 3 : null; }
 
     digitalDriveResistance(_postIndex: number): number { return this.resistance; }
+
+    // the pulled-up node's voltage: the rail's, when it's high
+    getDigitalVoltage(high: boolean): number {
+        if (!high) return 0;
+        const tied = this.digitalTiedPost();
+        const v = tied >= 0 ? this.nodes[tied].v : 0;
+        return v > 0 ? v : 5;
+    }
     getDumpType(): number { return 'r'.charCodeAt(0); }
 
     dumpXml(doc: Document, elem: Element): void {

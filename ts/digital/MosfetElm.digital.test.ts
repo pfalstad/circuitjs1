@@ -12,6 +12,7 @@ import { ResistorElm } from "../ResistorElm";
 import { RailElm } from "../RailElm";
 import { GroundElm } from "../GroundElm";
 import { connect } from "./testWiring";
+import { CircuitNode } from "../CircuitNode";
 
 beforeEach(() => {
     CircuitElm.sim = { t: 0, maxTimeStep: 1e-6 } as any;
@@ -107,5 +108,67 @@ describe("MOSFETs on the digital engine", () => {
         expect(read(graph, sink)).toBe(0);
         drv.set(1); graph.circuit.run(1000);
         expect(read(graph, sink)).toBe(1);
+    });
+
+    // several AOI gates (as in nmos.txt) wired onto one bus with one pull-up: 24 transistors, too
+    // many for one group's resolver unless they're reduced series-parallel. `groundNode`, when
+    // given, is the ground node with no GroundElm on it (a circuit whose grounds are all inside
+    // subcircuits).
+    function wiredNor(gates: number, groundNode?: any) {
+        const r = withNodes(new ResistorElm(0, 0) as any), vcc = rail(), sink = probe();
+        const gnd = groundNode ? null : ground();
+        const elms: any[] = [sink, r, vcc];
+        if (gnd) elms.push(gnd);
+        const srcs: ReturnType<typeof source>[] = [];
+        connect({ elm: vcc, num: 0 }, { elm: r, num: 0 });
+        connect({ elm: r, num: 1 }, { elm: sink, num: 0 });
+        const gndPosts: { elm: any; num: number }[] = gnd ? [{ elm: gnd, num: 0 }] : [];
+        for (let g = 0; g < gates; g++) {
+            const [a, b, c, d] = [0, 0, 0, 0].map(source);
+            const [fa, fb, fc, fd] = [nmos(), nmos(), nmos(), nmos()];
+            connect({ elm: r, num: 1 }, { elm: fa, num: DRN }, { elm: fc, num: DRN });
+            connect({ elm: fa, num: SRC }, { elm: fb, num: DRN });
+            connect({ elm: fc, num: SRC }, { elm: fd, num: DRN });
+            gndPosts.push({ elm: fb, num: SRC }, { elm: fd, num: SRC });
+            [[a, fa], [b, fb], [c, fc], [d, fd]].forEach(([s, f]) => connect({ elm: s, num: 0 }, { elm: f, num: GATE }));
+            elms.push(fa, fb, fc, fd, a, b, c, d);
+            srcs.push(a, b, c, d);
+        }
+        if (groundNode) for (const p of gndPosts) { p.elm.nodes[p.num] = groundNode; groundNode.links.push(p); }
+        else connect(...gndPosts);
+        return { elms, srcs, sink };
+    }
+
+    function checkWiredNor(gates: number, groundNode?: any) {
+        const { elms, srcs, sink } = wiredNor(gates, groundNode);
+        const logs: string[] = [];
+        const orig = console.log;
+        console.log = (...a: any[]) => { logs.push(a.join(" ")); };
+        let graph: any;
+        try { graph = run(elms, srcs); } finally { console.log = orig; }
+        expect(logs.filter(l => l.includes("digital wiring"))).toEqual([]);
+        let seed = 1;
+        const rand = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 16;
+        for (let trial = 0; trial < 64; trial++) {
+            // mostly 1s, so some trials leave every gate off
+            const bits = srcs.map(() => (rand() & 3) !== 0 ? 1 : 0);
+            if (trial % 4 === 0) for (let g = 0; g < gates; g++) bits[4 * g + 1] = bits[4 * g + 3] = 0;
+            srcs.forEach((s, i) => s.set(bits[i]));
+            graph.circuit.run(1000);
+            let pulled = 0;
+            for (let g = 0; g < gates; g++)
+                pulled |= (bits[4 * g] & bits[4 * g + 1]) | (bits[4 * g + 2] & bits[4 * g + 3]);
+            expect(read(graph, sink), `trial ${trial}`).toBe(pulled ? 0 : 1);
+        }
+    }
+
+    it("a wired-NOR bus of six AOI gates (reduced series-parallel)", () => {
+        checkWiredNor(6);
+    });
+
+    it("the ground node counts as ground without a GroundElm on it", () => {
+        const links = CircuitNode.ground.links;
+        CircuitNode.ground.links = [];
+        try { checkWiredNor(2, CircuitNode.ground); } finally { CircuitNode.ground.links = links; }
     });
 });
