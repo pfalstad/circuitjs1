@@ -69,6 +69,7 @@ export class MouseManager {
     private mouseElmWasSelected = false;
     mouseDownScreenY: number = 0;
     zoomTime: number = 0;
+    private wheelHintTime: number = 0;
     mouseCursorX: number = -1;
     mouseCursorY: number = -1;
     selectedArea: Rectangle | null = null;
@@ -1784,8 +1785,12 @@ export class MouseManager {
 	    const zooming = Date.now() < this.zoomTime + 1000;
 	    const zoomOnly = zooming || this.ui.isReadOnly() || !this.ui.mouseWheelEdit;
 	    const handled = (!zoomOnly && this.wheelEditElm(e)) || this.wheelScope(e, !zooming);
-	    if (!handled)
+	    if (!handled) {
+		// if they look like they're trying to change a value, tell them how
+		if (!zooming && !this.ui.isReadOnly() && !this.ui.mouseWheelEdit && this.isWheelEditable(this.mouseElm))
+		    this.showWheelEditHint();
 		this.wheelZoom(e);
+	    }
 	}
 	this.sim.repaint();
     }
@@ -1799,6 +1804,19 @@ export class MouseManager {
 	    return true;
 	}
 	return false;
+    }
+
+    private isWheelEditable(ce: CircuitElm | null): boolean {
+	return ce != null && (ce.isResistorElm() || ce.isCapacitorElm() || ce.isInductorElm() ||
+	    (ce as any).onMouseWheel != null);
+    }
+
+    private showWheelEditHint(): void {
+	const now = Date.now();
+	if (now < this.wheelHintTime + 10000)
+	    return;
+	this.wheelHintTime = now;
+	this.ui.showToast(Locale.LS("Use Alt-wheel to change values (or see Options dialog)"));
     }
 
     // pass the wheel event to the selected docked scope, or (if allowed) the undocked scope under the mouse
