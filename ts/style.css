@@ -608,6 +608,28 @@ td.gwt-MenuItem.open > .menuDropdown {
     display: none;
 }
 
+/* iOS 27 home-screen (standalone) apps draw a glassy blur over the top of the page that
+   smears the menus. iOS picks the title bar color from the top few pixels, so give it a
+   solid strip in the menu bar's color to sample; it then tints the bar instead of blurring
+   over the content (issue #459). html.ios-standalone is set from navigator.standalone in
+   circuitjs.html -- not (display-mode: standalone), which only matches with a manifest. */
+.statusbar-fix {
+    display: none;
+}
+html.ios-standalone .statusbar-fix {
+    display: block;
+    position: fixed;
+    /* above the menu bar's background, below the search field (6), the Menu button (7) and
+       the dropdowns, which would otherwise lose their top few pixels */
+    z-index: 5;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 6px;
+    background: var(--bg-chrome);
+    pointer-events: none;
+}
+
 /* The collapsed (hamburger) layout is used on narrow screens and on phones in landscape
    (a touch screen with a short viewport). A horizontal menu bar with desktop dropdowns has
    nowhere to put its submenus on a phone held sideways -- they ran off the bottom without
