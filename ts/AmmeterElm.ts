@@ -32,6 +32,7 @@ import { StringTokenizer } from "./StringTokenizer";
 import { VoltageSource } from "./VoltageSource";
 import { parseIntStrict } from "./NumberParse";
 import { CustomLogicModel } from "./CustomLogicModel";
+import { WaveformMeter } from "./WaveformMeter";
 
 export class AmmeterElm extends CircuitElm {
     meter: number = 0;
@@ -46,18 +47,8 @@ export class AmmeterElm extends CircuitElm {
     // optional name, drawn next to the reading and usable as i(label) in an expression
     label: string = "";
 
-    zerocount: number = 0;
-    rmsI: number = 0;
-    total: number = 0;
-    count: number = 0;
-    maxI: number = 0;
-    lastMaxI: number = 0;
-    minI: number = 0;
-    lastMinI: number = 0;
     selectedValue: number = 0;
-
-    increasingI: boolean = true;
-    decreasingI: boolean = true;
+    wave = new WaveformMeter();
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -110,57 +101,16 @@ export class AmmeterElm extends CircuitElm {
         this.arrowPoly = this.calcArrow(this.point1, this.mid, 14, 7);
     }
 
+    reset(): void {
+        super.reset();
+        this.wave.reset();
+    }
+
     stepFinished(): void {
-        this.count++;
-        this.total += this.current * this.current;
-        if (this.current > this.maxI && this.increasingI) {
-            this.maxI = this.current;
-            this.increasingI = true;
-            this.decreasingI = false;
-        }
-        if (this.current < this.maxI && this.increasingI) {
-            this.lastMaxI = this.maxI;
-            this.minI = this.current;
-            this.increasingI = false;
-            this.decreasingI = true;
-
-            this.total = this.total / this.count;
-            this.rmsI = Math.sqrt(this.total);
-            if (isNaN(this.rmsI)) this.rmsI = 0;
-            this.count = 0;
-            this.total = 0;
-        }
-        if (this.current < this.minI && this.decreasingI) {
-            this.minI = this.current;
-            this.increasingI = false;
-            this.decreasingI = true;
-        }
-        if (this.current > this.minI && this.decreasingI) {
-            this.lastMinI = this.minI;
-            this.maxI = this.current;
-            this.increasingI = true;
-            this.decreasingI = false;
-
-            this.total = this.total / this.count;
-            this.rmsI = Math.sqrt(this.total);
-            if (isNaN(this.rmsI)) this.rmsI = 0;
-            this.count = 0;
-            this.total = 0;
-        }
-        if (this.current === 0) {
-            this.zerocount++;
-            if (this.zerocount > 5) {
-                this.total = 0;
-                this.rmsI  = 0;
-                this.maxI  = 0;
-                this.minI  = 0;
-            }
-        } else {
-            this.zerocount = 0;
-        }
+        this.wave.step(this.current, CircuitElm.sim.t);
         switch (this.meter) {
         case AmmeterElm.AM_VOL: this.selectedValue = this.current; break;
-        case AmmeterElm.AM_RMS: this.selectedValue = this.rmsI; break;
+        case AmmeterElm.AM_RMS: this.selectedValue = this.wave.rms; break;
         }
     }
 
@@ -199,7 +149,7 @@ export class AmmeterElm extends CircuitElm {
         let s = "A";
         switch (this.meter) {
         case AmmeterElm.AM_VOL: s = CircuitElm.getUnitTextWithScale(this.getCurrent(), "A", this.scale); break;
-        case AmmeterElm.AM_RMS: s = CircuitElm.getUnitTextWithScale(this.rmsI, "A(rms)", this.scale); break;
+        case AmmeterElm.AM_RMS: s = CircuitElm.getUnitTextWithScale(this.wave.rms, "A(rms)", this.scale); break;
         }
 
         if (this.label.length > 0)
@@ -229,7 +179,7 @@ export class AmmeterElm extends CircuitElm {
         arr[0] = "Ammeter";
         switch (this.meter) {
         case AmmeterElm.AM_VOL: arr[1] = "I = "    + CircuitElm.getUnitText(this.current, "A"); break;
-        case AmmeterElm.AM_RMS: arr[1] = "Irms = " + CircuitElm.getUnitText(this.rmsI, "A"); break;
+        case AmmeterElm.AM_RMS: arr[1] = "Irms = " + CircuitElm.getUnitText(this.wave.rms, "A"); break;
         }
     }
 

@@ -20,6 +20,7 @@
 #pragma once
 
 #include "../core/CircuitElm.h"
+#include "../core/WaveformMeter.h"
 
 class TestPointElm : public CircuitElm {
 public:
@@ -39,30 +40,10 @@ public:
     static constexpr int TP_AVG = 10;
     static constexpr int FLAG_LABEL = 1;
 
-    int zerocount = 0;
-    double rmsV = 0;
-    double total = 0;
-    double count = 0;
-    double avgV = 0;
-    double totalV = 0;
-    double maxV = 0;
-    double lastMaxV = 0;
-    double minV = 0;
-    double lastMinV = 0;
-    double frequency = 0;
-    double period = 0;
     int binaryLevel = 0;
-    double pulseWidth = 0;
-    double dutyCycle = 0;
     double selectedValue = 0;
     long lastStepCount = 0;
-    bool started = false;
-
-    bool increasingV = true;
-    bool decreasingV = true;
-    double periodStart = 0;
-    double periodLength = 0;
-    double pulseStart = 0;
+    WaveformMeter wave;
     std::string label;
 
     TestPointElm(int xx, int yy);

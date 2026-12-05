@@ -74,18 +74,9 @@ void ProbeElm::setPoints() {
 
 void ProbeElm::reset() {
     CircuitElm::reset();
-    zerocount = 0;
-    rmsV = total = count = 0;
-    avgV = totalV = 0;
-    maxV = lastMaxV = 0;
-    minV = lastMinV = 0;
+    wave.reset();
     binaryLevel = 0;
-    period = pulseWidth = dutyCycle = 0;
     selectedValue = 0;
-    periodStart = periodLength = pulseStart = 0;
-    increasingV = true;
-    decreasingV = true;
-    started = false;
     lastStepCount = 0;
 }
 
@@ -134,16 +125,16 @@ void ProbeElm::draw(Graphics &g) {
         std::string s;
         switch (meter) {
         case TP_VOL: s = getUnitTextWithScale(getVoltageDiff(), "V", scale); break;
-        case TP_RMS: s = getUnitTextWithScale(rmsV, "V(rms)", scale); break;
-        case TP_AVG: s = getUnitTextWithScale(avgV, "V(avg)", scale); break;
-        case TP_MAX: s = getUnitTextWithScale(lastMaxV, "Vpk", scale); break;
-        case TP_MIN: s = getUnitTextWithScale(lastMinV, "Vmin", scale); break;
-        case TP_P2P: s = getUnitTextWithScale(lastMaxV - lastMinV, "Vp2p", scale); break;
+        case TP_RMS: s = getUnitTextWithScale(wave.rms, "V(rms)", scale); break;
+        case TP_AVG: s = getUnitTextWithScale(wave.avg, "V(avg)", scale); break;
+        case TP_MAX: s = getUnitTextWithScale(wave.max, "Vpk", scale); break;
+        case TP_MIN: s = getUnitTextWithScale(wave.min, "Vmin", scale); break;
+        case TP_P2P: s = getUnitTextWithScale(wave.max - wave.min, "Vp2p", scale); break;
         case TP_BIN: s = jsNumberToString(binaryLevel); break;
-        case TP_FRQ: s = getUnitText(frequency, "Hz"); break;
+        case TP_FRQ: s = getUnitText(wave.frequency, "Hz"); break;
         case TP_PER: break;
-        case TP_PWI: s = getUnitText(pulseWidth, "s"); break;
-        case TP_DUT: s = showFormat.format(dutyCycle); break;
+        case TP_PWI: s = getUnitText(wave.pulseWidth, "s"); break;
+        case TP_DUT: s = showFormat.format(wave.dutyCycle); break;
         }
         if (!label.empty())
             s = label + " " + s;
@@ -172,79 +163,10 @@ void ProbeElm::stepFinished() {
     if (sim->timeStepCount == lastStepCount)
         return;
     lastStepCount = sim->timeStepCount;
-    count++;
     double v = getVoltageDiff();
-    total += v * v;
-    totalV += v;
     // binary threshold is a fixed 2.5V (assumes ~5V logic levels); not scaled to the circuit's actual voltage range
     binaryLevel = (v < 2.5) ? 0 : 1;
-    if (!started) {
-        // prime max/min tracking with the first sample instead of the stale defaults (0, increasingV==decreasingV==true),
-        // which could otherwise register a bogus transition on the first step
-        started = true;
-        maxV = minV = v;
-        increasingV = true;
-        decreasingV = false;
-        periodStart = pulseStart = sim->t;
-    }
-    if (v > maxV && increasingV) {
-        maxV = v;
-        increasingV = true;
-        decreasingV = false;
-    }
-    if (v < maxV && increasingV) {
-        // direction change: was going up, now going down
-        lastMaxV = maxV;
-        periodLength = sim->t - periodStart;
-        periodStart = sim->t;
-        period = periodLength;
-        pulseWidth = sim->t - pulseStart;
-        dutyCycle = pulseWidth / periodLength;
-        minV = v;
-        increasingV = false;
-        decreasingV = true;
-        total /= count;
-        rmsV = std::sqrt(total);
-        if (std::isnan(rmsV)) rmsV = 0;
-        avgV = totalV / count;
-        if (std::isnan(avgV)) avgV = 0;
-        count = 0;
-        total = 0;
-        totalV = 0;
-    }
-    if (v < minV && decreasingV) {
-        minV = v;
-        increasingV = false;
-        decreasingV = true;
-    }
-    if (v > minV && decreasingV) {
-        // direction change: was going down, now going up
-        lastMinV = minV;
-        pulseStart = sim->t;
-        maxV = v;
-        increasingV = true;
-        decreasingV = false;
-        total /= count;
-        rmsV = std::sqrt(total);
-        if (std::isnan(rmsV)) rmsV = 0;
-        avgV = totalV / count;
-        if (std::isnan(avgV)) avgV = 0;
-        count = 0;
-        total = 0;
-        totalV = 0;
-    }
-    if (v == 0) {
-        zerocount++;
-        if (zerocount > 5) {
-            total = 0;
-            rmsV = 0;
-            avgV = 0;
-            maxV = 0;
-            minV = 0;
-        }
-    } else {
-        zerocount = 0;
-    }
+    wave.step(v, sim->t);
 }
 
 void ProbeElm::calculateCurrent() {
@@ -261,7 +183,7 @@ void ProbeElm::getInfo(std::vector<std::string> &arr) {
     arr.push_back("voltmeter");
     arr.push_back(getMeterLine(meter));
     // show the rest of the already-tracked values too, skipping whichever one is selected above.
-    // frequency is left out here because it is not actually computed anywhere (see getMeterLine);
+    // frequency is left out here since it's just 1/period;
     // binary value is left out to make room for average, since arr[] only has room for 10 entries total
     for (int m : {TP_VOL, TP_MAX, TP_MIN, TP_RMS, TP_AVG, TP_P2P, TP_PER, TP_PWI, TP_DUT})
         if (meter != m)
@@ -271,16 +193,16 @@ void ProbeElm::getInfo(std::vector<std::string> &arr) {
 std::string ProbeElm::getMeterLine(int m) {
     switch (m) {
     case TP_VOL: return "Vd = " + getVoltageText(getVoltageDiff());
-    case TP_RMS: return "V(rms) = " + getVoltageText(rmsV);
-    case TP_AVG: return "V(avg) = " + getVoltageText(avgV);
-    case TP_MAX: return "Vmax = " + getVoltageText(lastMaxV);
-    case TP_MIN: return "Vmin = " + getVoltageText(lastMinV);
-    case TP_P2P: return "Vp2p = " + getVoltageText(lastMaxV - lastMinV);
+    case TP_RMS: return "V(rms) = " + getVoltageText(wave.rms);
+    case TP_AVG: return "V(avg) = " + getVoltageText(wave.avg);
+    case TP_MAX: return "Vmax = " + getVoltageText(wave.max);
+    case TP_MIN: return "Vmin = " + getVoltageText(wave.min);
+    case TP_P2P: return "Vp2p = " + getVoltageText(wave.max - wave.min);
     case TP_BIN: return "Binary = " + jsNumberToString(binaryLevel);
-    case TP_FRQ: return "Freq = " + getUnitText(frequency, "Hz");
-    case TP_PER: return "Period = " + getUnitText(period, "s");
-    case TP_PWI: return "Pulse width = " + getUnitText(pulseWidth, "s");
-    case TP_DUT: return "Duty cycle = " + showFormat.format(dutyCycle);
+    case TP_FRQ: return "Freq = " + getUnitText(wave.frequency, "Hz");
+    case TP_PER: return "Period = " + getUnitText(wave.period, "s");
+    case TP_PWI: return "Pulse width = " + getUnitText(wave.pulseWidth, "s");
+    case TP_DUT: return "Duty cycle = " + showFormat.format(wave.dutyCycle);
     }
     return "";
 }

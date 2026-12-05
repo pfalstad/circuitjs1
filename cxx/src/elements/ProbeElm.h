@@ -20,6 +20,7 @@
 #pragma once
 
 #include "../core/CircuitElm.h"
+#include "../core/WaveformMeter.h"
 
 // much of this was adapted from Bill Collis's code in TestPointElm.java
 class ProbeElm : public CircuitElm {
@@ -44,29 +45,10 @@ public:
     int units = 0;
     int scale;
     double resistance;
-    double rmsV = 0;
-    double total = 0;
-    double count = 0;
-    double avgV = 0;
-    double totalV = 0;
     double binaryLevel = 0;  // 0 or 1 as double
-    double zerocount = 0;
-    double maxV = 0;
-    double lastMaxV = 0;
-    double minV = 0;
-    double lastMinV = 0;
-    double frequency = 0;
-    double period = 0;
-    double pulseWidth = 0;
-    double dutyCycle = 0;
     int selectedValue = 0;
-    bool increasingV = true;
-    bool decreasingV = true;
-    bool started = false;
     long lastStepCount = 0;
-    double periodStart = 0;
-    double periodLength = 0;
-    double pulseStart = 0;
+    WaveformMeter wave;
     Point center;
     // optional name, drawn next to the reading and usable as v(label) in an expression
     std::string label;

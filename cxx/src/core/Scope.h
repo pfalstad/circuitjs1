@@ -24,6 +24,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "Rectangle.h"
@@ -180,7 +181,10 @@ public:
     // background and no mouse-driven UI chrome -- shared by the PNG and SVG exports
     void drawForExport(Graphics &g, bool transparent);
     // calculate maximum and minimum values for all plots of given units
+    // maximum and minimum values for all plots of given units (used for scaling)
     void calcMaxAndMin(int units);
+    // maximum and minimum of the visible part of one plot
+    std::pair<double, double> calcPlotMaxAndMin(ScopePlot &plot);
     // adjust scale of a plot
     void calcPlotScale(ScopePlot &plot);
     double calcGridStepX() const;

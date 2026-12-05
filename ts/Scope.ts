@@ -755,7 +755,7 @@ export class Scope {
                 allPlotsSameUnits = false; // Don't draw horizontal grid lines unless all plots are in same units
         }
 
-        if ((allPlotsSameUnits || this.showMax || this.showMin || this.showP2P) && this.visiblePlots.length > 0)
+        if (allPlotsSameUnits && this.visiblePlots.length > 0)
             this.calcMaxAndMin(this.visiblePlots[0].units);
 
         // draw volt plots on top (last), then current plots underneath, then everything else
@@ -793,23 +793,32 @@ export class Scope {
             this.properties.refreshDraw();
     }
 
-    // calculate maximum and minimum values for all plots of given units
+    // calculate maximum and minimum values for all plots of given units (used for scaling)
     calcMaxAndMin(units: number): void {
         this.maxValue = -1e8;
         this.minValue = 1e8;
         for (const plot of this.visiblePlots) {
             if (plot.units !== units)
                 continue;
-            const ipa = this.displayStartIndex(plot, this.rect.width);
-            const validCount = this.validDataCount(plot, ipa, this.rect.width);
-            const sdi = new ScopeDataIterator(this.scopePointCount, ipa, validCount, plot);
-            for (const i of sdi) {
-                if (sdi.getMax() > this.maxValue)
-                    this.maxValue = sdi.getMax();
-                if (sdi.getMin() < this.minValue)
-                    this.minValue = sdi.getMin();
-            }
+            const [mx, mn] = this.calcPlotMaxAndMin(plot);
+            this.maxValue = Math.max(this.maxValue, mx);
+            this.minValue = Math.min(this.minValue, mn);
         }
+    }
+
+    // maximum and minimum of the visible part of one plot
+    calcPlotMaxAndMin(plot: ScopePlot): [number, number] {
+        let mx = -1e8, mn = 1e8;
+        const ipa = this.displayStartIndex(plot, this.rect.width);
+        const validCount = this.validDataCount(plot, ipa, this.rect.width);
+        const sdi = new ScopeDataIterator(this.scopePointCount, ipa, validCount, plot);
+        for (const i of sdi) {
+            if (sdi.getMax() > mx)
+                mx = sdi.getMax();
+            if (sdi.getMin() < mn)
+                mn = sdi.getMin();
+        }
+        return [mx, mn];
     }
 
     // adjust scale of a plot
@@ -1164,6 +1173,11 @@ export class Scope {
             return;
         if (Scope.cursorScope === null)
             return;
+        // a triggered scope shows a new sweep each time it triggers, so a given time doesn't stay
+        // at one spot on it.  matching the mouse's time on another scope would hop around (or fall
+        // off the scope), so only show the cursor in the scope the mouse is in
+        if (Scope.cursorScope !== this && (this.trigger.isActive() || Scope.cursorScope.trigger.isActive()))
+            return;
         const info: (string | null)[] = new Array(7).fill(null);
         let cursorX = -1;
         let ct = 0;
@@ -1183,7 +1197,7 @@ export class Scope {
             if (cursorX < 0)
                 cursorX = this.app.mouse.mouseCursorX;
             ct = this.fftPlot.addCursorInfo(info as string[], ct, this.app.mouse.mouseCursorX);
-        } else if (cursorX < this.rect.x)
+        } else if (cursorX < this.rect.x || cursorX >= this.rect.x + this.rect.width)
             return;
 
         // draw drag-start cursor and delta readout
