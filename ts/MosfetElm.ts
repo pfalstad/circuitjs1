@@ -37,6 +37,9 @@ import { Locale } from "./Locale";
 import { ScrollValuePopup } from "./ScrollValuePopup";
 import { TypeScrollPopup } from "./TypeScrollPopup";
 import { parseFloatStrict } from "./NumberParse";
+import { DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S } from "./GateElm";
+import { chipStart } from "./digital/chip_desc";
+import type { DigitalSynthesis, DigitalPassSwitch } from "./digital/DigitalGraphBuilder";
 
 export class MosfetElm extends CircuitElm {
     pnp: number;
@@ -139,6 +142,23 @@ export class MosfetElm extends CircuitElm {
     // is this a JFET (vs. a MOSFET)?  Both share MosfetModel; this only affects
     // which default model is used and which UI options are shown.
     isJfet(): boolean { return false; }
+
+    // On the digital engine a MOSFET is a switch between source and drain (see DigitalPassSwitch):
+    // an n-channel one closed while its gate is high, a p-channel one while it's low. With pull-up
+    // resistors (see ResistorElm.digitalSynthesis()) that's NMOS logic; contention pulls down, so
+    // a closed path to ground beats the pull-up, as it does in the analog simulator.
+    // pins: 1 gate, 2 closed
+    digitalSynthesis(): DigitalSynthesis | null {
+        if (this.isJfet()) return null;
+        const inv = this.pnp === -1 ? 1 : 0;
+        const desc = [chipStart((pin) => { pin[2] = pin[1] ^ inv; })
+            .inputPins(1).outputPin(2).outputDelayS(DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S)];
+        return { desc, pinMap: new Map([[0, 1]]) };
+    }
+
+    digitalPassPairs(): { a: number; b: number; closedPin: number }[] {
+        return this.isJfet() ? [] : [{ a: 1, b: 2, closedPin: 2 }];
+    }
 
     getLastModelName(): string { return MosfetElm.lastModelName; }
     setLastModelName(n: string): void { MosfetElm.lastModelName = n; }

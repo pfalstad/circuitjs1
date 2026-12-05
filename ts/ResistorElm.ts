@@ -27,6 +27,9 @@ import { WireRouter } from "./WireRouter";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseFloatStrict } from "./NumberParse";
+import { nodeTie } from "./digital/DigitalGraphBuilder";
+import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
+import { chipStart } from "./digital/chip_desc";
 
 export class ResistorElm extends CircuitElm {
     resistance: number;
@@ -44,6 +47,35 @@ export class ResistorElm extends CircuitElm {
     }
 
     isResistorElm(): boolean { return true; }
+
+    // On the digital engine, a resistor from a rail or ground to some other node is a pull-up or
+    // pull-down: a weak driver of that node, always enabled, whose strength is its resistance (see
+    // DigitalDriveStrength), so any stronger driver there wins. A resistor between two other
+    // nodes isn't modeled. pins: 1 the tied end, 2 the other end's value, 3 enable
+    private digitalTiedPost(): number {
+        const t0 = nodeTie(this.nodes?.[0]), t1 = nodeTie(this.nodes?.[1]);
+        return (t0 != null) === (t1 != null) ? -1 : t0 != null ? 0 : 1;
+    }
+
+    digitalSynthesis(): DigitalSynthesis | null {
+        const tied = this.digitalTiedPost();
+        if (tied < 0) return null;
+        const gnd = nodeTie(this.nodes[tied]) === "GND" ? 1 : 0;
+        const desc = [
+            chipStart((pin) => { pin[2] = pin[1]; }).inputPins(1).outputPin(2),
+            chipStart((pin) => { pin[3] = pin[1] ^ gnd; }).inputPins(1).outputPin(3),
+        ];
+        return { desc, pinMap: new Map([[tied, 1], [1 - tied, 2]]) };
+    }
+
+    isTriStateOutput(postIndex: number): boolean {
+        const tied = this.digitalTiedPost();
+        return tied >= 0 && postIndex === 1 - tied;
+    }
+
+    digitalTriStateEnablePin(postIndex: number): number | null { return this.isTriStateOutput(postIndex) ? 3 : null; }
+
+    digitalDriveResistance(_postIndex: number): number { return this.resistance; }
     getDumpType(): number { return 'r'.charCodeAt(0); }
 
     dumpXml(doc: Document, elem: Element): void {

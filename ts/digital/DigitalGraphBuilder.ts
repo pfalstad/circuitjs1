@@ -88,6 +88,18 @@ export function isDigitalTieSource(elm: any): elm is DigitalTieSource {
     return elm != null && typeof elm.digitalTie === "function";
 }
 
+/** The constant a node is tied to: "GND" if a ground is on it, else the tie of a constant source
+ * on it (see DigitalTieSource), else null. Such a node's value never changes. */
+export function nodeTie(node: any): "VCC" | "GND" | null {
+    const links: any[] = node?.links ?? [];
+    if (links.some(l => l.elm?.isGroundElm?.())) return "GND";
+    for (const l of links) {
+        const t = isDigitalTieSource(l.elm) ? l.elm.digitalTie() : null;
+        if (t != null) return t;
+    }
+    return null;
+}
+
 interface SynthEntry {
     name: string;
     desc: ChipDesc[];
@@ -712,10 +724,14 @@ function resolvePassGroups(synthMap: Map<any, SynthEntry>, candidatesByNode: Map
     // A group too big whose switches form a tree (like a register file's bit line: the cells,
     // each switched onto the line) keeps its full model, built from small cells instead (see
     // resolveTreeGroup()); the others are split.
-    let groups = buildGroups(() => false);
+    // A node tied to a constant (ground, a DC rail) is always a boundary: its value never depends
+    // on the switches, and every switch to it (an NMOS stack's source, a CMOS gate's supply)
+    // would otherwise join otherwise-unrelated groups into one.
+    const tied = (n: any) => nodeTie(n) != null;
+    let groups = buildGroups(tied);
     const tooBig = new Set<any>(), treeNodes = new Set<any>();
     for (const g of groups) if (!driversOf(g).fits) for (const n of g.nodes) (isSwitchTree(g) ? treeNodes : tooBig).add(n);
-    if (tooBig.size) groups = buildGroups(n => tooBig.has(n) && hard(n));
+    if (tooBig.size) groups = buildGroups(n => tied(n) || (tooBig.has(n) && hard(n)));
 
     let counter = 0, cells = 0;
     const cellName = () => "_pm" + cells++;
