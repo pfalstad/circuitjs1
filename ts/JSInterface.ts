@@ -18,6 +18,7 @@
 */
 
 import { CirSim } from "./CirSim";
+import { measureFrequency } from "./FrequencyMeter";
 
 export class JSInterface {
     app: any;
@@ -93,6 +94,7 @@ export class JSInterface {
             getCircuitAsSVG: () => that.doExportAsSVGFromAPI(),
             exportCircuit:  () => that.dumpCircuit(),
             importCircuit:  (circuit: string, subcircuitsOnly: boolean) => that.importCircuitFromText(circuit, subcircuitsOnly),
+            measureFrequency: (values: ArrayLike<number>, times?: ArrayLike<number> | number) => measureFrequency(values, times),
         };
         const hook = (window as any).oncircuitjsloaded;
         if (hook)
