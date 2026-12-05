@@ -104,7 +104,13 @@ function copyPublicAssets(): Plugin {
       }
       fs.cpSync(path.join(publicDir, 'circuitjs', 'font'), path.join(nested, 'font'), { recursive: true })
       fs.cpSync(path.join(publicDir, 'setuplist.txt'), path.join(nested, 'setuplist.txt'))
-      for (const page of ['iframe.html', 'jsinterface.html', 'circuitjs/about.html']) {
+      // Help pages linked from edit dialogs by relative URL (e.g.
+      // "customlogic.html"), so they sit next to circuitjs.html.
+      const pages = ['iframe.html', 'jsinterface.html', 'circuitjs/about.html',
+        'customlogic.html', 'customfunction.html', 'customtransformer.html',
+        'diodecalc.html', 'subcircuits.html',
+        'doc/subcircuit-pins1.png', 'doc/subcircuit-pins2.png']
+      for (const page of pages) {
         fs.cpSync(path.join(tsRoot, page), path.join(tsRoot, 'dist', page))
       }
     }
