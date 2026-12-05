@@ -107,6 +107,10 @@ function copyPublicAssets(): Plugin {
       for (const page of ['iframe.html', 'jsinterface.html', 'circuitjs/about.html']) {
         fs.cpSync(path.join(tsRoot, page), path.join(tsRoot, 'dist', page))
       }
+      // mobile: the icons that mobile/manifest.webmanifest names (Vite copies the
+      // manifest itself, but not what's in it)
+      for (const f of ['icon-192.png', 'icon-512.png'])
+        fs.cpSync(path.join(tsRoot, 'mobile', f), path.join(tsRoot, 'dist', 'mobile', f))
     }
   }
 }
@@ -154,6 +158,8 @@ export default defineConfig({
       // pages are copied by copyPublicAssets().
       input: {
         circuitjs: 'circuitjs.html',
+        // mobile: the touch UI (mobile.html, mobile-main.ts, mobile/)
+        mobile: 'mobile.html',
       },
       output: {
         // Startup code is all imported statically, so it lands in the main

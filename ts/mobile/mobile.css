@@ -1,0 +1,669 @@
+/*
+    Copyright (C) Paul Falstad and Iain Sharp
+
+    This file is part of CircuitJS1, and is licensed under the GNU General
+    Public License, version 2 or later (see COPYING.txt).
+
+    Styles of mobile.html (the touch UI). Loaded after style.css; overrides it
+    where the desktop styles get in the way on a phone.
+*/
+
+:root {
+    --m-top: calc(48px + env(safe-area-inset-top));
+    --m-bottom: calc(58px + env(safe-area-inset-bottom));
+    --m-bg: #16191d;
+    --m-panel: #1e2228;
+    --m-field: #12151a;
+    --m-line: #2c333c;
+    --m-text: #e8ecf0;
+    --m-muted: #8f9aa6;
+    --m-accent: #4fc3f7;
+    --m-button: #2b323b;
+    color-scheme: dark;
+}
+
+html, body.mBody {
+    background: #000;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+}
+
+body.mBody {
+    position: fixed;
+    inset: 0;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body.mBody input, body.mBody textarea, body.mBody select {
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.mLayout {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 100%;
+    height: 100dvh;
+}
+
+.mCanvasWrapper {
+    position: absolute;
+    top: var(--m-top) !important;
+    bottom: var(--m-bottom) !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+    touch-action: none;
+}
+
+.mCanvasWrapper canvas {
+    touch-action: none;
+}
+
+/* ---- shell ---- */
+
+.mShell {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+    color: var(--m-text);
+    font-size: 15px;
+}
+
+.mShell > * {
+    pointer-events: auto;
+}
+
+.mShell button {
+    font-family: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.mShell button:focus-visible, .mShell input:focus-visible, .mShell select:focus-visible {
+    outline: 2px solid var(--m-accent);
+    outline-offset: 2px;
+}
+
+.mTopBar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--m-top);
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--m-bg);
+    border-bottom: 1px solid var(--m-line);
+}
+
+.mTitle {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 10px;
+    text-align: left;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--m-text);
+    background: none;
+    border: none;
+    border-radius: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mIconBtn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    font-size: 22px;
+    line-height: 1;
+    color: var(--m-text);
+    background: none;
+    border: none;
+    border-radius: 10px;
+}
+
+.mIconBtn:active, .mTitle:active, .mBarBtn:active {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.mIconBtn.mStopped {
+    color: #ff7b72;
+}
+
+.mBottomBar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--m-bottom);
+    box-sizing: border-box;
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: flex;
+    background: var(--m-bg);
+    border-top: 1px solid var(--m-line);
+}
+
+.mBottomBar[hidden], .mModeBar[hidden], .mChip[hidden] {
+    display: none;
+}
+
+.mBarBtn {
+    flex: 1;
+    min-width: 44px;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    color: #cfd6de;
+    background: none;
+    border: none;
+    border-radius: 10px;
+}
+
+.mBarBtn:disabled {
+    opacity: 0.35;
+}
+
+.mBarIcon {
+    font-size: 22px;
+    line-height: 1;
+}
+
+.mBarLabel {
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.mBarBtn.mPrimary {
+    color: var(--m-accent);
+    font-weight: 600;
+}
+
+.mModeBar {
+    position: absolute;
+    left: calc(8px + env(safe-area-inset-left));
+    right: calc(8px + env(safe-area-inset-right));
+    bottom: calc(var(--m-bottom) + 8px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+    background: rgba(30, 34, 40, 0.95);
+    border: 1px solid var(--m-line);
+    border-radius: 14px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.mModeLabel {
+    flex: 1;
+    min-width: 0;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mChip {
+    flex: none;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 20px;
+    border: 1px solid #4a5563;
+    background: #252b33;
+    color: var(--m-text);
+    font-size: 14px;
+}
+
+.mChip[aria-pressed="true"], .mChip.mChipStrong {
+    background: #0b63ce;
+    border-color: #0b63ce;
+    color: #fff;
+}
+
+/* ---- bottom sheet ---- */
+
+/* the sheet sits on the bottom bar, which stays usable (undo, done...) */
+.mSheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--m-bottom);
+    max-width: 720px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    background: var(--m-panel);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+    box-sizing: border-box;
+    z-index: 2;
+    transition: height 0.18s ease-out;
+    height: 52dvh;
+}
+
+.mSheet[hidden] {
+    display: none;
+}
+
+.mSheet[data-size="peek"] { height: 30%; height: 30dvh; }
+.mSheet[data-size="half"] { height: 48%; height: 48dvh; }
+.mSheet[data-size="full"] {
+    height: calc(100% - var(--m-top) - var(--m-bottom) - 6px);
+    height: calc(100dvh - var(--m-top) - var(--m-bottom) - 6px);
+}
+
+.mSheet.mSheetDragging {
+    transition: none;
+}
+
+.mSheetHeader {
+    flex: none;
+    padding: 0 6px 2px 16px;
+    touch-action: none;
+}
+
+.mSheetHandle {
+    width: 40px;
+    height: 5px;
+    margin: 7px auto 4px;
+    border-radius: 3px;
+    background: #59636f;
+}
+
+.mSheetTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mSheetTitle {
+    flex: 1;
+    min-width: 0;
+    font-size: 17px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mSheetClose {
+    font-size: 18px;
+    color: var(--m-muted);
+}
+
+.mSheetBody {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 4px 16px 16px;
+}
+
+/* ---- lists (circuits, search results, menu) ---- */
+
+.mSearch, .mValue, .mText, .mSelect {
+    font-size: 16px;   /* 16px or more keeps iOS Safari from zooming in on focus */
+    color: #fff;
+    background: var(--m-field);
+    border: 1px solid #3a424c;
+    border-radius: 10px;
+    box-sizing: border-box;
+    font-family: inherit;
+}
+
+.mSearch {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    margin: 4px 0 8px;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.mRow {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-height: 46px;
+    padding: 8px 12px;
+    text-align: left;
+    font-size: 16px;
+    color: var(--m-text);
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--m-line);
+}
+
+.mRow:active, .mFolderHead:active, .mTile:active, .mAction:active, .mStep:active {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.mRowHint {
+    font-size: 12px;
+    color: var(--m-muted);
+}
+
+.mRowAction {
+    color: var(--m-accent);
+}
+
+.mFolderHead {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    padding: 8px 12px;
+    text-align: left;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--m-text);
+    background: none;
+    border: none;
+    border-bottom: 1px solid var(--m-line);
+}
+
+.mFolderBody .mRow {
+    padding-left: 28px;
+}
+
+.mFolderBody .mFolderBody .mRow {
+    padding-left: 42px;
+}
+
+.mListHeading {
+    margin: 16px 0 4px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--m-muted);
+}
+
+.mEmpty {
+    padding: 16px 12px;
+    color: var(--m-muted);
+}
+
+/* ---- element sheet ---- */
+
+.mInfo {
+    white-space: pre-line;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #b9f6ca;
+    background: var(--m-field);
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin: 4px 0 6px;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.mInfo[hidden] {
+    display: none;
+}
+
+.mField {
+    display: block;
+    margin: 12px 0;
+}
+
+.mFieldHead, .mFieldInline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.mFieldLabel {
+    font-size: 14px;
+    color: #aeb8c4;
+    min-width: 0;
+}
+
+.mValue {
+    flex: none;
+    width: 8em;
+    min-height: 38px;
+    padding: 0 10px;
+    text-align: right;
+}
+
+.mFieldCtl {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.mStep {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+    font-size: 22px;
+    line-height: 1;
+    color: #fff;
+    background: var(--m-button);
+    border: none;
+}
+
+.mSlider {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    accent-color: var(--m-accent);
+}
+
+.mSpacer {
+    flex: 1;
+}
+
+.mSelect {
+    min-height: 40px;
+    max-width: 60%;
+    padding: 0 8px;
+}
+
+.mText {
+    width: 100%;
+    min-height: 40px;
+    margin-top: 6px;
+    padding: 0 10px;
+}
+
+.mCheck {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    margin: 4px 0;
+    font-size: 16px;
+}
+
+.mCheck input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: var(--m-accent);
+}
+
+.mActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.mAction {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    font-size: 15px;
+    color: #fff;
+    background: var(--m-button);
+    border: none;
+}
+
+.mAction.mDanger {
+    color: #ff8a80;
+}
+
+.mSegmented {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+}
+
+/* ---- palette ---- */
+
+.mTiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    gap: 8px;
+}
+
+.mTiles[hidden] {
+    display: none;
+}
+
+.mTile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 78px;
+    padding: 6px 4px;
+    color: var(--m-text);
+    background: #262c34;
+    border: none;
+    border-radius: 12px;
+}
+
+.mTileIcon {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+}
+
+.mTileIcon svg {
+    width: 32px;
+    height: 32px;
+}
+
+.mTileIconText {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.mTileLabel {
+    font-size: 12px;
+    line-height: 1.2;
+    text-align: center;
+}
+
+/* ---- menu, about ---- */
+
+.mMenu .mSlider {
+    display: block;
+}
+
+.mMenuList {
+    margin-top: 12px;
+    border-top: 1px solid var(--m-line);
+}
+
+.mAbout p {
+    line-height: 1.45;
+}
+
+.mAbout a {
+    color: var(--m-accent);
+}
+
+/* ---- the desktop page's widgets, when they show up here ---- */
+
+body.mBody .toast {
+    bottom: calc(var(--m-bottom) + 16px);
+    font-size: 15px;
+    z-index: 30;
+}
+
+/* desktop dialogs (EditDialog, scope settings, import...) as bottom sheets */
+body.mBody .circuitDialog {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    top: auto !important;
+    bottom: 0 !important;
+    margin: 0 auto !important;
+    width: auto !important;
+    max-width: 720px !important;
+    max-height: 85vh;
+    max-height: 85dvh;
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    border: none;
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.45);
+    font-size: 16px;
+    z-index: 40;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+body.mBody .circuitDialog input:not([type="checkbox"]):not([type="radio"]),
+body.mBody .circuitDialog select,
+body.mBody .circuitDialog textarea {
+    font-size: 16px;
+    min-height: 36px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+body.mBody .circuitDialog button {
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 15px;
+}
+
+body.mBody .circuitDialog input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+}
+
+/* EditDialog's columns wrap instead of overflowing sideways */
+body.mBody .circuitDialog > div > div {
+    flex-wrap: wrap;
+}
+
+body.mBody .elmContextMenu {
+    font-size: 16px;
+}

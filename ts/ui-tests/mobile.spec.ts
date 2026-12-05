@@ -1,0 +1,215 @@
+// UI tests of the touch UI (mobile.html), on an emulated iPhone. Touches are sent with the
+// Chrome DevTools protocol (Input.dispatchTouchEvent), which gives real multi-touch.
+//
+// The app is reached through window.__app, which mobile-main.ts sets when the URL has ?uitest.
+
+import { test, expect, devices, type Page, type CDPSession } from "@playwright/test";
+
+const { defaultBrowserType: _ignored, ...iPhone } = devices["iPhone 13"];
+test.use({ ...iPhone, deviceScaleFactor: 1 });
+
+type Pt = [number, number];
+
+class Touch {
+    constructor(readonly page: Page, readonly cdp: CDPSession) {}
+
+    static async create(page: Page): Promise<Touch> {
+        return new Touch(page, await page.context().newCDPSession(page));
+    }
+
+    private send(type: "touchStart" | "touchMove" | "touchEnd", pts: Pt[]) {
+        return this.cdp.send("Input.dispatchTouchEvent", {
+            type, touchPoints: pts.map((p, i) => ({ x: p[0], y: p[1], id: i })),
+        });
+    }
+
+    async tap(p: Pt) {
+        await this.send("touchStart", [p]);
+        await this.send("touchEnd", []);
+    }
+
+    async drag(a: Pt, b: Pt, steps = 10) {
+        await this.send("touchStart", [a]);
+        for (let i = 1; i <= steps; i++) {
+            await this.send("touchMove", [[a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps]]);
+            await this.page.waitForTimeout(20);
+        }
+        await this.send("touchEnd", []);
+    }
+
+    async pinch(c: Pt, d0: number, d1: number, steps = 10) {
+        const pts = (d: number): Pt[] => [[c[0] - d / 2, c[1]], [c[0] + d / 2, c[1]]];
+        await this.send("touchStart", pts(d0));
+        for (let i = 1; i <= steps; i++)
+            await this.send("touchMove", pts(d0 + (d1 - d0) * i / steps));
+        await this.send("touchEnd", []);
+    }
+}
+
+async function open(page: Page, query = "", minElms = 1): Promise<string[]> {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+    await page.goto("mobile.html?uitest=1" + query);
+    await page.waitForFunction(n => (window as any).__app?.mouse != null && (window as any).__app.elmList.length >= n, minElms);
+    // (the circuit is loaded after the app starts)
+    await expect(page.locator(".mTitle")).not.toHaveText(/^CircuitJS/);
+    return errors;
+}
+
+// page coordinates of a point in the circuit
+function toPage(page: Page, x: number, y: number): Promise<Pt> {
+    return page.evaluate(([x, y]) => {
+        const app = (window as any).__app;
+        const r = app.ui.cv.getBoundingClientRect();
+        const t = app.transform;
+        return [r.left + x * t[0] + t[4], r.top + y * t[3] + t[5]] as [number, number];
+    }, [x, y]);
+}
+
+// page coordinates of the middle of the n-th element of the given class
+async function elmCenter(page: Page, cls: string, n = 0): Promise<Pt> {
+    const g = await page.evaluate(([cls, n]) => {
+        const e = (window as any).__app.elmList.filter((e: any) => e.constructor.name === cls)[n];
+        return [(e.x + e.x2) / 2, (e.y + e.y2) / 2];
+    }, [cls, n] as const);
+    return toPage(page, g[0], g[1]);
+}
+
+test.skip(({ browserName }) => browserName !== "chromium", "uses the Chrome DevTools protocol for touches");
+
+test("loads, with the canvas between the bars and no errors", async ({ page }) => {
+    const errors = await open(page);
+    await expect(page.locator(".mTopBar")).toBeVisible();
+    await expect(page.locator(".mBottomBar").first()).toBeVisible();
+    await expect(page.locator(".menuBar, .mainToolbar").first()).toBeHidden();
+    const geo = await page.evaluate(() => {
+        const cv = (window as any).__app.ui.cv.getBoundingClientRect();
+        const top = document.querySelector(".mTopBar")!.getBoundingClientRect();
+        const bottom = document.querySelector(".mBottomBar")!.getBoundingClientRect();
+        return { cvTop: cv.top, cvBottom: cv.bottom, cvWidth: cv.width, top: top.bottom, bottom: bottom.top };
+    });
+    expect(geo.cvTop).toBeCloseTo(geo.top, 0);
+    expect(geo.cvBottom).toBeCloseTo(geo.bottom, 0);
+    expect(geo.cvWidth).toBe(390);
+    expect(errors).toEqual([]);
+});
+
+test("the circuit list loads Voltage Divider", async ({ page }) => {
+    await open(page);
+    await page.locator(".mTitle").tap();
+    await page.locator(".mSearch").fill("voltage divider");
+    await page.locator(".mRow", { hasText: "Voltage Divider" }).first().tap();
+    await expect(page.locator(".mTitle")).toContainText("Voltage Divider");
+    await expect(page.locator(".mSheet")).toBeHidden();
+    await expect.poll(() => page.evaluate(() =>
+        (window as any).__app.elmList.filter((e: any) => e.constructor.name === "ResistorElm").length)).toBe(6);
+});
+
+test("tapping a resistor opens its sheet; the slider changes it; undo restores it", async ({ page }) => {
+    await open(page, "&startCircuit=ohms.txt");
+    const touch = await Touch.create(page);
+    // a little off the resistor: a fingertip doesn't have to hit it exactly
+    const c = await elmCenter(page, "ResistorElm");
+    await touch.tap([c[0], c[1] + 10]);
+    await expect(page.locator(".mSheet")).toBeVisible();
+    await expect(page.locator(".mSheetTitle")).toHaveText("Resistor");
+    await expect(page.locator(".mInfo")).toContainText("I =");
+
+    const r = () => page.evaluate(() => (window as any).__app.elmList.find((e: any) => e.constructor.name === "ResistorElm").resistance);
+    const before = await r();
+    await page.locator(".mSlider").first().evaluate((s: HTMLInputElement) => {
+        s.value = String(Number(s.value) + 200);
+        s.dispatchEvent(new Event("input"));
+        s.dispatchEvent(new Event("change"));
+    });
+    const after = await r();
+    expect(after).toBeGreaterThan(before);
+    await expect(page.locator(".mValue").first()).not.toHaveValue("");
+
+    await page.locator(".mStep", { hasText: "+" }).first().tap();
+    expect(await r()).toBeGreaterThan(after);
+
+    await page.locator(".mValue").first().fill("2k2");
+    await page.locator(".mValue").first().press("Enter");
+    await expect.poll(r).toBe(2200);
+
+    // undo is in the edit bar
+    await page.locator(".mBarBtn", { hasText: "Edit" }).tap();
+    await page.locator(".mEditBar .mBarBtn", { hasText: "Undo" }).tap();
+    expect(await r()).not.toBe(2200);
+});
+
+test("tapping a switch toggles it", async ({ page }) => {
+    await open(page, "&startCircuit=lrc.txt");
+    const touch = await Touch.create(page);
+    const pos = () => page.evaluate(() => (window as any).__app.elmList.find((e: any) => e.constructor.name === "SwitchElm").position);
+    const p0 = await pos();
+    await touch.tap(await elmCenter(page, "SwitchElm"));
+    await expect.poll(pos).not.toBe(p0);
+});
+
+test("pinching zooms around the fingers, and dragging pans", async ({ page }) => {
+    await open(page);
+    const touch = await Touch.create(page);
+    const t0: number[] = await page.evaluate(() => (window as any).__app.transform.slice());
+    const c: Pt = [195, 300];
+    await touch.pinch(c, 100, 200);
+    const t1: number[] = await page.evaluate(() => (window as any).__app.transform.slice());
+    expect(t1[0]).toBeCloseTo(Math.min(t0[0] * 2, 2.5), 2);
+    // the circuit point under the fingers stays there
+    const cvTop = await page.evaluate(() => (window as any).__app.ui.cv.getBoundingClientRect().top);
+    const g0 = (c[0] - t0[4]) / t0[0], g1 = (c[0] - t1[4]) / t1[0];
+    expect(g1).toBeCloseTo(g0, 1);
+    expect((c[1] - cvTop - t1[5]) / t1[0]).toBeCloseTo((c[1] - cvTop - t0[5]) / t0[0], 1);
+
+    await touch.drag([200, 300], [240, 360]);
+    const t2: number[] = await page.evaluate(() => (window as any).__app.transform.slice());
+    expect(t2[4] - t1[4]).toBeCloseTo(40, 0);
+    expect(t2[5] - t1[5]).toBeCloseTo(60, 0);
+});
+
+test("in edit mode, a resistor can be added from the palette and wired up", async ({ page }) => {
+    await open(page, "&startCircuit=blank.txt", 0);
+    const touch = await Touch.create(page);
+    const count = () => page.evaluate(() => (window as any).__app.elmList.length);
+    await page.locator(".mBarBtn", { hasText: "Edit" }).tap();
+    const n0 = await count();
+    await page.locator(".mEditBar .mBarBtn", { hasText: "Add" }).tap();
+    await page.locator(".mTile", { hasText: "Resistor" }).tap();
+    await expect(page.locator(".mModeBar")).toBeVisible();
+    await touch.tap([150, 200]);
+    await expect.poll(count).toBe(n0 + 1);
+    // its sheet opens, to set its value
+    await expect(page.locator(".mSheetTitle")).toHaveText("Resistor");
+    await page.locator(".mSheetClose").tap();
+
+    // draw a wire from one of its ends
+    await page.locator(".mEditBar .mBarBtn", { hasText: "Wire" }).tap();
+    const end = await page.evaluate(() => {
+        const e = (window as any).__app.elmList.at(-1);
+        return [e.x2, e.y2];
+    });
+    const a = await toPage(page, end[0], end[1]);
+    await touch.drag([a[0] + 4, a[1] + 4], [a[0] + 4, a[1] + 120]);
+    await expect.poll(count).toBe(n0 + 2);
+    const wire = await page.evaluate(() => {
+        const e = (window as any).__app.elmList.at(-1);
+        return [e.constructor.name, e.x, e.y];
+    });
+    // it starts exactly on the resistor's end, though the finger was a bit off
+    expect(wire).toEqual(["WireElm", end[0], end[1]]);
+    await page.locator(".mModeBar .mChip", { hasText: "Done" }).tap();
+
+    // move the resistor with a finger, and undo that
+    const pos = () => page.evaluate(() => {
+        const e = (window as any).__app.elmList.find((e: any) => e.constructor.name === "ResistorElm");
+        return [e.x, e.y];
+    });
+    const p0 = await pos();
+    const c = await elmCenter(page, "ResistorElm");
+    await touch.drag([c[0], c[1] + 5], [c[0] + 80, c[1] + 85], 12);
+    await expect.poll(pos).not.toEqual(p0);
+    await page.locator(".mEditBar .mBarBtn", { hasText: "Undo" }).tap();
+    await expect.poll(pos).toEqual(p0);
+});
