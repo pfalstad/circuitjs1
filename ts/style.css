@@ -608,13 +608,14 @@ td.gwt-MenuItem.open > .menuDropdown {
     display: none;
 }
 
-/* The collapsed (hamburger) layout is used on narrow screens and on any touch device:
-   phones in landscape and tablets included. A horizontal menu bar with desktop dropdowns
-   has nowhere to put its submenus on a touch screen -- they ran off the bottom without
-   scrolling and rolled off the right edge (issues #430, #431) -- while this layout is what
-   touch users already get in portrait. (pointer: coarse) means the primary input is a
-   finger, so a laptop with a touchscreen and a mouse is unaffected. */
-@media only screen and (max-width: 600px), (pointer: coarse) {
+/* The collapsed (hamburger) layout is used on narrow screens and on phones in landscape
+   (a touch screen with a short viewport). A horizontal menu bar with desktop dropdowns has
+   nowhere to put its submenus on a phone held sideways -- they ran off the bottom without
+   scrolling and rolled off the right edge (issues #430, #431). Tablets are tall enough for
+   the full menu bar, so they keep it. (pointer: coarse) means the primary input is a finger,
+   so a laptop with a touchscreen and a mouse is unaffected. Keep in sync with Menus.ts and
+   UIManager.isDrawerLayout(). */
+@media only screen and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
     /* sidebar toggle tab — floats over the right edge of the canvas */
     .triggerLabel {
         display: initial;

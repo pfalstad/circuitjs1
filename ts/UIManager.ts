@@ -448,12 +448,12 @@ export class UIManager {
         this.menus.dotsCheckItem.setState(true);
         this.menus.voltsCheckItem.setState(true);
         this.menus.showValuesCheckItem.setState(true);
-        // The collapsed touch layout has no room for the 40px icon strip and the menu already
-        // reaches the same commands, so phones and tablets start without it
+        // The collapsed phone layout has no room for the 40px icon strip and the menu already
+        // reaches the same commands, so phones start without it
         // (Options > Toolbar brings it back at any time).
-        const coarse = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+        const smallScreen = typeof window !== 'undefined' && UIManager.isDrawerLayout();
         this.menus.toolbarCheckItem.setState(
-            !coarse &&
+            !smallScreen &&
             !this.hideMenu && !noEditing && !hideSidebar &&
             (this.app as any).startCircuit == null &&
             (this.app as any).startCircuitText == null &&
@@ -1414,9 +1414,9 @@ export class UIManager {
         return Math.max(128, Math.min(166, Math.floor(window.innerWidth / 5)));
     }
 
-    // true if the media query in style.css shows the sidebar as a drawer (phones, touch screens)
+    // true if the media query in style.css shows the sidebar as a drawer (narrow windows, phones)
     static isDrawerLayout(): boolean {
-        return window.matchMedia('only screen and (max-width: 600px), (pointer: coarse)').matches;
+        return window.matchMedia('only screen and (max-width: 600px), (pointer: coarse) and (max-height: 500px)').matches;
     }
 
     // Hide the sidebar (dragged narrower than COLLAPSE_SIDEBAR_WIDTH), leaving the tab that the

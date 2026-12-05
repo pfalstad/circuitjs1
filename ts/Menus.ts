@@ -134,12 +134,12 @@ const OPEN_PANEL_SELECTOR = 'td.gwt-MenuItem.open > .menuDropdown, .elmContextMe
 const NEAR_PANEL_PAD = 16;
 
 // Does hovering open a menu here? Only in the full menu bar. The collapsed layout -- used on
-// narrow windows as well as on touch screens -- is a list that is opened by tapping; letting a
+// narrow windows as well as on phones -- is a list that is opened by tapping; letting a
 // mouse hover pop the menus open there was jarring. Keep the breakpoint in sync with the
 // media query in style.css.
 let collapsedLayout: MediaQueryList | null = null;
 function hoverOpensMenus(): boolean {
-    if (collapsedLayout == null) collapsedLayout = window.matchMedia('(max-width: 600px), (pointer: coarse)');
+    if (collapsedLayout == null) collapsedLayout = window.matchMedia('(max-width: 600px), (pointer: coarse) and (max-height: 500px)');
     return !collapsedLayout.matches;
 }
 
