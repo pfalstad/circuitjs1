@@ -77,7 +77,7 @@ export class LoadFile {
         const input = document.getElementById('LoadFileElement') as HTMLInputElement;
         if (!input || !input.files || input.files.length < 1) return;
         const file = input.files[0];
-        if (file.size >= 1280000) {
+        if (file.size >= 1280000*2) {
             alert('File too large!');
             return;
         }
