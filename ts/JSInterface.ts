@@ -18,6 +18,7 @@
 */
 
 import { CirSim } from "./CirSim";
+import { measureFrequency } from "./FrequencyMeter";
 
 import { digitalScopeSourceNew, serializeDigitalCircuit } from "./digital/DigitalGraphBuilder";
 import { ChipState } from "./digital/chip";
@@ -276,6 +277,7 @@ export class JSInterface {
             // digital/netlist.ts), for scripts/bench-wasm.ts.
             exportDigitalNetlist: () => JSON.stringify(serializeDigitalCircuit(that.app.sim.elmArr)),
             importCircuit:  (circuit: string, subcircuitsOnly: boolean) => that.importCircuitFromText(circuit, subcircuitsOnly),
+            measureFrequency: (values: ArrayLike<number>, times?: ArrayLike<number> | number) => measureFrequency(values, times),
         };
         const hook = (window as any).oncircuitjsloaded;
         if (hook)

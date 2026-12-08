@@ -20,6 +20,7 @@
 #pragma once
 
 #include "../core/CircuitElm.h"
+#include "../core/WaveformMeter.h"
 
 class AmmeterElm : public CircuitElm {
 public:
@@ -37,18 +38,8 @@ public:
     // optional name, drawn next to the reading and usable as i(label) in an expression
     std::string label;
 
-    int zerocount = 0;
-    double rmsI = 0;
-    double total = 0;
-    double count = 0;
-    double maxI = 0;
-    double lastMaxI = 0;
-    double minI = 0;
-    double lastMinI = 0;
     double selectedValue = 0;
-
-    bool increasingI = true;
-    bool decreasingI = true;
+    WaveformMeter wave;
 
     AmmeterElm(int xx, int yy);
     AmmeterElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st);
@@ -61,6 +52,7 @@ public:
     Polygon arrowPoly;
 
     void setPoints() override;
+    void reset() override;
     void stepFinished() override;
     static constexpr int circleSize = 12;
     void draw(Graphics &g) override;

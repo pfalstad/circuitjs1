@@ -646,7 +646,7 @@ void Scope::drawImpl(Graphics &g, bool forExport) {
             allPlotsSameUnits = false;  // Don't draw horizontal grid lines unless all plots are in same units
     }
 
-    if ((allPlotsSameUnits || showMax || showMin || showP2P) && !visiblePlots.empty())
+    if (allPlotsSameUnits && !visiblePlots.empty())
         calcMaxAndMin(visiblePlots[0]->units);
 
     // draw volt plots on top (last), then current plots underneath, then everything else
@@ -686,16 +686,24 @@ void Scope::calcMaxAndMin(int units) {
     for (ScopePlot *plot : visiblePlots) {
         if (plot->units != units)
             continue;
-        int ipa = displayStartIndex(*plot, (int) rect.width);
-        int validCount = validDataCount(*plot, ipa, (int) rect.width);
-        ScopeDataIterator sdi(scopePointCount, ipa, validCount, *plot);
-        for (int i = sdi.begin(); sdi.more(i); i++) {
-            if (sdi.getMax() > maxValue)
-                maxValue = sdi.getMax();
-            if (sdi.getMin() < minValue)
-                minValue = sdi.getMin();
-        }
+        auto [mx, mn] = calcPlotMaxAndMin(*plot);
+        maxValue = std::max(maxValue, mx);
+        minValue = std::min(minValue, mn);
     }
+}
+
+std::pair<double, double> Scope::calcPlotMaxAndMin(ScopePlot &plot) {
+    double mx = -1e8, mn = 1e8;
+    int ipa = displayStartIndex(plot, (int) rect.width);
+    int validCount = validDataCount(plot, ipa, (int) rect.width);
+    ScopeDataIterator sdi(scopePointCount, ipa, validCount, plot);
+    for (int i = sdi.begin(); sdi.more(i); i++) {
+        if (sdi.getMax() > mx)
+            mx = sdi.getMax();
+        if (sdi.getMin() < mn)
+            mn = sdi.getMin();
+    }
+    return {mx, mn};
 }
 
 void Scope::calcPlotScale(ScopePlot &plot) {
@@ -1036,6 +1044,11 @@ void Scope::drawCursor(Graphics &g) {
         return;
     if (cursorScope == nullptr)
         return;
+    // a triggered scope shows a new sweep each time it triggers, so a given time doesn't stay
+    // at one spot on it.  matching the mouse's time on another scope would hop around (or fall
+    // off the scope), so only show the cursor in the scope the mouse is in
+    if (cursorScope != this && (trigger.isActive() || cursorScope->trigger.isActive()))
+        return;
     std::vector<std::string> info;
     int cursorX = -1;
     double cursorValue = std::numeric_limits<double>::quiet_NaN();
@@ -1054,7 +1067,7 @@ void Scope::drawCursor(Graphics &g) {
         if (cursorX < 0)
             cursorX = app->mouseCursorX;
         fftPlot.addCursorInfo(info, app->mouseCursorX);
-    } else if (cursorX < rect.x)
+    } else if (cursorX < rect.x || cursorX >= rect.x + rect.width)
         return;
 
     // draw drag-start cursor and delta readout

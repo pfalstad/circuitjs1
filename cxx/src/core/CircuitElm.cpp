@@ -268,6 +268,9 @@ bool CircuitElm::allowMove(int ddx, int ddy) {
     int nx2 = x2 + ddx;
     int ny2 = y2 + ddy;
     for (CircuitElm *ce : app->elmList) {
+        // other selected elements are moving by (ddx, ddy) too
+        if (ce->isSelected())
+            continue;
         if (ce->x == nx && ce->y == ny && ce->x2 == nx2 && ce->y2 == ny2)
             return false;
         if (ce->x == nx2 && ce->y == ny2 && ce->x2 == nx && ce->y2 == ny)

@@ -73,59 +73,16 @@ void AmmeterElm::setPoints() {
     arrowPoly = calcArrow(point1, mid, 14, 7);
 }
 
+void AmmeterElm::reset() {
+    CircuitElm::reset();
+    wave.reset();
+}
+
 void AmmeterElm::stepFinished() {
-    count++;
-    total += current * current;
-    if (current > maxI && increasingI) {
-        maxI = current;
-        increasingI = true;
-        decreasingI = false;
-    }
-    if (current < maxI && increasingI) {
-        lastMaxI = maxI;
-        minI = current;
-        increasingI = false;
-        decreasingI = true;
-
-        total = total / count;
-        rmsI = std::sqrt(total);
-        if (std::isnan(rmsI))
-            rmsI = 0;
-        count = 0;
-        total = 0;
-    }
-    if (current < minI && decreasingI) {
-        minI = current;
-        increasingI = false;
-        decreasingI = true;
-    }
-    if (current > minI && decreasingI) {
-        lastMinI = minI;
-        maxI = current;
-        increasingI = true;
-        decreasingI = false;
-
-        total = total / count;
-        rmsI = std::sqrt(total);
-        if (std::isnan(rmsI))
-            rmsI = 0;
-        count = 0;
-        total = 0;
-    }
-    if (current == 0) {
-        zerocount++;
-        if (zerocount > 5) {
-            total = 0;
-            rmsI = 0;
-            maxI = 0;
-            minI = 0;
-        }
-    } else {
-        zerocount = 0;
-    }
+    wave.step(current, sim->t);
     switch (meter) {
     case AM_VOL: selectedValue = current; break;
-    case AM_RMS: selectedValue = rmsI; break;
+    case AM_RMS: selectedValue = wave.rms; break;
     }
 }
 
@@ -164,7 +121,7 @@ void AmmeterElm::draw(Graphics &g) {
     std::string s = "A";
     switch (meter) {
     case AM_VOL: s = getUnitTextWithScale(getCurrent(), "A", scale); break;
-    case AM_RMS: s = getUnitTextWithScale(rmsI, "A(rms)", scale); break;
+    case AM_RMS: s = getUnitTextWithScale(wave.rms, "A(rms)", scale); break;
     }
 
     if (!label.empty())
@@ -186,7 +143,7 @@ void AmmeterElm::getInfo(std::vector<std::string> &arr) {
     arr[0] = "Ammeter";
     switch (meter) {
     case AM_VOL: arr[1] = "I = " + getUnitText(current, "A"); break;
-    case AM_RMS: arr[1] = "Irms = " + getUnitText(rmsI, "A"); break;
+    case AM_RMS: arr[1] = "Irms = " + getUnitText(wave.rms, "A"); break;
     }
 }
 

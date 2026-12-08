@@ -46,18 +46,9 @@ TestPointElm::TestPointElm(int xa, int ya, int xb, int yb, int f, StringTokenize
 
 void TestPointElm::reset() {
     CircuitElm::reset();
-    zerocount = 0;
-    rmsV = total = count = 0;
-    avgV = totalV = 0;
-    maxV = lastMaxV = 0;
-    minV = lastMinV = 0;
+    wave.reset();
     binaryLevel = 0;
-    period = pulseWidth = dutyCycle = 0;
     selectedValue = 0;
-    periodStart = periodLength = pulseStart = 0;
-    increasingV = true;
-    decreasingV = true;
-    started = false;
     lastStepCount = 0;
 }
 
@@ -136,16 +127,16 @@ void TestPointElm::draw(Graphics &g) {
 
     switch (meter) {
     case TP_VOL: s = getUnitText(nodes[0]->v, "V"); break;
-    case TP_RMS: s = getUnitText(rmsV, "V(rms)"); break;
-    case TP_AVG: s = getUnitText(avgV, "V(avg)"); break;
-    case TP_MAX: s = getUnitText(lastMaxV, "Vpk"); break;
-    case TP_MIN: s = getUnitText(lastMinV, "Vmin"); break;
-    case TP_P2P: s = getUnitText(lastMaxV - lastMinV, "Vp2p"); break;
+    case TP_RMS: s = getUnitText(wave.rms, "V(rms)"); break;
+    case TP_AVG: s = getUnitText(wave.avg, "V(avg)"); break;
+    case TP_MAX: s = getUnitText(wave.max, "Vpk"); break;
+    case TP_MIN: s = getUnitText(wave.min, "Vmin"); break;
+    case TP_P2P: s = getUnitText(wave.max - wave.min, "Vp2p"); break;
     case TP_BIN: s = std::to_string(binaryLevel); break;
-    case TP_FRQ: s = getUnitText(frequency, "Hz"); break;
+    case TP_FRQ: s = getUnitText(wave.frequency, "Hz"); break;
     case TP_PER: break;
-    case TP_PWI: s = getUnitText(pulseWidth, "s"); break;
-    case TP_DUT: s = showFormat.format(dutyCycle); break;
+    case TP_PWI: s = getUnitText(wave.pulseWidth, "s"); break;
+    case TP_DUT: s = showFormat.format(wave.dutyCycle); break;
     }
     drawText(g, label, s, point1, lead1);
 
@@ -161,100 +152,22 @@ void TestPointElm::stepFinished() {
     if (sim->timeStepCount == lastStepCount)
         return;
     lastStepCount = sim->timeStepCount;
-    count++;
-    total += nodes[0]->v * nodes[0]->v;
-    totalV += nodes[0]->v;
-
+    double v = nodes[0]->v;
     // binary threshold is a fixed 2.5V (assumes ~5V logic levels); not scaled to the circuit's actual voltage range
-    if (nodes[0]->v < 2.5)
-        binaryLevel = 0;
-    else
-        binaryLevel = 1;
-
-    if (!started) {
-        // prime max/min tracking with the first sample instead of the stale defaults (0, increasingV==decreasingV==true),
-        // which could otherwise register a bogus transition on the first step
-        started = true;
-        maxV = minV = nodes[0]->v;
-        increasingV = true;
-        decreasingV = false;
-        periodStart = pulseStart = sim->t;
-    }
-
-    if (nodes[0]->v > maxV && increasingV) {
-        maxV = nodes[0]->v;
-        increasingV = true;
-        decreasingV = false;
-    }
-    if (nodes[0]->v < maxV && increasingV) {
-        lastMaxV = maxV;
-        periodLength = sim->t - periodStart;
-        periodStart = sim->t;
-        period = periodLength;
-        pulseWidth = sim->t - pulseStart;
-        dutyCycle = pulseWidth / periodLength;
-        minV = nodes[0]->v;
-        increasingV = false;
-        decreasingV = true;
-
-        total = total / count;
-        rmsV = std::sqrt(total);
-        if (std::isnan(rmsV))
-            rmsV = 0;
-        avgV = totalV / count;
-        if (std::isnan(avgV))
-            avgV = 0;
-        count = 0;
-        total = 0;
-        totalV = 0;
-    }
-    if (nodes[0]->v < minV && decreasingV) {
-        minV = nodes[0]->v;
-        increasingV = false;
-        decreasingV = true;
-    }
-    if (nodes[0]->v > minV && decreasingV) {
-        lastMinV = minV;
-        pulseStart = sim->t;
-        maxV = nodes[0]->v;
-        increasingV = true;
-        decreasingV = false;
-
-        total = total / count;
-        rmsV = std::sqrt(total);
-        if (std::isnan(rmsV))
-            rmsV = 0;
-        avgV = totalV / count;
-        if (std::isnan(avgV))
-            avgV = 0;
-        count = 0;
-        total = 0;
-        totalV = 0;
-    }
-    if (nodes[0]->v == 0) {
-        zerocount++;
-        if (zerocount > 5) {
-            total = 0;
-            rmsV = 0;
-            avgV = 0;
-            maxV = 0;
-            minV = 0;
-        }
-    } else {
-        zerocount = 0;
-    }
+    binaryLevel = (v < 2.5) ? 0 : 1;
+    wave.step(v, sim->t);
     switch (meter) {
     case TP_VOL: selectedValue = nodes[0]->v; break;
-    case TP_RMS: selectedValue = rmsV; break;
-    case TP_AVG: selectedValue = avgV; break;
-    case TP_MAX: selectedValue = lastMaxV; break;
-    case TP_MIN: selectedValue = lastMinV; break;
-    case TP_P2P: selectedValue = lastMaxV - lastMinV; break;
+    case TP_RMS: selectedValue = wave.rms; break;
+    case TP_AVG: selectedValue = wave.avg; break;
+    case TP_MAX: selectedValue = wave.max; break;
+    case TP_MIN: selectedValue = wave.min; break;
+    case TP_P2P: selectedValue = wave.max - wave.min; break;
     case TP_BIN: selectedValue = binaryLevel; break;
-    case TP_FRQ: selectedValue = frequency; break;
-    case TP_PER: selectedValue = period; break;
-    case TP_PWI: selectedValue = pulseWidth; break;
-    case TP_DUT: selectedValue = dutyCycle; break;
+    case TP_FRQ: selectedValue = wave.frequency; break;
+    case TP_PER: selectedValue = wave.period; break;
+    case TP_PWI: selectedValue = wave.pulseWidth; break;
+    case TP_DUT: selectedValue = wave.dutyCycle; break;
     }
 }
 
@@ -267,7 +180,7 @@ void TestPointElm::getInfo(std::vector<std::string> &arr) {
     };
     add(meter);
     // show the rest of the already-tracked values too, skipping whichever one is selected above.
-    // frequency is left out here because it isn't actually computed anywhere (see getMeterLine);
+    // frequency is left out here since it's just 1/period;
     // binary value is left out to make room for average, since arr[] only has room for 10 entries total
     if (meter != TP_VOL) add(TP_VOL);
     if (meter != TP_MAX) add(TP_MAX);
@@ -283,16 +196,16 @@ void TestPointElm::getInfo(std::vector<std::string> &arr) {
 std::string TestPointElm::getMeterLine(int m) {
     switch (m) {
     case TP_VOL: return "V = " + getUnitText(nodes[0]->v, "V");
-    case TP_RMS: return "V(rms) = " + getUnitText(rmsV, "V");
-    case TP_AVG: return "V(avg) = " + getUnitText(avgV, "V");
-    case TP_MAX: return "Vmax = " + getUnitText(lastMaxV, "Vpk");
-    case TP_MIN: return "Vmin = " + getUnitText(lastMinV, "Vmin");
-    case TP_P2P: return "Vp2p = " + getUnitText(lastMaxV - lastMinV, "Vp2p");
+    case TP_RMS: return "V(rms) = " + getUnitText(wave.rms, "V");
+    case TP_AVG: return "V(avg) = " + getUnitText(wave.avg, "V");
+    case TP_MAX: return "Vmax = " + getUnitText(wave.max, "Vpk");
+    case TP_MIN: return "Vmin = " + getUnitText(wave.min, "Vmin");
+    case TP_P2P: return "Vp2p = " + getUnitText(wave.max - wave.min, "Vp2p");
     case TP_BIN: return "Binary:" + std::to_string(binaryLevel);
-    case TP_FRQ: return "Freq = " + getUnitText(frequency, "Hz");
-    case TP_PER: return "Period = " + getUnitText(period, "s");
-    case TP_PWI: return "Pulse width = " + getUnitText(pulseWidth, "s");
-    case TP_DUT: return "Duty cycle = " + showFormat.format(dutyCycle);
+    case TP_FRQ: return "Freq = " + getUnitText(wave.frequency, "Hz");
+    case TP_PER: return "Period = " + getUnitText(wave.period, "s");
+    case TP_PWI: return "Pulse width = " + getUnitText(wave.pulseWidth, "s");
+    case TP_DUT: return "Duty cycle = " + showFormat.format(wave.dutyCycle);
     }
     return "";
 }

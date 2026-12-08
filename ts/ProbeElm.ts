@@ -32,6 +32,7 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
 import { CustomLogicModel } from "./CustomLogicModel";
+import { WaveformMeter } from "./WaveformMeter";
 
 export class ProbeElm extends CircuitElm {
     static readonly FLAG_SHOWVOLTAGE = 1;
@@ -56,29 +57,10 @@ export class ProbeElm extends CircuitElm {
     scale: number;
     resistance: number;
 
-    rmsV: number = 0;
-    total: number = 0;
-    count: number = 0;
-    avgV: number = 0;
-    totalV: number = 0;
     binaryLevel: number = 0; // 0 or 1 as double
-    zerocount: number = 0;
-    maxV: number = 0;
-    lastMaxV: number = 0;
-    minV: number = 0;
-    lastMinV: number = 0;
-    frequency: number = 0;
-    period: number = 0;
-    pulseWidth: number = 0;
-    dutyCycle: number = 0;
     selectedValue: number = 0;
-    increasingV: boolean = true;
-    decreasingV: boolean = true;
-    started: boolean = false;
     lastStepCount: number = 0;
-    periodStart: number = 0;
-    periodLength: number = 0;
-    pulseStart: number = 0;
+    wave = new WaveformMeter();
 
     center: Point;
 
@@ -135,18 +117,9 @@ export class ProbeElm extends CircuitElm {
 
     reset(): void {
         super.reset();
-        this.zerocount = 0;
-        this.rmsV = this.total = this.count = 0;
-        this.avgV = this.totalV = 0;
-        this.maxV = this.lastMaxV = 0;
-        this.minV = this.lastMinV = 0;
+        this.wave.reset();
         this.binaryLevel = 0;
-        this.period = this.pulseWidth = this.dutyCycle = 0;
         this.selectedValue = 0;
-        this.periodStart = this.periodLength = this.pulseStart = 0;
-        this.increasingV = true;
-        this.decreasingV = true;
-        this.started = false;
         this.lastStepCount = 0;
     }
 
@@ -198,16 +171,16 @@ export class ProbeElm extends CircuitElm {
             let s = "";
             switch (this.meter) {
                 case ProbeElm.TP_VOL: s = CircuitElm.getUnitTextWithScale(this.getVoltageDiff(), "V",       this.scale); break;
-                case ProbeElm.TP_RMS: s = CircuitElm.getUnitTextWithScale(this.rmsV,             "V(rms)", this.scale); break;
-                case ProbeElm.TP_AVG: s = CircuitElm.getUnitTextWithScale(this.avgV,             "V(avg)", this.scale); break;
-                case ProbeElm.TP_MAX: s = CircuitElm.getUnitTextWithScale(this.lastMaxV,          "Vpk",   this.scale); break;
-                case ProbeElm.TP_MIN: s = CircuitElm.getUnitTextWithScale(this.lastMinV,          "Vmin",  this.scale); break;
-                case ProbeElm.TP_P2P: s = CircuitElm.getUnitTextWithScale(this.lastMaxV - this.lastMinV, "Vp2p", this.scale); break;
+                case ProbeElm.TP_RMS: s = CircuitElm.getUnitTextWithScale(this.wave.rms,             "V(rms)", this.scale); break;
+                case ProbeElm.TP_AVG: s = CircuitElm.getUnitTextWithScale(this.wave.avg,             "V(avg)", this.scale); break;
+                case ProbeElm.TP_MAX: s = CircuitElm.getUnitTextWithScale(this.wave.max,          "Vpk",   this.scale); break;
+                case ProbeElm.TP_MIN: s = CircuitElm.getUnitTextWithScale(this.wave.min,          "Vmin",  this.scale); break;
+                case ProbeElm.TP_P2P: s = CircuitElm.getUnitTextWithScale(this.wave.max - this.wave.min, "Vp2p", this.scale); break;
                 case ProbeElm.TP_BIN: s = this.binaryLevel + ""; break;
-                case ProbeElm.TP_FRQ: s = CircuitElm.getUnitText(this.frequency, "Hz"); break;
+                case ProbeElm.TP_FRQ: s = CircuitElm.getUnitText(this.wave.frequency, "Hz"); break;
                 case ProbeElm.TP_PER: break;
-                case ProbeElm.TP_PWI: s = CircuitElm.getUnitText(this.pulseWidth, "s"); break;
-                case ProbeElm.TP_DUT: s = CircuitElm.showFormat.format(this.dutyCycle); break;
+                case ProbeElm.TP_PWI: s = CircuitElm.getUnitText(this.wave.pulseWidth, "s"); break;
+                case ProbeElm.TP_DUT: s = CircuitElm.showFormat.format(this.wave.dutyCycle); break;
             }
             if (this.label.length > 0)
                 s = this.label + " " + s;
@@ -237,82 +210,10 @@ export class ProbeElm extends CircuitElm {
         if (CircuitElm.sim.timeStepCount === this.lastStepCount)
             return;
         this.lastStepCount = CircuitElm.sim.timeStepCount;
-        this.count++;
         const v = this.getVoltageDiff();
-        this.total += v * v;
-        this.totalV += v;
-
         // binary threshold is a fixed 2.5V (assumes ~5V logic levels); not scaled to the circuit's actual voltage range
         this.binaryLevel = (v < 2.5) ? 0 : 1;
-
-        if (!this.started) {
-            // prime max/min tracking with the first sample instead of the stale defaults (0, increasingV==decreasingV==true),
-            // which could otherwise register a bogus transition on the first step
-            this.started = true;
-            this.maxV = this.minV = v;
-            this.increasingV = true;
-            this.decreasingV = false;
-            this.periodStart = this.pulseStart = CircuitElm.sim.t;
-        }
-
-        if (v > this.maxV && this.increasingV) {
-            this.maxV = v;
-            this.increasingV = true;
-            this.decreasingV = false;
-        }
-        if (v < this.maxV && this.increasingV) {
-            // direction change: was going up, now going down
-            this.lastMaxV     = this.maxV;
-            this.periodLength = CircuitElm.sim.t - this.periodStart;
-            this.periodStart  = CircuitElm.sim.t;
-            this.period       = this.periodLength;
-            this.pulseWidth   = CircuitElm.sim.t - this.pulseStart;
-            this.dutyCycle    = this.pulseWidth / this.periodLength;
-            this.minV         = v;
-            this.increasingV  = false;
-            this.decreasingV  = true;
-            this.total /= this.count;
-            this.rmsV = Math.sqrt(this.total);
-            if (isNaN(this.rmsV)) this.rmsV = 0;
-            this.avgV = this.totalV / this.count;
-            if (isNaN(this.avgV)) this.avgV = 0;
-            this.count = 0;
-            this.total = 0;
-            this.totalV = 0;
-        }
-        if (v < this.minV && this.decreasingV) {
-            this.minV         = v;
-            this.increasingV  = false;
-            this.decreasingV  = true;
-        }
-        if (v > this.minV && this.decreasingV) {
-            // direction change: was going down, now going up
-            this.lastMinV    = this.minV;
-            this.pulseStart  = CircuitElm.sim.t;
-            this.maxV        = v;
-            this.increasingV = true;
-            this.decreasingV = false;
-            this.total /= this.count;
-            this.rmsV = Math.sqrt(this.total);
-            if (isNaN(this.rmsV)) this.rmsV = 0;
-            this.avgV = this.totalV / this.count;
-            if (isNaN(this.avgV)) this.avgV = 0;
-            this.count = 0;
-            this.total = 0;
-            this.totalV = 0;
-        }
-        if (v === 0) {
-            this.zerocount++;
-            if (this.zerocount > 5) {
-                this.total = 0;
-                this.rmsV  = 0;
-                this.avgV  = 0;
-                this.maxV  = 0;
-                this.minV  = 0;
-            }
-        } else {
-            this.zerocount = 0;
-        }
+        this.wave.step(v, CircuitElm.sim.t);
     }
 
     calculateCurrent(): void {
@@ -329,7 +230,7 @@ export class ProbeElm extends CircuitElm {
         let i = 1;
         arr[i++] = this.getMeterLine(this.meter);
         // show the rest of the already-tracked values too, skipping whichever one is selected above.
-        // frequency is left out here because it isn't actually computed anywhere (see getMeterLine);
+        // frequency is left out here since it's just 1/period;
         // binary value is left out to make room for average, since arr[] only has room for 10 entries total
         if (this.meter !== ProbeElm.TP_VOL) arr[i++] = this.getMeterLine(ProbeElm.TP_VOL);
         if (this.meter !== ProbeElm.TP_MAX) arr[i++] = this.getMeterLine(ProbeElm.TP_MAX);
@@ -345,16 +246,16 @@ export class ProbeElm extends CircuitElm {
     getMeterLine(m: number): string {
         switch (m) {
             case ProbeElm.TP_VOL: return "Vd = " + CircuitElm.getVoltageText(this.getVoltageDiff());
-            case ProbeElm.TP_RMS: return "V(rms) = " + CircuitElm.getVoltageText(this.rmsV);
-            case ProbeElm.TP_AVG: return "V(avg) = " + CircuitElm.getVoltageText(this.avgV);
-            case ProbeElm.TP_MAX: return "Vmax = " + CircuitElm.getVoltageText(this.lastMaxV);
-            case ProbeElm.TP_MIN: return "Vmin = " + CircuitElm.getVoltageText(this.lastMinV);
-            case ProbeElm.TP_P2P: return "Vp2p = " + CircuitElm.getVoltageText(this.lastMaxV - this.lastMinV);
+            case ProbeElm.TP_RMS: return "V(rms) = " + CircuitElm.getVoltageText(this.wave.rms);
+            case ProbeElm.TP_AVG: return "V(avg) = " + CircuitElm.getVoltageText(this.wave.avg);
+            case ProbeElm.TP_MAX: return "Vmax = " + CircuitElm.getVoltageText(this.wave.max);
+            case ProbeElm.TP_MIN: return "Vmin = " + CircuitElm.getVoltageText(this.wave.min);
+            case ProbeElm.TP_P2P: return "Vp2p = " + CircuitElm.getVoltageText(this.wave.max - this.wave.min);
             case ProbeElm.TP_BIN: return "Binary = " + this.binaryLevel;
-            case ProbeElm.TP_FRQ: return "Freq = " + CircuitElm.getUnitText(this.frequency, "Hz");
-            case ProbeElm.TP_PER: return "Period = " + CircuitElm.getUnitText(this.period, "s");
-            case ProbeElm.TP_PWI: return "Pulse width = " + CircuitElm.getUnitText(this.pulseWidth, "s");
-            case ProbeElm.TP_DUT: return "Duty cycle = " + CircuitElm.showFormat.format(this.dutyCycle);
+            case ProbeElm.TP_FRQ: return "Freq = " + CircuitElm.getUnitText(this.wave.frequency, "Hz");
+            case ProbeElm.TP_PER: return "Period = " + CircuitElm.getUnitText(this.wave.period, "s");
+            case ProbeElm.TP_PWI: return "Pulse width = " + CircuitElm.getUnitText(this.wave.pulseWidth, "s");
+            case ProbeElm.TP_DUT: return "Duty cycle = " + CircuitElm.showFormat.format(this.wave.dutyCycle);
         }
         return "";
     }

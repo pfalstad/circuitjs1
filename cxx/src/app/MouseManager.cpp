@@ -28,6 +28,7 @@
 #include "elements/SubcircuitElm.h"
 
 #include <algorithm>
+#include <set>
 #include <cmath>
 
 #include "CirSim.h"
@@ -525,7 +526,10 @@ bool MouseManager::dragSelected(int x, int y) {
                 if (dragMovedSet.insert(ce).second)
                     dragMovedElms.push_back(ce);
             }
-        // move connected routed wires' shared posts
+        // move connected routed wires' shared posts.  (a wire post can touch several
+        // selected elements, e.g. a component and a label on the same point; move it
+        // only once, or it comes off)
+        std::set<std::pair<CircuitElm *, int>> movedWirePosts;
         for (CircuitElm *ce : *sim->uiElmList) {
             if (!ce->isSelected())
                 continue;
@@ -533,7 +537,8 @@ bool MouseManager::dragSelected(int x, int y) {
             if (it == sim->sim->routedWireMap.end())
                 continue;
             for (const RoutedWireConnection &conn : it->second)
-                if (!conn.wire->isSelected() && conn.wire->getPost(conn.wirePost).z == 0)
+                if (!conn.wire->isSelected() && conn.wire->getPost(conn.wirePost).z == 0 &&
+                    movedWirePosts.insert({conn.wire, conn.wirePost}).second)
                     conn.wire->movePoint(conn.wirePost, ddx, ddy);
         }
         sim->needAnalyze();

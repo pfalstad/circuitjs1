@@ -34,10 +34,19 @@ public:
 
     Scope *scope;
     double textY = 0;
+    // the plot that max/min/rms/etc. describe, and its max and min, set in draw()
+    ScopePlot *plot = nullptr;
+    double plotMax = 0;
+    double plotMin = 0;
+    // color of the bullet drawn next to measurements (a square, as in the legend) to show which plot they're for, or empty
+    std::string bulletColor;
 
     // true if `lines` more lines of text fit in the scope
     bool hasRoomForText(int lines) const;
     void drawInfoText(Graphics &g, const std::string &text);
+    // draw a measurement of plot, with a bullet in the plot's color if there's more than one plot
+    void drawMeasurement(Graphics &g, const std::string &text);
+    void drawMeasurement(Graphics &g, const std::string &text, double y);
     void drawScale(Graphics &g);
     // shared cycle-detection loop for drawAverage, drawRMS, drawDutyCycle.
     // calls onCycleStart at first rising edge, onSample each sample thereafter,
