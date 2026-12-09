@@ -38,6 +38,9 @@ import { HookRegistry } from "./HookRegistry";
 export class SubcircuitElm extends CompositeElm {
     modelName: string;
     chip: SubcircuitChipElm = null!;
+    // CSS color to fill the chip's body with, or null for none.  only settable from
+    // JavaScript for now, and not saved with the circuit
+    backgroundColor: string | null = null;
     postCount: number = 0;
     inputCount: number = 0;
     outputCount: number = 0;
@@ -106,6 +109,8 @@ export class SubcircuitElm extends CompositeElm {
             this.chip.pins[i].current = this.getCurrentIntoNode(i);
         }
         this.chip.setSelected(this.needsHighlight());
+        // kept here rather than on the chip, since setPoints() makes a new chip
+        this.chip.backgroundColor = this.backgroundColor;
         this.chip.draw(g);
     }
 
@@ -277,6 +282,12 @@ export class SubcircuitElm extends CompositeElm {
         super.addJSMethods();
         const p = this._jsProxy!;
         p['getModelName'] = () => this.modelName;
+        // set the chip's background to a CSS color string, or null/"" to clear it
+        p['setBackgroundColor'] = (c: string | null) => {
+            this.backgroundColor = c ? c : null;
+            CircuitElm.app.repaint();
+        };
+        p['getBackgroundColor'] = () => this.backgroundColor;
         // the simulated elements inside (wires, labeled nodes and grounds are not included;
         // they're dropped when the subcircuit is flattened)
         p['getChildren'] = () => this.compElmList.map(ce => {

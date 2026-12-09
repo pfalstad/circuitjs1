@@ -191,6 +191,9 @@ export abstract class ChipElm extends CircuitElm {
     // says whether the element has one (DigitalGraphBuilder's hasOptimizationSetting())
     declare optimizationDisabled?: boolean;
     private pinLayoutChoices: (PinLayoutModel | null)[] = [];
+    // CSS color to fill the chip's body with, or null for none (the default).  only settable
+    // from JavaScript for now (setBackgroundColor()), and not saved with the circuit
+    backgroundColor: string | null = null;
 
     static readonly FLAG_SMALL         = 1;
     static readonly FLAG_FLIP_X        = 1 << 10;
@@ -267,6 +270,8 @@ export abstract class ChipElm extends CircuitElm {
 
     drawChip(g: Graphics): void {
         g.save();
+        if (this.backgroundColor !== null)
+            this.fillBackground(g, this.backgroundColor);
         const f = new Font("normal", 0, 10 * this.csize);
         // W/E pin labels can be wider than one cell, unless they share a row with
         // N/S pin labels (which only happens in the top and bottom rows)
@@ -338,6 +343,34 @@ export abstract class ChipElm extends CircuitElm {
     }
 
     drawLabel(g: Graphics, x: number, y: number): void {}
+
+    // fill the chip's body (inside the outline drawn by drawChip())
+    fillBackground(g: Graphics, color: string): void {
+        const ctx = g.context;
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (let i = 0; i !== this.rectPointsX.length; i++) {
+            if (i === 0)
+                ctx.moveTo(this.rectPointsX[i], this.rectPointsY[i]);
+            else
+                ctx.lineTo(this.rectPointsX[i], this.rectPointsY[i]);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+    }
+
+    addJSMethods(): void {
+        super.addJSMethods();
+        const p = this._jsProxy!;
+        // set the chip's background to a CSS color string, or null/"" to clear it
+        p['setBackgroundColor'] = (c: string | null) => {
+            this.backgroundColor = c ? c : null;
+            CircuitElm.app.repaint();
+        };
+        p['getBackgroundColor'] = () => this.backgroundColor;
+    }
 
     drag(xx: number, yy: number): void {
         yy = this.snapGrid(yy);
