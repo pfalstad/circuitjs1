@@ -126,6 +126,80 @@ export class JSInterface {
 
     getLabeledNodeVoltage(name: string): number { return this.app.sim.getLabeledNodeVoltage(name); }
 
+    // ---- exact-time control of the digital engine (see SimulationManager.stopTick) ----
+
+    /** Calls fn(api, tick) when the simulation reaches absolute tick `tick` (tick ===
+     * getTime()/getMaxTimeStep(); getTick() is now), after every event at that tick: the values
+     * getSignal() reads there are settled, and inputs set there take effect from that tick on.
+     * There's one stop: a second callAt() replaces the first, and fn sets the next one if it
+     * wants one. A tick already passed calls fn at once, with the tick it's actually called at.
+     * callAt(-1) cancels. */
+    callAt(tick: number, fn: ((api: any, tick: number) => void) | null): void {
+        const sim = this.app.sim;
+        if (tick < 0 || !fn) {
+            sim.stopTick = -1;
+            sim.onStopTick = null;
+            return;
+        }
+        sim.stopTick = Math.round(tick);
+        sim.onStopTick = (t: number) => fn((window as any).CircuitJS1, t);
+    }
+
+    /** The current absolute tick (see callAt()). */
+    getTick(): number { return this.app.sim.timeStepCount; }
+
+    // name -> the chip driving it, for getSignal(); dropped when the digital graph is rebuilt
+    private signalChips: Map<string, EngineChip | null> = new Map();
+    private signalChipsGraph: any = null;
+
+    /** A signal's digital value (0 or 1) right now - for a labeled node, or anything else with
+     * a getName() - or -1 if it has no digital driver. Unlike getNodeVoltage() (node voltages,
+     * brought up to date once per frame), this is right inside a callAt() callback, and for a
+     * chip the optimizer has put to sleep. */
+    getSignal(name: string): number {
+        const graph = this.app.sim.digitalGraph;
+        if (graph !== this.signalChipsGraph) {
+            this.signalChips.clear();
+            this.inputElms.clear();
+            this.signalChipsGraph = graph;
+        }
+        let chip = this.signalChips.get(name);
+        if (chip === undefined) {
+            const elm = this.findElmByName(name);
+            chip = elm !== null ? digitalScopeSourceNew(elm) : null;
+            this.signalChips.set(name, chip);
+        }
+        return chip ? chip.currentValue() : -1;
+    }
+
+    // name -> the logic input on that labeled node, for setInput(); dropped with signalChips
+    private inputElms: Map<string, any> = new Map();
+
+    /** Sets the logic input (LogicInputElm) connected to the labeled node `name`: false/0 = low,
+     * true/1 = high. Returns false if there's no such input. In a callAt() callback the new
+     * value takes effect from that tick. */
+    setInput(name: string, value: number | boolean): boolean {
+        const graph = this.app.sim.digitalGraph;
+        if (graph !== this.signalChipsGraph) {
+            this.signalChips.clear();
+            this.inputElms.clear();
+            this.signalChipsGraph = graph;
+        }
+        let elm = this.inputElms.get(name);
+        if (elm === undefined) {
+            elm = null;
+            const label = this.app.elmList.find((ce: any) => ce.isLabeledNodeElm?.() && ce.getName() === name);
+            const node = label?.nodes?.[0];
+            if (node)
+                elm = this.app.elmList.find((ce: any) => ce.getDumpType?.() === 76 /* "L" */ && typeof ce.setPositionJS === "function" && ce.nodes?.[0] === node) ?? null;
+            this.inputElms.set(name, elm);
+        }
+        if (!elm)
+            return false;
+        elm.setPositionJS(value);
+        return true;
+    }
+
     private findElmByName(name: string): any {
         for (let i = 0; i !== this.app.elmList.length; i++) {
             const ce = this.app.getElm(i);
@@ -267,6 +341,10 @@ export class JSInterface {
             setExtVoltage:  (n: string, v: number) => that.setExtVoltage(n, v),
             getElements:    () => that.getJSElements(),
             watchSignal:    (n: string) => that.watchSignal(n),
+            callAt:         (tick: number, fn: any) => that.callAt(tick, fn),
+            getTick:        () => that.getTick(),
+            getSignal:      (n: string) => that.getSignal(n),
+            setInput:       (n: string, v: number | boolean) => that.setInput(n, v),
             unwatchSignal:  (n: string) => that.unwatchSignal(n),
             setExtClock:    (n: string, phaseShift: number, dutyCycle?: number) => that.setExtClock(n, phaseShift, dutyCycle),
             exitSubcircuit: () => that.exitSubcircuit(),

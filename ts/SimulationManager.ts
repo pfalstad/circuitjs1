@@ -242,6 +242,15 @@ export class SimulationManager {
     // timeStepCount === t/maxTimeStep, across edits, until a Reset zeroes all of them together.
     digitalTickEpoch: number = 0;
 
+    // One stop in the digital run loop, for JavaScript that drives inputs at exact times (see
+    // JSInterface.callAt()): an absolute tick (timeStepCount's timebase, so an edit's graph
+    // rebuild doesn't move it), or -1 for none. runCircuit() runs to it, every event at that tick
+    // included, calls onStopTick once with the tick, and runs on with the rest of the frame.
+    // A tick already passed is reported at once, with the tick it was actually reached at.
+    // One-shot: the callback sets the next one; a list of stops is the caller's to keep.
+    stopTick: number = -1;
+    onStopTick: ((tick: number) => void) | null = null;
+
     // Set by resetTime(): the next digital graph build starts cold instead of carrying the old
     // graph's state on (see initDigitalCircuit()).
     discardDigitalState: boolean = false;
@@ -1673,7 +1682,30 @@ export class SimulationManager {
 	const analog = this.analogOutputs;
 	const window = analog && analog.elms.length > 0 ? this.app.scopeManager?.analogWindowTicks?.() ?? 0 : 0;
 	analog?.watch(window > 0, circuit.globalTime);
-	const actualTicks = Number(circuit.runWithDeadline(ticks, tm + frameTimeLimit));
+	// Split at the stop tick, if one is set (see stopTick): run to it, report it, run on. The
+	// callback may set inputs (they take effect from the stop tick) and the next stop.
+	let actualTicks = 0;
+	for (let remaining = ticks; ; ) {
+	    const stop = this.stopTick;
+	    if (stop >= 0 && stop <= this.timeStepCount + actualTicks) {
+		this.stopTick = -1;
+		this.t += actualTicks * this.maxTimeStep;
+		this.timeStepCount += actualTicks;
+		remaining -= actualTicks;
+		actualTicks = 0;
+		this.onStopTick?.(this.timeStepCount);
+		if (this.digitalGraph?.circuit !== circuit || remaining <= 0)
+		    break;          // the callback rebuilt the graph (an edit), or the frame is done
+		continue;
+	    }
+	    const run = stop >= 0 ? Math.min(remaining - actualTicks, stop - (this.timeStepCount + actualTicks)) : remaining - actualTicks;
+	    if (run <= 0)
+		break;
+	    const done = Number(circuit.runWithDeadline(run, tm + frameTimeLimit));
+	    actualTicks += done;
+	    if (done < run && !(stop >= 0 && this.timeStepCount + actualTicks >= stop))
+		break;              // the deadline, or a stop trigger
+	}
 	this.t += actualTicks * this.maxTimeStep;
 	this.timeStepCount += actualTicks;
 	if (analog && window > 0) {
