@@ -88,6 +88,7 @@ function solve(elms: any[], view?: { chip: any, inside: any[] }) {
     (CircuitElm as any).app = app;
     const sim = new SimulationManager(app as any);
     (CircuitElm as any).sim = sim;
+    sim.maxTimeStep = 5e-6;  // the digital engine's timescale (stampCircuit() sets it up)
     sim.analyzeCircuit();
     sim.preStampCircuit(false);
     expect(app.stopMessage).toBeNull();
