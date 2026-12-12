@@ -1,14 +1,5 @@
-abs-cccs.txt
-abs-ccvs.txt
-abs-vccs.txt
-abs-vcvs.txt
-analogmux.txt
-capac.txt
-fullrect-sc.txt
-lrc.txt
-lrcswitch.txt
-ota-vca.txt
-td4.txt
+# The digital engine's regression tests: circuits whose every working part it runs (analog
+# support was removed, so analog circuits have no tests here)
 
 # the tests create-tests.ts made (see README.md)
 include gen/tests.txt
