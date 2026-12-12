@@ -40,6 +40,10 @@ export class WireSegment {
     labelNeighbors: WireSegment[] | null = null; // neighbors at shared label endpoint
     post: number = 0; // 0 or 1: which endpoint was used for current calc
     current: number = 0; // set by calcWireCurrents, for label neighbor use
+    // for a label on a pin of the subcircuit being viewed: the subcircuit and the post, whose
+    // current comes into the label's node from outside
+    pinElm: any = null;  // CircuitElm
+    pinPost: number = 0;
 
     constructor(w: any, b: number, ep0: string, ep1: string | null) {
 	this.wire = w; this.bit = b; this.endpoint0 = ep0; this.endpoint1 = ep1;
@@ -255,6 +259,10 @@ export class SimulationManager {
 
     // info about each wire segment and its neighbors, used to calculate wire currents
     wireInfoList: WireSegment[] = [];
+    // when viewing a subcircuit, wireInfoList is for its insides, and this is for the main
+    // circuit, whose wire currents we need too: they give the current in each of the viewed
+    // subcircuit's pins when some are connected inside (see CompositeElm.getInternalWireSegments())
+    outerWireInfoList: WireSegment[] = [];
     // the element list that wireInfoList was built from
     wireInfoElmSet: Set<any> = new Set();  // Set<CircuitElm>
     // tracks which (element, bit) pairs have been resolved in calcWireInfo
@@ -382,10 +390,43 @@ export class SimulationManager {
 	let uiFirstGround: Point | null = null;
 	this.wireInfoList = [];
 	this.wireInfoElmSet = new Set(list);
+
+	// put the points with keys k0 and k1 on the same node
+	const join = (k0: string, k1: string): void => {
+	    const cn = nm.get(k0);
+	    const cn2 = nm.get(k1);
+	    if (cn != null && cn2 != null) {
+		if (cn === cn2)
+		    return;
+		// merge nodes; go through map and change all keys pointing to cn2 to point to cn
+		for (const [key, val] of nm.entries()) {
+		    if (val === cn2)
+			nm.set(key, cn);
+		}
+	    } else if (cn != null) {
+		nm.set(k1, cn);
+	    } else if (cn2 != null) {
+		nm.set(k0, cn2);
+	    } else {
+		// new entry
+		const ncn = new NodeMapEntry();
+		nm.set(k0, ncn);
+		nm.set(k1, ncn);
+	    }
+	};
+
 	for (i = 0; i !== list.length; i++) {
 	    const ce = list[i];
-	    if (!ce.isRemovableWire())
+	    if (!ce.isRemovableWire()) {
+		// posts connected inside an element (a subcircuit's pins on one node) act like wires
+		const n0 = this.wireInfoList.length;
+		ce.getInternalWireSegments(this.wireInfoList);
+		for (let j = n0; j < this.wireInfoList.length; j++) {
+		    const ws = this.wireInfoList[j];
+		    join(ws.endpoint0, ws.endpoint1!);
+		}
 		continue;
+	    }
 	    ce.getWireSegments(this.wireInfoList);
 
 	    // for bus wires/labels, merge each bit's endpoints; for others, just one pair
@@ -417,24 +458,7 @@ export class SimulationManager {
 		    }
 		    continue;
 		}
-		const k1 = SimulationManager.pointKey(p1);
-		let cn2 = nm.get(k1);
-		if (cn != null && cn2 != null) {
-		    // merge nodes; go through map and change all keys pointing to cn2 to point to cn
-		    for (const [key, val] of nm.entries()) {
-			if (val === cn2)
-			    nm.set(key, cn);
-		    }
-		} else if (cn != null) {
-		    nm.set(k1, cn);
-		} else if (cn2 != null) {
-		    nm.set(k0, cn2);
-		} else {
-		    // new entry
-		    cn = new NodeMapEntry();
-		    nm.set(k0, cn);
-		    nm.set(k1, cn);
-		}
+		join(k0, SimulationManager.pointKey(p1));
 	    }
 	}
 
@@ -470,6 +494,27 @@ export class SimulationManager {
 		    cnl.num = j;
 		    cnl.elm = ce;
 		    cn.links.push(cnl);
+		}
+	    }
+	}
+
+	// labels for the viewed subcircuit's pins are on its posts' nodes.  this matters when nothing
+	// else inside is on the node (pins joined only by wires), which would leave it without one
+	const stack = this.app.ui.subcircuitStack;
+	const viewed = stack.length > 0 ? stack[stack.length - 1] : null;
+	if (viewed != null && viewed.model != null) {
+	    const extList = viewed.model.extList;
+	    const pins: Map<string, number> = new Map();
+	    for (let k = 0; k !== extList.length; k++)
+		pins.set(extList[k].name + ":" + extList[k].busZ, k);
+	    for (const ce of uiList) {
+		if (!ce.isLabeledNodeElm())
+		    continue;
+		for (let j = 0; j !== ce.getBusWidth(); j++) {
+		    const k = pins.get(ce.text + ":" + j);
+		    const nme = this.getFromPointMap(this.uiNodeMap, ce.getPost(j));
+		    if (k != null && nme != null && nme.node == null && viewed.getNode(k) != null)
+			nme.node = viewed.getNode(k);
 		}
 	    }
 	}
@@ -526,7 +571,22 @@ export class SimulationManager {
 	bits.add(bit);
     }
 
-    calcWireInfo(): boolean {
+    // whether the current into post n of ce (a neighbor of a wire segment) is known yet: for a
+    // wire, once its segment is resolved; for an element with internal wire segments at that
+    // post, once those are
+    isNeighborCurrentKnown(ce: any, n: number): boolean {
+	if (ce.isRemovableWire())
+	    return this.isWireInfoResolved(ce, n % ce.getBusWidth());
+	const deps: number[] | null = ce.getPostWireSegmentDeps(n);
+	if (deps != null)
+	    for (const b of deps)
+		if (!this.isWireInfoResolved(ce, b))
+		    return false;
+	return true;
+    }
+
+    // viewed is the subcircuit whose insides wireInfoList is for, if any
+    calcWireInfo(viewed: any): boolean {
 	let i: number, j: number;
 	let moved = 0;
 	this.wireInfoResolved = new Map();
@@ -545,13 +605,17 @@ export class SimulationManager {
 	    }
 	}
 
-	// when viewing a subcircuit, the labels for its external pins carry current in from outside, so
-	// (like grounds) they can't be resolved from their label end, only from their post
-	const extLabels: Set<string> = new Set();
-	const stack = this.app.ui.subcircuitStack;
-	if (this.app.ui.elmList !== this.app.elmList && stack.length > 0)
-	    for (const ext of stack[stack.length - 1].model.extList)
-		extLabels.add(ext.busWidth > 1 ? "label:" + ext.name + ":" + ext.busZ : "label:" + ext.name);
+	// when viewing a subcircuit, the labels for its external pins carry current in from outside.
+	// we know it (it's the current into the subcircuit's post), so they can be resolved from their
+	// label end like other labels, adding that current to their peers'
+	const extLabels: Map<string, number> = new Map();
+	if (viewed != null && viewed.model != null) {
+	    const extList = viewed.model.extList;
+	    for (let k = 0; k !== extList.length; k++) {
+		const ext = extList[k];
+		extLabels.set(ext.busWidth > 1 ? "label:" + ext.name + ":" + ext.busZ : "label:" + ext.name, k);
+	    }
+	}
 
 	for (i = 0; i !== this.wireInfoList.length; i++) {
 	    const ws = this.wireInfoList[i];
@@ -568,7 +632,12 @@ export class SimulationManager {
 	    const neighbors0: any[] = [];
 	    const neighbors1: any[] = [];
 	    const labelNeighbors: WireSegment[] = [];
-	    let isReady0 = true, isReady1 = !wire.isGroundElm() && !extLabels.has(ws.endpoint1);
+	    // an element's internal wire segment (see CircuitElm.getInternalWireSegments()) can only be
+	    // resolved from its own end: the element takes current at the other end too
+	    let isReady0 = true, isReady1 = wire.isRemovableWire() && !wire.isGroundElm();
+	    const pinPost = ws.endpoint1 != null ? extLabels.get(ws.endpoint1) : undefined;
+	    ws.pinElm = pinPost != null ? viewed : null;
+	    ws.pinPost = pinPost ?? 0;
 
 	    // position-based matching via cn.links.  (the links are grouped by location once per
 	    // node, since a node with many wire segments would otherwise have all its links scanned
@@ -599,7 +668,7 @@ export class SimulationManager {
 		    const ce = cnl.elm;
 		    if (ce === wire) continue;
 		    neighbors0.push(ce);
-		    if (ce.isRemovableWire() && !this.isWireInfoResolved(ce, cnl.num % ce.getBusWidth()))
+		    if (!this.isNeighborCurrentKnown(ce, cnl.num))
 			isReady0 = false;
 		}
 	    if (at1 != null)
@@ -607,7 +676,7 @@ export class SimulationManager {
 		    const ce = cnl.elm;
 		    if (ce === wire) continue;
 		    neighbors1.push(ce);
-		    if (ce.isRemovableWire() && !this.isWireInfoResolved(ce, cnl.num % ce.getBusWidth()))
+		    if (!this.isNeighborCurrentKnown(ce, cnl.num))
 			isReady1 = false;
 		}
 
@@ -645,7 +714,7 @@ export class SimulationManager {
 		// wires were collapsed into one node), so choose zero: cut one segment of the
 		// loop by resolving it with no neighbors, and carry on.
 		if (moved >= this.wireInfoList.length - (i + 1)) {
-		    const cut = this.findWireLoopSegment(i + 1, extLabels);
+		    const cut = this.findWireLoopSegment(i + 1, new Set(extLabels.keys()));
 		    const ws = this.wireInfoList.splice(cut, 1)[0];
 		    this.wireInfoList.splice(++i, 0, ws);
 		    ws.neighbors = [];
@@ -1115,13 +1184,20 @@ export class SimulationManager {
 
 	// if UI is showing composite internals, run wire closure on UI list to assign
 	// nodes to display-only wires and build wireInfoList for current display
+	this.outerWireInfoList = [];
+	let viewed: any = null;
 	if (this.app.ui.elmList !== this.app.elmList) {
+	    const stack = this.app.ui.subcircuitStack;
+	    viewed = stack.length > 0 ? stack[stack.length - 1] : null;
+	    if (!this.calcWireInfo(null))
+		return false;
+	    this.outerWireInfoList = this.wireInfoList;
 	    this.detectBusWidthsForList(this.app.ui.elmList);
 	    this.calculateWireClosureForList(this.app.ui.elmList, true);
 	    this.assignUiWireNodes();
 	}
 
-	if (!this.calcWireInfo())
+	if (!this.calcWireInfo(viewed))
 	    return false;
 
 	this.nodeMap = new Map(); // done with this
@@ -1790,10 +1866,15 @@ export class SimulationManager {
     // we removed wires from the matrix to speed things up.  in order to display wire currents,
     // we need to calculate them now.
     calcWireCurrents(): void {
+	this.calcWireCurrentsForList(this.outerWireInfoList);
+	this.calcWireCurrentsForList(this.wireInfoList);
+    }
+
+    calcWireCurrentsForList(list: WireSegment[]): void {
 	let i: number, j: number;
 
-	for (i = 0; i !== this.wireInfoList.length; i++) {
-	    const ws = this.wireInfoList[i];
+	for (i = 0; i !== list.length; i++) {
+	    const ws = list[i];
 	    let cur = 0;
 
 	    if (ws.post === 0) {
@@ -1809,6 +1890,9 @@ export class SimulationManager {
 		    if (ws.labelNeighbors != null)
 			for (j = 0; j !== ws.labelNeighbors.length; j++)
 			    cur += ws.labelNeighbors[j].current;
+		    // a pin of the viewed subcircuit: plus the current coming in from outside
+		    if (ws.pinElm != null)
+			cur -= ws.pinElm.getCurrentIntoNode(ws.pinPost);
 		} else {
 		    // position-based neighbors at endpoint1
 		    const p = ws.wire.getConnectedPost(ws.bit);

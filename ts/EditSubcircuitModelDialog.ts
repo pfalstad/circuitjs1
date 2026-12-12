@@ -51,7 +51,6 @@ export class EditSubcircuitModelDialog extends Dialog {
     setModel(m: SubcircuitModel): void { this.model = m; }
 
     createModel(): boolean {
-        const nodeSet = new Set<number>();
         this.model = (SimulationManager.theSim as any).getCircuitAsComposite();
         if (!this.model) return false;
         if (this.model.extList.length === 0) {
@@ -66,11 +65,6 @@ export class EditSubcircuitModelDialog extends Dialog {
         for (let i = 0; i < postCount; i++) {
             const pin = this.model.extList[i];
             if (pin.busZ === 0) sideCounts[pin.side]++;
-            if (nodeSet.has(pin.node)) {
-                window.alert(Locale.LS("Can't have two input/output nodes connected!"));
-                return false;
-            }
-            nodeSet.add(pin.node);
         }
 
         const xOffsetLeft  = sideCounts[ChipElm.SIDE_W] > 0 ? 1 : 0;

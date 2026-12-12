@@ -36,6 +36,7 @@ import { CirSim } from "./CirSim";
 import { Point } from "./Point";
 import { SubcircuitModel } from "./SubcircuitModel";
 import { parseIntStrict } from "./NumberParse";
+import { SimulationManager } from "./SimulationManager";
 
 export abstract class CompositeElm extends CircuitElm {
     // need to use escape() instead of converting spaces to _'s so composite elements can be nested
@@ -59,6 +60,36 @@ export abstract class CompositeElm extends CircuitElm {
 
     // external node IDs, stored for deferred node list building
     extNodeIds: number[] = [];
+
+    // posts can be connected to each other inside (two pins on the same node of the model).
+    // sharedPost[p] is the first post on p's node; sharedFollowers[p], for such a first post,
+    // lists the others.  to the outside, each follower is joined to its first post by a wire
+    // segment (see getInternalWireSegments()), whose current is in virtualCurrents.
+    sharedPost: number[] = [];
+    sharedFollowers: (number[] | null)[] = [];
+    virtualCurrents: number[] = [];
+
+    setExtNodeIds(ids: number[]): void {
+        this.extNodeIds = ids;
+        this.sharedPost = new Array(ids.length);
+        this.sharedFollowers = new Array(ids.length).fill(null);
+        this.virtualCurrents = new Array(ids.length).fill(0);
+        const first = new Map<number, number>();
+        for (let i = 0; i < ids.length; i++) {
+            const f = first.get(ids[i]);
+            if (f == null) {
+                first.set(ids[i], i);
+                this.sharedPost[i] = i;
+            } else {
+                this.sharedPost[i] = f;
+                (this.sharedFollowers[f] ??= []).push(i);
+            }
+        }
+    }
+
+    hasSharedPosts(): boolean {
+        return this.sharedFollowers.some(f => f != null);
+    }
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number);
@@ -107,7 +138,7 @@ export abstract class CompositeElm extends CircuitElm {
 
         this.compNodeInfo = nodeInfoList;
         this.compRefNodeInfo = [];   // the old text format has no expression references
-        this.extNodeIds = externalNodes;
+        this.setExtNodeIds(externalNodes);
         this.numPosts = this.numNodes = externalNodes.length;
         this.posts = new Array(this.numPosts);
         this.allocNodes();
@@ -161,7 +192,7 @@ export abstract class CompositeElm extends CircuitElm {
 
         this.compNodeInfo = nodeInfoList;
         this.compRefNodeInfo = refNodeInfoList;
-        this.extNodeIds = externalNodes;
+        this.setExtNodeIds(externalNodes);
 
         // we set numNodes here so allocNodes() will work when creating.
         // the real node count will be filled in during preStamp
@@ -231,20 +262,21 @@ export abstract class CompositeElm extends CircuitElm {
             }
         }
 
-        // Flatten compNodeHash in to compNodeList: external nodes first
-        try {
-            for (let i = 0; i < this.extNodeIds.length; i++) {
-                const id = this.extNodeIds[i];
-                if (compNodeHash.has(id)) {
-                    this.compNodeList.push(compNodeHash.get(id)!);
-                    compNodeHash.delete(id);
-                } else
-                    throw new Error("missing external node");
+        // Flatten compNodeHash in to compNodeList: external nodes first.  posts connected
+        // inside share an entry (the same CircuitNode appears once for each of them).
+        // a node no element inside is on still connects the pins on it (a model made only of
+        // pins joined by wires), so give it a node with no links
+        for (let i = 0; i < this.extNodeIds.length; i++) {
+            const id = this.extNodeIds[i];
+            let cn = compNodeHash.get(id);
+            if (cn == null) {
+                cn = new CircuitNode();
+                compNodeHash.set(id, cn);
             }
-        } catch (e) {
-            this.compNodeList = null;
-            return;
+            this.compNodeList.push(cn);
         }
+        for (const id of this.extNodeIds)
+            compNodeHash.delete(id);
         for (const [, cn] of compNodeHash)
             this.compNodeList.push(cn);
 
@@ -323,6 +355,7 @@ export abstract class CompositeElm extends CircuitElm {
     reset(): void {
         for (const ce of this.compElmList)
             ce.reset();
+        this.virtualCurrents.fill(0);
     }
 
     getPostCount(): number { return this.numPosts; }
@@ -375,10 +408,43 @@ export abstract class CompositeElm extends CircuitElm {
         let c = 0;
         if (this.compNodeList == null)
             return 0;
+        // a follower of a shared post: current enters here and flows through its wire segment
+        // to the first post, which takes the internal current for the whole node
+        if (n < this.numPosts && this.sharedPost[n] !== n)
+            return -this.virtualCurrents[n];
         const cnLinks = this.compNodeList[n].links;
         for (let i = 0; i < cnLinks.length; i++)
             c += cnLinks[i].elm.getCurrentIntoNode(cnLinks[i].num);
+        const followers = n < this.numPosts ? this.sharedFollowers[n] : null;
+        if (followers != null)
+            for (const f of followers)
+                c += this.virtualCurrents[f];
         return c;
+    }
+
+    // a wire segment from each follower of a shared post to its first post, so the outer posts
+    // get merged into one node by wire closure, and the current through each pin can be shown
+    getInternalWireSegments(list: InstanceType<typeof SimulationManager.WireSegment>[]): void {
+        for (let i = 0; i < this.numPosts; i++) {
+            const f = this.sharedPost[i];
+            if (f === i || this.posts[i] == null || this.posts[f] == null)
+                continue;
+            list.push(new SimulationManager.WireSegment(this, i,
+                SimulationManager.pointKey(this.posts[i]), SimulationManager.pointKey(this.posts[f])));
+        }
+    }
+
+    // the wire segments (by bit) that must be resolved before the current into post n is known
+    getPostWireSegmentDeps(n: number): number[] | null {
+        if (n >= this.numPosts || this.sharedPost.length === 0)
+            return null;
+        if (this.sharedPost[n] !== n)
+            return [n];
+        return this.sharedFollowers[n];
+    }
+
+    setWireCurrent(bit: number, c: number): void {
+        this.virtualCurrents[bit] = c;
     }
 }
 

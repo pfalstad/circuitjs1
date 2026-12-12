@@ -871,6 +871,14 @@ export abstract class CircuitElm implements Editable {
         }
     }
 
+    // for elements that aren't wires but have posts connected to each other inside (a subcircuit with
+    // two pins on one node): wire segments joining those posts, so wire closure merges them and
+    // calcWireInfo() can work out the current through each.  their bit is the post number.
+    getInternalWireSegments(list: InstanceType<typeof SimulationManager.WireSegment>[]): void {}
+
+    // the internal wire segments (by bit) that must be resolved before getCurrentIntoNode(n) is known
+    getPostWireSegmentDeps(n: number): number[] | null { return null; }
+
     // get CircuitNode for nth node
     getNode(n: number): CircuitNode { return this.nodes[n]; }
 
