@@ -639,17 +639,20 @@ export class SimulationManager {
 	    } else {
 		this.wireInfoList.push(this.wireInfoList.splice(i--, 1)[0]);
 		moved++;
-		if (moved > this.wireInfoList.length * 2) {
-		    SimulationManager.console("wire loop detected, " + this.wireInfoList.length + " wires total, unresolved:");
-		    for (let k = i; k < this.wireInfoList.length; k++) {
-			if (k < 0)
-			    continue;
-			const wk = this.wireInfoList[k];
-			SimulationManager.console("  unresolved: " + wk.wire.constructor.name
-			    + " bit=" + wk.bit + " ep0=" + wk.endpoint0 + " ep1=" + wk.endpoint1
-			    + " resolved=" + this.wireInfoResolved.get(wk.wire));
-		    }
-		    this.stop("wire loop detected", wire);
+		// every unresolved segment (those from i+1 on) has failed since the last one we
+		// resolved, so we're stuck on a loop of wires.  the current circulating around a
+		// loop of ideal wires is arbitrary (it doesn't affect the simulation, since the
+		// wires were collapsed into one node), so choose zero: cut one segment of the
+		// loop by resolving it with no neighbors, and carry on.
+		if (moved >= this.wireInfoList.length - (i + 1)) {
+		    const cut = this.findWireLoopSegment(i + 1, extLabels);
+		    const ws = this.wireInfoList.splice(cut, 1)[0];
+		    this.wireInfoList.splice(++i, 0, ws);
+		    ws.neighbors = [];
+		    ws.labelNeighbors = null;
+		    ws.post = 0;
+		    this.setWireInfoResolved(ws.wire, ws.bit);
+		    moved = 0;
 		}
 	    }
 	}
@@ -664,6 +667,51 @@ export class SimulationManager {
 	} */
 
 	return true;
+    }
+
+    // find a segment, among the unresolved ones in wireInfoList from index start on, that lies on
+    // a loop, so calcWireInfo() can cut it.  cutting a segment that isn't on a loop (a wire
+    // between two loops, say) would break KCL in the displayed currents, so we treat the segments
+    // as edges of a graph and use union-find: the first edge joining two endpoints that are
+    // already connected closes a loop.  grounds all connect to one "ground" vertex, and labels
+    // for a viewed subcircuit's pins to one "outside" vertex, since the circuit outside connects
+    // them.  those go first, so the edge that closes a loop (and gets cut) is a wire if possible.
+    findWireLoopSegment(start: number, extLabels: Set<string>): number {
+	const parent: Map<string, string> = new Map();
+	const find = (k: string): string => {
+	    let r = k;
+	    for (;;) {
+		const p = parent.get(r);
+		if (p == null || p === r) break;
+		r = p;
+	    }
+	    parent.set(k, r);
+	    return r;
+	};
+	const far = (ws: WireSegment): string | null => {
+	    if (ws.wire.isGroundElm()) return "ground";
+	    if (ws.endpoint1 != null && extLabels.has(ws.endpoint1)) return "outside";
+	    return ws.endpoint1;
+	};
+	const order: number[] = [];
+	for (let k = start; k < this.wireInfoList.length; k++)
+	    if (far(this.wireInfoList[k]) === "ground" || far(this.wireInfoList[k]) === "outside")
+		order.push(k);
+	for (let k = start; k < this.wireInfoList.length; k++)
+	    if (far(this.wireInfoList[k]) !== "ground" && far(this.wireInfoList[k]) !== "outside")
+		order.push(k);
+	for (const k of order) {
+	    const ws = this.wireInfoList[k];
+	    const e1 = far(ws);
+	    if (e1 == null) continue;
+	    const r0 = find(ws.endpoint0), r1 = find(e1);
+	    if (r0 === r1)
+		return k;
+	    parent.set(r0, r1);
+	}
+	// shouldn't happen: everything stuck should be on, or waiting on, a loop
+	SimulationManager.console("calcWireInfo: stuck with no wire loop found");
+	return start;
     }
 
     // find or allocate ground node
