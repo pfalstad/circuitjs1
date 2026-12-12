@@ -74,12 +74,48 @@ export class InverterElm extends CircuitElm {
             CircuitXMLSerializer.dumpAttr(elem, "nopt", true);
     }
 
+    dumpXmlState(doc: Document, elem: Element): void {
+        // until the first step after a load, the output is the one that was loaded (the node's
+        // voltage is still 0).  Written even when 0: without "o" an inverter starts from its input
+        // as it always did (see undumpXml())
+        const v = this.justLoaded ? (this.lastOutput ? this.highVoltage : 0) : this.nodes[1].v;
+        CircuitXMLSerializer.dumpAttr(elem, "o", v);
+    }
+
     undumpXml(xml: CircuitXMLDeserializer): void {
         super.undumpXml(xml);
         this.slewRate = xml.parseDoubleAttr("sl", this.slewRate);
         this.highVoltage = xml.parseDoubleAttr("hi", this.highVoltage);
         this.queueSize = xml.parseIntAttr("qs", this.queueSize);
         this.optimizationDisabled = xml.parseBooleanAttr("nopt", this.optimizationDisabled);
+        // the output it was saved with, if any (also on a subcircuit's state restore, which has
+        // "ix"); without "o" it starts from its input, as before inverters saved their output
+        const o = xml.parseStringAttr("o", null);
+        if (o != null) {
+            this.lastOutput = parseFloat(o) > this.highVoltage * .5;
+            this.justLoaded = true;
+        }
+    }
+
+    /** The output that was loaded ("o"), and whether it's still to be used: until the first
+     * step (analog), or until a digital build takes it (takeDigitalLoadedState()). Without it a
+     * loop of inverters and switches (a latch) could start up the wrong way round. justLoaded
+     * stays false for a circuit saved without "o". */
+    lastOutput: boolean = false;
+    justLoaded: boolean = false;
+
+    reset(): void {
+        super.reset();
+        // compute the output from the input, not from the output that was loaded
+        this.justLoaded = false;
+    }
+
+    /** DigitalLoadedState (digital/DigitalGraphBuilder.ts): the output that was loaded ("o"),
+     * for the digital circuit to start from, as GateElm does. */
+    takeDigitalLoadedState(): { chips: number[] } | null {
+        if (!this.justLoaded) return null;
+        this.justLoaded = false;
+        return { chips: [this.lastOutput ? 1 : 0] };
     }
 
     getDumpType(): number { return 'I'.charCodeAt(0); }
@@ -151,6 +187,14 @@ export class InverterElm extends CircuitElm {
     }
 
     doStep(): void {
+        if (this.justLoaded) {
+            // the first step after a load starts from the output that was loaded
+            this.justLoaded = false;
+            const v = this.lastOutput ? this.highVoltage : 0;
+            this.lastOutputVoltage = v;
+            CircuitElm.sim.updateVoltageSource(CircuitNode.ground, this.nodes[1], this.voltSource, v);
+            return;
+        }
         let out = this.nodes[0].v > this.highVoltage * .5 ? 0 : this.highVoltage;
         const maxStep = this.slewRate * CircuitElm.sim.timeStep * 1e9;
         out = Math.max(Math.min(this.lastOutputVoltage + maxStep, out), this.lastOutputVoltage - maxStep);
