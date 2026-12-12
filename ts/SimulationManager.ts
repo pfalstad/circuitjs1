@@ -1773,14 +1773,25 @@ export class SimulationManager {
 	    return;
 	}
 
+	// while testing, run a fixed number of ticks (a batch), so the results don't depend on
+	// the clock (see runTestBatch())
+	const testHooks = SimulationManager.testHooks;
+	const fixedSteps = testHooks?.fixedStepsPerFrame() ?? 0;
+
 	// Check if we don't need to run simulation (for very slow simulation
 	// speeds). If the circuit changed, do at least one iteration to make
 	// sure everything is consistent.
-	if (1000 >= steprate * (tm - this.lastIterTime) && !didAnalyze)
+	if (fixedSteps === 0 && 1000 >= steprate * (tm - this.lastIterTime) && !didAnalyze)
 	    return;
 
 	if (CircuitNode.ground.v != 0)
 	    this.stop("ground node at nonzero voltage", null);
+
+	if (fixedSteps > 0) {
+	    this.runTestBatch(testHooks!, fixedSteps);
+	    this.lastIterTime = tm;
+	    return;
+	}
 
 	const frameTimeLimit = Math.trunc(1000 / this.app.minFrameRate);
 	const elapsedMs = Math.min(tm - this.lastIterTime, frameTimeLimit);
@@ -1860,6 +1871,47 @@ export class SimulationManager {
 	this.app.onTimeStep();
 
 	this.lastIterTime = tm;
+    }
+
+    // runCircuit() while a test runs (TestManager): run to the end of the current batch of
+    // fixedSteps ticks, with no deadline, in pieces that end exactly on each switch event and
+    // the end of the test, calling checkTime() after each - it toggles the switches that are due,
+    // and ends the frame (and the test) at the end.  stepsSinceReset counts the ticks, so the
+    // batches always end at the same ticks.
+    runTestBatch(testHooks: NonNullable<typeof SimulationManager.testHooks>, fixedSteps: number): void {
+	const circuit = this.digitalGraph!.circuit;
+	const engineStart = performance.now();
+	let total = 0;
+	for (;;) {
+	    const remaining = fixedSteps - this.stepsSinceReset % fixedSteps;
+	    const step = testHooks.clampTimeStep(this.t, remaining * this.maxTimeStep);
+	    const run = Math.max(1, Math.min(remaining, Math.round(step / this.maxTimeStep)));
+	    const done = Number(circuit.runWithDeadline(run));
+	    this.t += done * this.maxTimeStep;
+	    this.timeStepCount += done;
+	    this.stepsSinceReset += done;
+	    total += done;
+	    if (done < run)
+		break;              // a stop trigger
+	    if (this.digitalGraph?.circuit !== circuit)
+		break;
+	    syncDigitalToNodesNew(this.elmArr, this.digitalGraph!);
+	    if (testHooks.checkTime())
+		break;
+	    if (this.stepsSinceReset % fixedSteps === 0 || !this.app.simRunning)
+		break;
+	}
+	this.digitalEngineMs += performance.now() - engineStart;
+	this.timeStepAccum = 0;
+	if (this.app.ui)
+	    this.app.ui.steps += total;
+	if (this.digitalGraph != null) {
+	    syncDigitalToNodesNew(this.elmArr, this.digitalGraph);
+	    syncNodesToPassiveChips(this.elmArr);
+	    this.analogOutputs?.syncNow();
+	    for (const chip of this.digitalGraph.circuit.historyWatchedChips) chip.trimHistory();
+	}
+	this.app.onTimeStep();
     }
 
     // The original per-timestep analog MNA solve. No longer called from
