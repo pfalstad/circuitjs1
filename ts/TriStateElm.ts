@@ -24,14 +24,14 @@ import { CircuitNode } from "./CircuitNode";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { EditInfo } from "./EditInfo";
-import { DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S, GateElm } from "./GateElm";
+import { GateElm } from "./GateElm";
 import { Graphics } from "./Graphics";
 import { Point } from "./Point";
 import { Polygon } from "./Polygon";
 import { StringTokenizer } from "./StringTokenizer";
 import { VoltageSource } from "./VoltageSource";
 import { chipStart, MAX_PINS } from "./digital/chip_desc";
-import { TIMESCALE } from "./digital/constants";
+import { TIMESCALE, gateDelayLH, gateDelayHL } from "./digital/constants";
 import type { ChipDesc, ChipLogic } from "./digital/chip_desc";
 import type { DigitalSynthesis, DigitalTriStateDriver, DigitalTriStateEnable, DigitalDriveStrength } from "./digital/DigitalGraphBuilder";
 import { WireRouter } from "./WireRouter";
@@ -160,7 +160,7 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
             const outPin = n + 2 + i;
             const logic: ChipLogic = (pin) => { pin[outPin] = pin[dataPin] & pin[controlPin]; };
             desc.push(chipStart(logic).inputPins(dataPin, controlPin).outputPin(outPin)
-                .outputDelayS(DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S));
+                .outputDelayS(gateDelayLH, gateDelayHL));
             pinMap.set(i, dataPin);
             pinMap.set(this.busWidth + i, outPin);
         }
@@ -170,10 +170,10 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
         // it falls with the data cells above and rises two ticks after them. (A delay becomes
         // max(1, trunc(seconds / TIMESCALE)) ticks - see Chip's constructor - so the rise is
         // computed from the data cells' own tick count, plus a half tick against rounding.)
-        const dataRiseTicks = Math.max(1, Math.trunc(DEFAULT_GATE_DELAY_LH_S / TIMESCALE));
+        const dataRiseTicks = Math.max(1, Math.trunc(gateDelayLH / TIMESCALE));
         desc.push(chipStart((pin) => { pin[this.enablePin()] = pin[controlPin]; })
             .inputPins(controlPin).outputPin(this.enablePin())
-            .outputDelayS((dataRiseTicks + 2.5) * TIMESCALE, DEFAULT_GATE_DELAY_HL_S));
+            .outputDelayS((dataRiseTicks + 2.5) * TIMESCALE, gateDelayHL));
 
         return { desc, pinMap };
     }

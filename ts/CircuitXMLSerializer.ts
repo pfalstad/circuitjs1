@@ -24,7 +24,8 @@
 
 import { CirSim } from "./CirSim";
 import { CircuitElm } from "./CircuitElm";
-import { promotionEnabled, optimizeSelectedOnly } from "./digital/constants";
+import { promotionEnabled, optimizeSelectedOnly, gateDelayLH, gateDelayHL,
+    DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S } from "./digital/constants";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 
 export class CircuitXMLSerializer {
@@ -140,6 +141,11 @@ export class CircuitXMLSerializer {
         // Optimize Only Elements With a Setting (see digital/constants.ts)
         if (optimizeSelectedOnly)
             CircuitXMLSerializer.dumpAttr(root, "dosel", 1);
+        // Default Gate Delay LH/HL
+        if (gateDelayLH !== DEFAULT_GATE_DELAY_LH_S || gateDelayHL !== DEFAULT_GATE_DELAY_HL_S) {
+            CircuitXMLSerializer.dumpAttr(root, "gdlh", gateDelayLH);
+            CircuitXMLSerializer.dumpAttr(root, "gdhl", gateDelayHL);
+        }
         // the simulation time, so the clocks pick up on the same phase as the elements' saved
         // state (readers that don't know it ignore it)
         if (!comparing && sim.t > 0)

@@ -37,7 +37,7 @@ import { Locale } from "./Locale";
 import { ScrollValuePopup } from "./ScrollValuePopup";
 import { TypeScrollPopup } from "./TypeScrollPopup";
 import { parseFloatStrict } from "./NumberParse";
-import { DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S } from "./GateElm";
+import { gateDelayLH, gateDelayHL } from "./digital/constants";
 import { chipStart } from "./digital/chip_desc";
 import type { DigitalSynthesis, DigitalPassSwitch } from "./digital/DigitalGraphBuilder";
 
@@ -152,7 +152,7 @@ export class MosfetElm extends CircuitElm {
         if (this.isJfet()) return null;
         const inv = this.pnp === -1 ? 1 : 0;
         const desc = [chipStart((pin) => { pin[2] = pin[1] ^ inv; })
-            .inputPins(1).outputPin(2).outputDelayS(DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S)];
+            .inputPins(1).outputPin(2).outputDelayS(gateDelayLH, gateDelayHL)];
         return { desc, pinMap: new Map([[0, 1]]) };
     }
 

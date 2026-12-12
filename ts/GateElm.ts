@@ -36,12 +36,13 @@ import { CirSim } from "./CirSim";
 import { ScrollValuePopup } from "./ScrollValuePopup";
 import { TypeScrollPopup } from "./TypeScrollPopup";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
+import { DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S, gateDelayLH, gateDelayHL } from "./digital/constants";
 
 // DICE's 7400 (quad 2-input NAND) propagation delays - used as the shared LH/HL defaults for
 // every GateElm subtype (AND/OR/XOR/NAND/NOR/XNOR), since DICE has no plain AND/OR chip to
-// match against (see chips/7400.ts, outputDelayNs(11.0, 7.0)).
-export const DEFAULT_GATE_DELAY_LH_S = 11.0e-9;
-export const DEFAULT_GATE_DELAY_HL_S = 7.0e-9;
+// match against (see chips/7400.ts, outputDelayNs(11.0, 7.0)). A new gate starts at the
+// Other Options default instead (gateDelayLH/HL), which is these unless changed.
+export { DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S } from "./digital/constants";
 
 /** Shared "Event Queue Size" edit field for gate-like elements (see DigitalSynthesis.queueSize). */
 export function queueSizeEditInfo(queueSize: number): EditInfo {
@@ -91,6 +92,8 @@ export abstract class GateElm extends CircuitElm {
             this.allocNodes();
             this.setupVolts();
             this.highVoltage = GateElm.lastHighVoltage;
+            this.propagationDelayLH = gateDelayLH;
+            this.propagationDelayHL = gateDelayHL;
             if (GateElm.lastSchmitt)
                 this.flags |= GateElm.FLAG_SCHMITT;
             this.setSize(this.useSmallGrid() ? 1 : 2);

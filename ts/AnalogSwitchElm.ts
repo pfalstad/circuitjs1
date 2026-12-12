@@ -28,7 +28,7 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { SimulationManager } from "./SimulationManager";
 import { parseFloatStrict } from "./NumberParse";
-import { DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S } from "./GateElm";
+import { gateDelayLH, gateDelayHL } from "./digital/constants";
 import { chipStart } from "./digital/chip_desc";
 import type { DigitalSynthesis, DigitalPassSwitch } from "./digital/DigitalGraphBuilder";
 
@@ -142,7 +142,7 @@ export class AnalogSwitchElm extends CircuitElm implements DigitalPassSwitch {
     // pins: 1 control, 2 closed
     digitalSynthesis(): DigitalSynthesis | null {
         const desc = [chipStart((pin) => { pin[2] = this.closedFrom(pin[1]); })
-            .inputPins(1).outputPin(2).outputDelayS(DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S)];
+            .inputPins(1).outputPin(2).outputDelayS(gateDelayLH, gateDelayHL)];
         return { desc, pinMap: new Map([[2, 1]]) };
     }
 

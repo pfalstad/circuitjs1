@@ -26,7 +26,8 @@ import { CircuitElm } from "./CircuitElm";
 import { CirSim } from "./CirSim";
 import { SimulationManager } from "./SimulationManager";
 import { Locale } from "./Locale";
-import { setPromotionEnabled, promotionEnabled, setOptimizeSelectedOnly, optimizeSelectedOnly } from "./digital/constants";
+import { setPromotionEnabled, promotionEnabled, setOptimizeSelectedOnly, optimizeSelectedOnly,
+    gateDelayLH, gateDelayHL, setGateDelays } from "./digital/constants";
 import { loadWasmEngine, wasmEngineLoaded } from "./digital/wasmEngine";
 
 export class EditOptions implements Editable {
@@ -167,9 +168,15 @@ export class EditOptions implements Editable {
             return ei;
         }
 
+        // the inverter's, tri-state buffer's etc., and a new gate's (see digital/constants.ts)
+        if (n === 25)
+            return new EditInfo("Default Gate Delay LH (s)", gateDelayLH, 0, 0);
+        if (n === 26)
+            return new EditInfo("Default Gate Delay HL (s)", gateDelayHL, 0, 0);
+
         // add new options here (before the adjustTimeStep conditional below)
 
-        if (n === 25 && this.sim.adjustTimeStep)
+        if (n === 27 && this.sim.adjustTimeStep)
             return new EditInfo("Minimum time step size (s)", this.sim.minTimeStep, 0, 0).setPositive();
 
         // do not add new options here because they will be hidden unless adjustTimeStep is set
@@ -314,7 +321,16 @@ export class EditOptions implements Editable {
                 }
             }
         }
-        if (n === 25 && ei.value > 0)
+        if (n === 25 || n === 26) {
+            if (ei.value < 0) {
+                ei.setError("must be >= 0");
+                return;
+            }
+            if (n === 25) setGateDelays(ei.value, gateDelayHL);
+            else setGateDelays(gateDelayLH, ei.value);
+            this.app.needAnalyze();
+        }
+        if (n === 27 && ei.value > 0)
             this.sim.minTimeStep = ei.value;
     }
 

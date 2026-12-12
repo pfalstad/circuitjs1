@@ -49,3 +49,20 @@ export let optimizeSelectedOnly = false;
 export function setOptimizeSelectedOnly(on: boolean): void {
     optimizeSelectedOnly = on;
 }
+
+// DICE's 7400 (quad 2-input NAND) propagation delays: the built-in default for gate-like
+// elements (re-exported by GateElm.ts).
+export const DEFAULT_GATE_DELAY_LH_S = 11.0e-9;
+export const DEFAULT_GATE_DELAY_HL_S = 7.0e-9;
+
+// Options > Other Options > "Default Gate Delay LH/HL (s)": the delay of the gate-like
+// elements without a delay setting of their own (inverter, tri-state buffer, SRAM, analog
+// switches, MOSFET), and the delay a newly created GateElm starts with. Chips with their own
+// datasheet timing (counters, flip-flops, ...) keep it. Saved with the circuit ("gdlh"/"gdhl").
+export let gateDelayLH = DEFAULT_GATE_DELAY_LH_S;
+export let gateDelayHL = DEFAULT_GATE_DELAY_HL_S;
+
+export function setGateDelays(lh: number, hl: number): void {
+    gateDelayLH = lh;
+    gateDelayHL = hl;
+}

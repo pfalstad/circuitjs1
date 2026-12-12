@@ -26,7 +26,8 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { EditInfo } from "./EditInfo";
 import { Checkbox } from "./Checkbox";
-import { DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S, disableOptimizationEditInfo } from "./GateElm";
+import { disableOptimizationEditInfo } from "./GateElm";
+import { gateDelayLH, gateDelayHL } from "./digital/constants";
 import { sramBitCell, type SramMemory } from "./digital/nativeKinds";
 import { chipStart } from "./digital/chip_desc";
 import type { ChipDesc } from "./digital/chip_desc";
@@ -613,7 +614,7 @@ export class SRAMElm extends ChipElm implements DigitalTriStateDriver, DigitalTr
             desc.push(sramBitCell(this.mem, m, bitMask, invert)
                 .inputPins(weIn, oeIn, ...Array.from({ length: m }, (_, k) => addrPin(k)), dataInPin(i))
                 .outputPin(driverPin(i))
-                .outputDelayS(DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S));
+                .outputDelayS(gateDelayLH, gateDelayHL));
             pinMap.set(this.dataNodes + i, driverPin(i));
         }
 

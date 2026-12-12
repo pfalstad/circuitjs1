@@ -20,7 +20,8 @@
 import { CirSim } from "./CirSim";
 import { CircuitElm } from "./CircuitElm";
 import { CircuitLoader } from "./CircuitLoader";
-import { setPromotionEnabled, setOptimizeSelectedOnly } from "./digital/constants";
+import { setPromotionEnabled, setOptimizeSelectedOnly, setGateDelays,
+    DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S } from "./digital/constants";
 import { DiodeModel } from "./DiodeModel";
 import { RelayModel } from "./RelayModel";
 import { TransistorModel } from "./TransistorModel";
@@ -64,6 +65,8 @@ export class CircuitXMLDeserializer {
             sim.solverType  = this.parseIntAttr("st", sim.solverType);
             setPromotionEnabled(this.parseIntAttr("ddopt", 0) === 0);
             setOptimizeSelectedOnly(this.parseIntAttr("dosel", 0) !== 0);
+            setGateDelays(this.parseDoubleAttr("gdlh", DEFAULT_GATE_DELAY_LH_S),
+                this.parseDoubleAttr("gdhl", DEFAULT_GATE_DELAY_HL_S));
             this.readSimTime();
             this.app.setGrid();
         }

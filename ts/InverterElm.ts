@@ -26,6 +26,7 @@ import { StringTokenizer } from "./StringTokenizer";
 import { EditInfo } from "./EditInfo";
 import { WireRouter } from "./WireRouter";
 import { GateElm, queueSizeEditInfo, parseQueueSizeEdit, disableOptimizationEditInfo } from "./GateElm";
+import { gateDelayLH, gateDelayHL } from "./digital/constants";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { appendInfoLine, digitalStateTextForOutput } from "./digital/DigitalGraphBuilder";
@@ -203,11 +204,10 @@ export class InverterElm extends CircuitElm {
 
     /** Phase 2 (see noble-stirring-rabin.md): a 1-input/1-output NOT cell - collapses to a
      * single LUT cell like GateElm.digitalSynthesis(), just with no propagationDelay field of
-     * its own (unlike GateElm) so the delay is fixed at dice-ts's 7404 hex-inverter delay
-     * (~/Projects/dice-ts/src/chips/7404.ts). */
+     * its own (unlike GateElm): its delay is the Other Options default (gateDelayLH/HL). */
     digitalSynthesis(): DigitalSynthesis {
         const desc: ChipDesc[] = [
-            chipStart((pin) => { pin[2] = pin[1] ^ 1; }).inputPins(1).outputPin(2).outputDelayNs(12.0, 8.0),
+            chipStart((pin) => { pin[2] = pin[1] ^ 1; }).inputPins(1).outputPin(2).outputDelayS(gateDelayLH, gateDelayHL),
         ];
         return { desc, pinMap: new Map([[0, 1], [1, 2]]), queueSize: this.queueSize, optimizationDisabled: this.optimizationDisabled };
     }

@@ -25,7 +25,7 @@ import { SimulationManager } from "./SimulationManager";
 import { ScopeManager } from "./ScopeManager";
 import { Menus } from "./Menus";
 import { CircuitElm } from "./CircuitElm";
-import { setPromotionEnabled } from "./digital/constants";
+import { setPromotionEnabled, setGateDelays, DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S } from "./digital/constants";
 import { StringTokenizer } from "./StringTokenizer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { WireRouter } from "./WireRouter";
@@ -86,6 +86,7 @@ export class CircuitLoader {
         this.menus.showValuesCheckItem.setState(true);
         this.app.autoDCOnReset = false;
         setPromotionEnabled(true);
+        setGateDelays(DEFAULT_GATE_DELAY_LH_S, DEFAULT_GATE_DELAY_HL_S);
         this.app.setGrid();
         this.app.ui.speedBar.setValue(117);
         this.app.ui.currentBar.setValue(50);
