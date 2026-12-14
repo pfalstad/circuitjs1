@@ -31,6 +31,7 @@ import type { DigitalInitialState } from "./digital/DigitalGraphBuilder";
 import { chipStart, POS_EDGE_PIN as posEdge } from "./digital/chip_desc";
 import type { ChipDesc, ChipLogic } from "./digital/chip_desc";
 import type { DigitalSynthesis } from "./digital/DigitalGraphBuilder";
+import { gateDelayLH, gateDelayHL } from "./digital/constants";
 
 export class LatchElm extends ChipElm implements DigitalInitialState {
     static readonly FLAG_STATE = 2;
@@ -97,6 +98,11 @@ export class LatchElm extends ChipElm implements DigitalInitialState {
         this.pins = new Array(this.getPostCount());
         this.makeBitPins(this.bits, 0, ChipElm.SIDE_W, 0, "I", false, false, false);
         this.makeBitPins(this.bits, 0, ChipElm.SIDE_E, this.bits, "O", !this.hasOutputEnable(), (this.flags & LatchElm.FLAG_STATE) !== 0, false);
+        // a 1-bit latch is a plain D latch / flip-flop: D and Q, not I0 and O0
+        if (this.bits === 1 && !this.useBus()) {
+            this.pins[0].text = "D";
+            this.pins[1].text = "Q";
+        }
         let pinIndex = this.bits * 2;
         let leftPos = bitsY;
         let rightPos = bitsY;
@@ -276,9 +282,11 @@ export class LatchElm extends ChipElm implements DigitalInitialState {
 
             const builder = chipStart(logic).inputPins(...stateIn).outputPin(Qpin).prevOutputPin(Qpin);
             if (edgeTriggered) builder.eventPins(Ldpin);
-            // no dice-ts reference part for a generic width latch/register; reuses
-            // DFlipFlopElm's state-cell delay as a placeholder
-            desc.push(builder.outputDelayNs(10.0, 10.0));
+            // no dice-ts reference part for a generic width latch/register. A transparent latch
+            // is gate-like (it stands for a pass transistor and its storage node in NMOS
+            // circuits), so it takes the default gate delay, as TriStateElm does; a register
+            // reuses DFlipFlopElm's state-cell delay as a placeholder
+            desc.push(edgeTriggered ? builder.outputDelayNs(10.0, 10.0) : builder.outputDelayS(gateDelayLH, gateDelayHL));
         }
         return { desc, pinMap };
     }
@@ -396,12 +404,12 @@ export class LatchElm extends ChipElm implements DigitalInitialState {
 
     setChipEditValue(n: number, ei: EditInfo): void {
         if (n === 0) {
-            if (ei.value >= 2 && this.bits !== Math.floor(ei.value)) {
+            if (ei.value >= 1 && this.bits !== Math.floor(ei.value)) {
                 this.bits = Math.floor(ei.value);
                 this.setupPins();
                 this.setPoints();
-            } else if (ei.value < 2)
-                ei.setError("must be >= 2");
+            } else if (ei.value < 1)
+                ei.setError("must be >= 1");
         }
         if (n === 1) {
             this.flags = ei.changeFlagInverted(this.flags, LatchElm.FLAG_NO_EDGE);
