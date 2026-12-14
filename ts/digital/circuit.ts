@@ -482,7 +482,9 @@ export class Circuit {
         // processes exactly one event (StopTriggerElm.test.ts's oneHop() relies on that).
         let sinceCheck = DEADLINE_CHECK_INTERVAL - 2;
 
-        while (this.globalTime < endTime) {
+        // <=: finish every event due at endTime, not just the first (in chipIndex order), so
+        // whoever looks at the circuit next sees it settled at endTime
+        while (this.globalTime <= endTime) {
             if (++sinceCheck >= DEADLINE_CHECK_INTERVAL) {
                 sinceCheck = 0;
                 if (deadlineMs !== undefined && Date.now() >= deadlineMs) break;
