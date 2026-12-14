@@ -1474,11 +1474,18 @@ export class SimulationManager {
 
         if (!promotionEnabled)
             for (const chip of this.digitalGraph.circuit.chips) chip.optimizationDisabled = true;
-        else if (optimizeSelectedOnly)
-            // an element with the setting already applied it (buildDigitalGraph())
+        else if (optimizeSelectedOnly) {
+            // an element with the setting already applied it (buildDigitalGraph()); every other
+            // chip runs unoptimized - including those no element owns (chipsByElm leaves out the
+            // chips the builder adds for nets, e.g. a tri-state bus's resolver: in a circuit of
+            // tri-states and pass transistors they're nearly half the chips)
+            const selected = new Set<any>();
             for (const [elm, chips] of this.digitalGraph.chipsByElm)
-                if (!hasOptimizationSetting(elm))
-                    for (const chip of chips) chip.optimizationDisabled = true;
+                if (hasOptimizationSetting(elm))
+                    for (const chip of chips) selected.add(chip);
+            for (const chip of this.digitalGraph.circuit.chips)
+                if (!selected.has(chip)) chip.optimizationDisabled = true;
+        }
 
         // Let every cold-start self-correcting source (LogicInputElm and friends - see
         // Circuit.drainZeroDelayEvents()'s own docstring) finish settling to its real configured
