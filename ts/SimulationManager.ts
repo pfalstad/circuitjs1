@@ -1475,16 +1475,42 @@ export class SimulationManager {
         if (!promotionEnabled)
             for (const chip of this.digitalGraph.circuit.chips) chip.optimizationDisabled = true;
         else if (optimizeSelectedOnly) {
-            // an element with the setting already applied it (buildDigitalGraph()); every other
-            // chip runs unoptimized - including those no element owns (chipsByElm leaves out the
-            // chips the builder adds for nets, e.g. a tri-state bus's resolver: in a circuit of
-            // tri-states and pass transistors they're nearly half the chips)
-            const selected = new Set<any>();
+            // An element with the setting already applied it (buildDigitalGraph()); an element
+            // without one runs unoptimized. The chips no element owns (chipsByElm leaves out the
+            // ones the builder adds for nets: a tri-state bus's resolver, a pass network's cells -
+            // in a circuit of tri-states and pass transistors nearly half the chips) follow what
+            // drives them: optimized when every input that can change comes from an optimized
+            // chip, so a pass-transistor latch between optimized parts doesn't hold back what it
+            // feeds, and one fed by an unoptimized part doesn't cost optimizing. (A greatest fixed
+            // point, so a loop of net chips with only optimized drivers stays optimized.)
+            const all: readonly any[] = this.digitalGraph.circuit.chips;   // (wasm: a new array each time)
+            const owned = new Set<any>(), optimized = new Set<any>();
             for (const [elm, chips] of this.digitalGraph.chipsByElm)
-                if (hasOptimizationSetting(elm))
-                    for (const chip of chips) selected.add(chip);
-            for (const chip of this.digitalGraph.circuit.chips)
-                if (!selected.has(chip)) chip.optimizationDisabled = true;
+                for (const chip of chips) {
+                    owned.add(chip);
+                    if (hasOptimizationSetting(elm) && !chip.optimizationDisabled) optimized.add(chip);
+                }
+            // chips 0 and 1 are the constant _VCC / _GND in both engines (see circuit.ts); an
+            // input link is a ChipLink (ts: chip, mask -1 from a constant source) or a
+            // [source chip index, mask] pair (wasm)
+            const constant = (c: any) => c === all[0] || c === all[1] || c.isConstantSource === true;
+            const sources = (c: any): any[] => Array.from(c.inputLinks as ArrayLike<any>)
+                .filter(l => l != null)
+                .map(l => Array.isArray(l) ? all[l[0]] : (l.mask === -1 ? null : l.chip))
+                .filter(src => src != null && !constant(src));
+            const nets = all.filter(c => !owned.has(c) && !constant(c));
+            const srcs = new Map(nets.map(c => [c, sources(c)]));
+            for (const c of nets) optimized.add(c);
+            for (let changed = true; changed;) {
+                changed = false;
+                for (const c of nets)
+                    if (optimized.has(c) && srcs.get(c)!.some(src => !optimized.has(src))) {
+                        optimized.delete(c);
+                        changed = true;
+                    }
+            }
+            for (const chip of all)
+                if (!optimized.has(chip)) chip.optimizationDisabled = true;
         }
 
         // Let every cold-start self-correcting source (LogicInputElm and friends - see

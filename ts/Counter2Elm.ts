@@ -77,15 +77,32 @@ export class Counter2Elm extends ChipElm implements DigitalInitialState {
     }
 
     getInfo(arr: string[]): void {
-        super.getInfo(arr);
+        if (!ChipElm.app.developerMode) {
+            super.getInfo(arr);
+            return;
+        }
+        // Developer mode: the pins compactly (the count as a number, the controls on one line) so
+        // the optimization status fits below: ChipElm.getInfo()'s two pins a line is 12 lines for a
+        // 9-bit counter, more than the info box has room for.
+        const high = (post: number) => this.nodes[post].v > this.getThreshold();
+        let q = 0, d = 0;
+        for (let post = 0; post < this.bits; post++) {
+            const w = this.bits - 1 - post;     // as digitalInitialState()
+            if (high(post)) q |= 1 << w;
+            if (high(this.bits + post)) d |= 1 << w;
+        }
+        const hex = (v: number) => "0x" + v.toString(16).toUpperCase();
+        arr[0] = this.getChipName();
+        arr[1] = `Q = ${q} / ${hex(q)}; I = ${d} / ${hex(d)}`;
+        arr[2] = `Clk ${+high(this.clk)}; CLR' ${+high(this.clr)}; LOAD' ${+high(this.load)}; ` +
+            `EnP ${+high(this.enp)}; EnT ${+high(this.ent)}; RCO ${+high(this.rco)}`;
         // One line per bit (not a summary): see CounterElm.getInfo()'s docstring for why -
         // uses each pin's own real label (pins[i].text, e.g. "Q0") rather than a made-up
         // index, since Q/RCO ordering depends on setupPins()'s layout, not a fixed index.
         let k = 0;
         for (const pin of this.pins) {
             if (!pin.output) continue;
-            if (ChipElm.app.developerMode)
-                appendInfoLine(arr, `${pin.text}: ${digitalStateTextForOutput(this, k)}`);
+            appendInfoLine(arr, `${pin.text}: ${digitalStateTextForOutput(this, k)}`);
             k++;
         }
     }

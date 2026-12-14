@@ -24,7 +24,7 @@ import { CircuitNode } from "./CircuitNode";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { EditInfo } from "./EditInfo";
-import { GateElm } from "./GateElm";
+import { GateElm, disableOptimizationEditInfo } from "./GateElm";
 import { Graphics } from "./Graphics";
 import { Point } from "./Point";
 import { Polygon } from "./Polygon";
@@ -34,6 +34,7 @@ import { chipStart, MAX_PINS } from "./digital/chip_desc";
 import { TIMESCALE, gateDelayLH, gateDelayHL } from "./digital/constants";
 import type { ChipDesc, ChipLogic } from "./digital/chip_desc";
 import type { DigitalSynthesis, DigitalTriStateDriver, DigitalTriStateEnable, DigitalDriveStrength } from "./digital/DigitalGraphBuilder";
+import { appendInfoLine, digitalOutputChip, digitalStateTextForOutput, digitalStateTextNew, getCurrentDigitalGraph } from "./digital/DigitalGraphBuilder";
 import { WireRouter } from "./WireRouter";
 import { parseFloatStrict } from "./NumberParse";
 
@@ -44,6 +45,7 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
     r_off_ground: number;
     highVoltage: number;
     busWidth: number = 1;
+    optimizationDisabled = false; // see DigitalSynthesis.optimizationDisabled
     voltageSources: VoltageSource[];
 
     readonly FLAG_FLIP   = 1;
@@ -85,6 +87,8 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
         CircuitXMLSerializer.dumpAttr(elem, "hi", this.highVoltage);
         if (this.busWidth !== 1)
             CircuitXMLSerializer.dumpAttr(elem, "bw", this.busWidth);
+        if (this.optimizationDisabled)
+            CircuitXMLSerializer.dumpAttr(elem, "nopt", true);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
@@ -94,6 +98,7 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
         this.r_off_ground = xml.parseDoubleAttr("rog", this.r_off_ground);
         this.highVoltage = xml.parseDoubleAttr("hi", this.highVoltage);
         this.busWidth = xml.parseIntAttr("bw", 1);
+        this.optimizationDisabled = xml.parseBooleanAttr("nopt", this.optimizationDisabled);
         this.allocNodes();
     }
 
@@ -175,7 +180,7 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
             .inputPins(controlPin).outputPin(this.enablePin())
             .outputDelayS((dataRiseTicks + 2.5) * TIMESCALE, gateDelayHL));
 
-        return { desc, pinMap };
+        return { desc, pinMap, optimizationDisabled: this.optimizationDisabled };
     }
 
     private enablePin(): number { return 2 * this.busWidth + 2; }
@@ -279,6 +284,19 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
         arr[2] = "Vd = " + CircuitElm.getVoltageDText(this.getVoltageDiff());
         arr[3] = "I = " + CircuitElm.getCurrentDText(this.getCurrent());
         arr[4] = "Vc = " + CircuitElm.getVoltageText(this.nodes[this.controlNode()].v);
+        if (CircuitElm.app.developerMode) {
+            // each bit's own cell, and what the output node is resolved by if that's another chip
+            // (several drivers on the node, or a pass network: a net chip of the graph's own)
+            const graph = getCurrentDigitalGraph();
+            for (let i = 0; i < this.busWidth; i++) {
+                const b = this.busWidth > 1 ? " " + i : "";
+                const own = graph ? digitalOutputChip(this, this.busWidth + i, graph.chipsByElm) : null;
+                appendInfoLine(arr, `opt${b}: ` + digitalStateTextNew(own));
+                const node = graph ? graph.triStateChipByNode.get(this.nodes[this.busWidth + i]) : undefined;
+                if (node && node !== own)
+                    appendInfoLine(arr, `opt${b} node: ` + digitalStateTextForOutput(this, i));
+            }
+        }
     }
 
     getConnection(n1: number, n2: number): boolean { return false; }
@@ -291,6 +309,7 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
         if (n === 2) return new EditInfo("Output Pulldown Resistance (ohms)", this.r_off_ground, 0, 0).setPositive();
         if (n === 3) return new EditInfo("High Logic Voltage", this.highVoltage, 1, 10).setUnitStep();
         if (n === 4) return new EditInfo("Bus Width", this.busWidth, 1, 32).setDimensionless();
+        if (n === 5) return disableOptimizationEditInfo(this.optimizationDisabled);
         return null;
     }
 
@@ -303,6 +322,7 @@ export class TriStateElm extends CircuitElm implements DigitalTriStateDriver, Di
             if (ei.value >= 1) { this.busWidth = Math.trunc(ei.value); this.allocNodes(); }
             else ei.setError("must be >= 1");
         }
+        if (n === 5) this.optimizationDisabled = ei.checkbox!.getState();
     }
 
     flipX(c2: number, count: number): void { this.flags ^= this.FLAG_FLIP | this.FLAG_FLIP_X; super.flipX(c2, count); }

@@ -206,13 +206,8 @@ class CircuitBuilder {
             const desc = this.connectionListIn[i].cd.desc;
             const pin = this.connectionListIn[i].pin;
 
+            // (no limit on fan-out: dice's 64-link mask is LinkMask now - see chip.ts)
             cOut.connect(cIn, desc, pin);
-
-            if (cOut.outputLinks.length > 64) {
-                const name = this.getOutputInfo(cOut);
-                if (name !== "_VCC.1" && name !== "_GND.1")
-                    console.log(`ERROR: Maximum output connection limit reached, chip:${name}, cout:${cOut.outputLinks.length}`);
-            }
         }
     }
 

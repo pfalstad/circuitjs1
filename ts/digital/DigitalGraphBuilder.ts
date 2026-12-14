@@ -1729,11 +1729,13 @@ export function syncDigitalToNodesNew(elmList: any[], graph: DigitalGraph): void
 
 /** Appends a line to a getInfo() array, which is a fixed-size array pre-filled with null (new
  * Array(10).fill(null)) rather than a plain growable list - writing to arr[arr.length] would
- * land past the end instead of into the first actually-empty slot. No-ops if every slot is
- * already filled. */
+ * land past the end instead of into the first actually-empty slot. If every slot is filled (an
+ * element with more lines than that, as ChipElm.getInfo() writes for a big chip), the line goes
+ * on the end: the info box draws lines up to the first empty one, however many. */
 export function appendInfoLine(arr: (string | null)[], line: string): void {
     const i = arr.indexOf(null);
     if (i !== -1) arr[i] = line;
+    else arr.push(line);
 }
 
 /** For ChipElm-derived elements NOT digital-synthesizable themselves (pure sinks like
