@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Electronics Demonstrations</title>
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="book.css">
+</head>
+<body>
+<header class="top">
+<a class="home" href="index.html">Circuit Simulator</a>
+</header>
+<main class="index">
+<h1>Electronics Demonstrations</h1>
+<div class="text">
+<p>
+These <<count>> demonstrations run in a simulator that animates
+electronic circuits.  Start with the
+<a href="e-resistors.html">Resistors</a> example for a brief summary
+of how it works, or <a href="index.html">use the full simulator</a>.
+</div>
+<p class="find" hidden><input type="search" id="find" placeholder="Find a circuit" aria-label="Find a circuit" autocomplete="off">
+<span id="none" role="status"></span></p>
+<div class="toc">
+<<>>
+</div>
+</main>
+<footer>
+<a href="http://www.falstad.com/mathphysics.html">Math and Physics Applets</a>
+<a href="http://www.falstad.com/index.html">falstad.com</a>
+<span><i>java@</i><i>falstad.com</i></span>
+<span>Generated <<date>></span>
+</footer>
+<script>
+// Filter the list as you type.  Every word has to appear in the title or in one of
+// the headings above it.
+(function () {
+    var box = document.getElementById("find"), none = document.getElementById("none");
+    var links = [].map.call(document.querySelectorAll(".toc li[id]"), function (li) {
+        var text = li.textContent;
+        for (var e = li.parentNode; !e.matches(".toc"); e = e.parentNode)
+            if (e.matches("section, .sub")) text += " " + e.firstElementChild.textContent;
+        return { li: li, text: text.toLowerCase() };
+    });
+    function filter() {
+        var words = box.value.toLowerCase().split(/\s+/), found = 0;
+        links.forEach(function (l) {
+            l.li.hidden = !words.every(function (w) { return l.text.indexOf(w) >= 0; });
+            if (!l.li.hidden) found++;
+        });
+        document.querySelectorAll(".toc section, .toc .sub").forEach(function (g) {
+            g.hidden = !g.querySelector("li[id]:not([hidden])");
+        });
+        none.textContent = found ? "" : "No circuits match.";
+    }
+    box.addEventListener("input", filter);
+    box.parentNode.hidden = false;
+    filter();   // the browser may have restored the text on back/reload
+})();
+</script>
+</body>
+</html>

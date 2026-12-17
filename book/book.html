@@ -1,0 +1,2523 @@
+# x-y plot of transistor schmitt trigger on windows is too dim
+%group Basics
+%entry ohms Ohm's Law
+This is a simple demonstration of
+<a href="http://en.wikipedia.org/wiki/Ohm's_law">Ohm's Law</a>.  The green
+color indicates positive <a href="http://en.wikipedia.org/wiki/Voltage">voltage</a>,
+and the gray color indicates
+<a
+   href="http://en.wikipedia.org/wiki/Ground_%28electricity%29">ground
+   (or earth)</a>.  The movement of yellow dots
+indicates <a
+   href="http://en.wikipedia.org/wiki/Electric_current">current</a>
+   (in the <a href="http://en.wikipedia.org/wiki/Electric_current#Conventional_current">conventional direction</a>).
+Current flows from a positive voltage source through one of two 
+<a href="http://en.wikipedia.org/wiki/Resistor">resistors</a>
+to ground.  The amount of resistance in ohms
+is shown to the right of each resistor.  The voltage can be controlled
+using the "Voltage" slider at right.
+<p>
+By <a href="http://en.wikipedia.org/wiki/Ohm's_law">Ohm's Law</a>,
+the current through each resistor will be equal to the voltage divided by the resistance.  The
+resistor at right has 10 times as much resistance, so it will have 1/10th the current.
+
+%appsize 640 500
+%entry resistors Resistors
+This is a simple resistive circuit.  The green
+color indicates positive <a href="http://en.wikipedia.org/wiki/Voltage">voltage</a>,
+and the gray color indicates
+<a
+   href="http://en.wikipedia.org/wiki/Ground_%28electricity%29">ground
+   (or earth)</a>.  The movement of yellow dots
+indicates <a
+   href="http://en.wikipedia.org/wiki/Electric_current">current</a>
+   (in the <a href="http://en.wikipedia.org/wiki/Electric_current#Conventional_current">conventional direction</a>).  The
+left side of the circuit shows a voltage
+source providing 5 volts, and the current flows through a number of
+switches and resistors to the right.  The amount of resistance in ohms
+is shown to the right of each <a href="http://en.wikipedia.org/wiki/Resistor">resistor</a>.
+<p>
+To turn a switch on or off, just click on it.  If you move the mouse over any
+component of the circuit, you
+will see a short description of that component and its current state in the
+lower right corner of the window.
+<p>
+If there is only one switch closed on top and one closed on the
+bottom, then there is a single path through the circuit,
+and by <a href="http://en.wikipedia.org/wiki/Ohm's_law">Ohm's Law</a>,
+the current will be equal to 5V divided by the total resistance
+through the current path.
+<p>
+If there are multiple current paths, you may
+have <a
+	href="http://en.wikipedia.org/wiki/Series_and_parallel_circuits#Resistors_2">resistors
+    in parallel</a>.
+%entry cap Capacitor
+This simulation shows a simple circuit involving
+a <a href="http://en.wikipedia.org/wiki/Capacitor">capacitor</a>,
+which is a device that stores charge.  As current flows into the
+capacitor, the voltage across the capacitor increases.  As its voltage
+approaches the source voltage (the 5V voltage source shown on the
+left), the current flowing into the capacitor decreases.
+<p>
+Click on the switch to discharge the capacitor, and then click on it
+again to charge it again.
+<p>
+The scope below the circuit shows the voltage across the capacitor in
+green, and the current in yellow.
+
+%entry induct Inductor
+This simulation shows a simple circuit involving
+an <a href="http://en.wikipedia.org/wiki/Inductor">inductor</a>,
+which is a device that resists changes in current flow.  When the simulator
+starts up, there is 5V across the inductor, and no current.  Over
+time, the voltage across the inductor decreases, allowing the flow of
+current to slowly increase until it acts as a closed circuit; current
+flows freely across it.
+<p>
+Click on the switch to "discharge" the inductor (connecting a resistor across its terminals,
+which causes the current to go to zero), and then click on it again to reconnect it to the
+supply voltage.
+<p>
+The scope below the circuit shows the voltage across the inductor in
+green, and the current in yellow.
+
+%entry lrc RLC Circuit
+This is an <a href="http://en.wikipedia.org/wiki/RLC_circuit">RLC circuit</a>, which is an
+oscillating circuit consisting of a resistor, capacitor,
+and inductor connected in series.  The capacitor is charged initially; the voltage of this charged
+capacitor causes a current to flow in the inductor to discharge the capacitor.  Once the
+capacitor is discharged, the inductor resists any change in the current flow, causing the
+capacitor to be charged again with the opposite polarity.  The voltage in the capacitor
+eventually causes the current flow to stop and then flow in the opposite direction.  The result
+is an oscillation, or resonance.
+<p>
+The voltages and currents in the inductor, capacitor, and resistor are shown in the scopes below
+the circuit (voltage is shown in green, current in yellow).  The
+resonance frequency depends on the capacitance and inductance in the circuit and is shown in
+the lower-right corner (as <tt>res.f</tt>).  
+<p>
+After a while, the oscillation will die down, because of the resistor.  Close the switch
+momentarily to get it going again.
+
+%entry voltdivide Voltage Divider
+This is a <a href="http://en.wikipedia.org/wiki/Voltage_divider">voltage divider</a>, a simple
+circuit that can be used to derive a reference voltage from a known supply voltage.  In the middle,
+two equal resistors generate a 5 V voltage from the 10 V supply.  On the right, four resistors
+provide 7.5 V, 5 V, and 2.5 V.
+
+%group Series/Parallel
+# move these
+%entry indseries Inductors in Series
+This demonstrates that the inductance of two
+<a href="http://en.wikipedia.org/wiki/Series_and_parallel_circuits#Inductors">inductors in series</a> is
+  equal to the sum of the two separate inductances.
+
+%entry indpar Inductors in Parallel
+This demonstrates that the inductance of two <a href="http://en.wikipedia.org/wiki/Series_and_parallel_circuits#Inductors_2">inductors in parallel</a> is
+  equal to the reciprocal of the sum of the reciprocals of the
+separate inductances.
+
+%entry capseries Capacitors in Series
+This demonstrates that the capacitance of two <a href="http://en.wikipedia.org/wiki/Series_and_parallel_circuits#Capacitors">capacitors in series</a> is
+  equal to the reciprocal of the sum of the reciprocals of the
+separate capacitances.
+
+%entry cappar Capacitors in Parallel
+This demonstrates that the capacitance of two
+<a
+  href="http://en.wikipedia.org/wiki/Series_and_parallel_circuits#Capacitors_2">capacitors
+  in parallel</a>
+  is equal to the sum of the two separate capacitances.  (The 10m (10 milliohm) resistor
+is there to get around a problem with the simulator.)
+
+%endgroup
+
+%appsize 640 600
+%entry thevenin Thevenin's Theorem
+# why an AC source?  impedances??
+These circuits demonstrate <a href="http://en.wikipedia.org/wiki/Thevenin%27s_theorem">Th&eacute;venin's
+theorem</a>, which states that any combination of voltage sources, current sources, and resistors can
+be reduced to a single voltage source and a single resistor.  So, the scary-looking circuit on top can
+be reduced to the equivalent circuit on the bottom.
+
+%appsize 640 600
+%entry norton Norton's Theorem
+These circuits demonstrate <a href="http://en.wikipedia.org/wiki/Norton%27s_theorem">Norton's
+theorem</a>, which states that any combination of voltage sources, current sources, and resistors can
+be reduced to a single current source and a single resistor.  So, the scary-looking circuit on top can
+be reduced to the equivalent circuit on the bottom.
+
+%endgroup
+%group A/C Circuits
+%entry capac A/C Response of Capacitor
+This circuit shows the response of a capacitor when driven by alternating current.  Current (in yellow)
+and voltage (in green) across the capacitor are shown in the scope below the circuit.  Note
+that current leads voltage; when current peaks, the capacitor is just starting to be charged,
+and voltage is zero.  When voltage across the capacitor peaks, the current stops and begins to
+flow in the opposite direction.
+
+%entry inductac A/C Response of Inductor
+This circuit shows the response of an inductor when driven by alternating current.  Current (in yellow)
+and voltage (in green) across the inductor are shown in the scope below the circuit.  Note
+that current lags voltage; when current starts to flow, the inductor resists it and voltage
+across the inductor is at maximum.  As the cycle progresses, the inductor voltage goes
+to zero, allowing current to reach its peak value.
+
+%entry capmultcaps Caps of Various Capacitances
+Here are three circuits which are identical except for the size of the capacitors
+in them.  A larger capacitor (higher capacitance) can store more charge, so the current
+will be greater for a given voltage.  The capacitor on top is the largest, so the current
+flow is greatest in that circuit.
+
+%entry capmultfreq Caps w/ Various Frequencies
+Here are three circuits which are identical except for the frequency of the source.  Capacitors
+are able to "pass" higher frequencies more easily than lower ones.  The higher frequency of the
+bottom circuit results in a higher current.  This is because the voltage across a capacitor
+is proportional to the charge stored in it, and charge is the accumulation of current over time.  With
+a shorter A/C cycle, a higher current can flow for a shorter period of time and still result in the
+same peak charge (and thus the same peak voltage).
+
+%entry indmultind Inductors of Various Inductances
+Here are three circuits which are identical except for the size of the inductors
+in them.  A larger inductor (higher inductance) has more opposition to
+changes in current.  The inductor on top is the largest, so the current flow
+is smallest in that circuit; the AC source is constantly trying to
+change the current, and the large inductor is best at opposing those changes.
+
+%entry indmultfreq Inductors w/ Various Frequencies
+Here are three circuits which are identical except for the frequency of the source.
+Inductors are able to "pass" lower frequencies more easily than higher
+ones, because they oppose changes in current, and low frequency AC has
+more gradual changes, giving the inductor a chance to adjust.  The higher frequency of the
+bottom circuit results in a lower current.
+
+%entry impedance Impedances of Same Magnitude
+These three circuits have the same AC source driving three different
+<a href="http://en.wikipedia.org/wiki/Electrical_impedance">impedances</a>.  The
+impedance has the same magnitude in each case, but different phases.
+In the middle case, the impedance is purely resistive and has no
+<a href="http://en.wikipedia.org/wiki/Reactance">reactance</a>.  In
+the other two cases (with an inductor and a capacitor) there is some
+reactance present, so the phase of the current is different.  In all three
+cases, the peak value of the current is the same (25 mA).
+
+%appsize 640 550
+%entry res-series Series Resonance
+This example shows <a
+      href="http://hyperphysics.phy-astr.gsu.edu/hbase/electric/serres.html#c2">series
+      resonance</a></b><span style='font-weight:normal'>.  Three identical
+      <A href="e-lrc.html">RLC circuits</a> are being driven by three different frequencies.<span
+      style="mso-spacerun: yes">&nbsp; </span>The middle one is being driven at
+      the resonance frequency (shown in the lower right corner of the screen as
+      "res.f").<span style="mso-spacerun: yes">&nbsp; </span>The top one is
+      being driven at a slightly lower frequency, and the bottom one has a
+      slightly higher frequency.<span style="mso-spacerun: yes">&nbsp;
+      </span>The peak voltage in the middle circuit is very high because it is
+      resonating with the source.
+%entry res-par Parallel Resonance
+This example shows <a
+      href="http://hyperphysics.phy-astr.gsu.edu/hbase/electric/parres.html#c1">parallel
+      resonance</a></b><span style='font-weight:normal'>.  The three circuits
+      have the inductor, resistor, and capacitor in parallel instead of
+      series.<span style="mso-spacerun: yes">&nbsp; </span>In this case, the
+      middle circuit is being driven at resonance, which causes the current
+      there to be lower than in the other two cases (because the impedance of
+      the circuit is highest at resonance).
+%endgroup
+%group Passive Filters
+%entry filt-hipass High-Pass Filter (RC)
+This is a <a
+      href="http://hyperphysics.phy-astr.gsu.edu/hbase/electric/filcap.html">high-pass
+      filter</a> implemented using a resistor and a capacitor.  A
+      high-pass <a href="http://en.wikipedia.org/wiki/Electronic_filter">filter</a> passes
+higher frequencies and attenuates lower
+      frequencies.  The
+      input frequency keeps changing, sweeping up and down the
+      spectrum to demonstrate the change in response.
+The capacitor passes higher frequencies, causing the output voltage to
+      fluctuate more.  Lower frequencies are blocked, and there is
+      reduced current across the resistor, keeping the
+      output voltage closer to ground.
+<p>The breakpoint (-3 <a href="http://en.wikipedia.org/wiki/Decibel">dB</a> point) is
+shown at the lower right, as "f.3db".
+
+%filter filt-hipass-af High-Pass Filter response (RC)
+This is the same <a href="e-filt-hipass.html">high-pass filter</a>,
+showing the frequency response in
+<a href="http://en.wikipedia.org/wiki/Decibel">dB</a> for a range
+of frequencies.  You can click on the frequency response graph to see
+the circuit in operation at that particular frequency.
+
+%filter filt-lopass Low-Pass Filter (RC)
+This is a <a
+      href="http://hyperphysics.phy-astr.gsu.edu/hbase/electric/filcap2.html#c1">low-pass
+      filter</a> implemented using a resistor and a capacitor.  A
+      low-pass <a href="http://en.wikipedia.org/wiki/Electronic_filter">filter</a> passes
+lower frequencies and attenuates higher
+      frequencies.  The capacitor passes higher frequencies,
+causing the voltage across
+  it to be reduced and keeping the output voltage closer to
+  ground.  The capacitor blocks lower frequencies, causing
+      reduced current across the resistor and keeping the
+      output voltage closer to the input voltage.
+<p>
+Below the circuit is the frequency response in
+<a href="http://en.wikipedia.org/wiki/Decibel">dB</a> for a range
+of frequencies.  You can click on the frequency response graph to see
+the circuit in operation at that particular frequency.
+
+%filter filt-hipass-l High-Pass Filter (RL)
+This is a high-pass
+      filter implemented using a resistor and an inductor.
+The inductor passes lower frequencies, causing the voltage across
+  it to be reduced and keeping the output voltage closer to
+  ground.  The inductor blocks higher frequencies, causing
+      reduced current across the resistor and keeping the
+      output voltage closer to the input voltage.
+<p>
+Below the circuit is the frequency response in
+<a href="http://en.wikipedia.org/wiki/Decibel">dB</a> for a range
+of frequencies.  You can click on the frequency response graph to see
+the circuit in operation at that particular frequency.
+
+%filter filt-lopass-l Low-Pass Filter (RL)
+This is a low-pass
+      filter implemented using a resistor and an inductor.  The
+  inductor passes lower frequencies, causing the output voltage to
+      fluctuate more.  Higher frequencies are blocked, and there is
+      reduced current across the resistor, keeping the
+      output voltage closer to ground.
+<p>
+Below the circuit is the frequency response in
+<a href="http://en.wikipedia.org/wiki/Decibel">dB</a> for a range
+of frequencies.  You can click on the frequency response graph to see
+the circuit in operation at that particular frequency.
+
+%filter bandpass Band-Pass Filter
+This filter passes a range of frequencies
+close to the resonance frequency of the LC pair (shown at the lower
+right).  When it gets
+  close to the <a href="e-res-par.html">resonance frequency</a>,
+the impedance
+of the LC pair increases, keeping the output closer to the input.
+You can click on the frequency response graph to see
+the circuit in operation at that particular frequency.
+
+%filter notch Notch Filter
+Also known as a band-stop filter, this one attenuates a range of frequencies
+close to the resonance frequency of the LC pair (shown at the lower right).
+
+%filter twint Twin-T Filter
+This filter does a very good job of
+filtering out 60 Hz signals.
+
+%appsize 640 600
+%entry crossover Crossover
+This is a series of three filters which direct three
+  frequency ranges to appropriate speakers.  The filter on top is a
+  low-pass filter, the middle one selects mid-range, and the filter on
+  the bottom is a high-pass.
+
+%endgroup
+
+%group Other Passive Circuits
+%appsize 740 450
+%entry 3way 3-Way Light Switches
+This demonstrates how a 3-way light switch is wired.  This allows a
+  light to be turned on and off from two locations.  Click on any of the
+switches to toggle the light.
+
+%appsize 740 450
+%entry 4way 3- and 4-Way Light Switches
+This demonstrates how to wire light switches so that the
+  light can be turned on and off from three locations.  Click on any
+  of the switches to toggle the light.
+
+%entry diff Differentiator
+This shows that a capacitor can act as a differentiator, by tracking
+changes in the input signal.  Here, when the input voltage
+suddenly increases, the output is a positive spike.  When the input decreases,
+the output is a negative spike.
+
+%entry wheatstone Wheatstone Bridge
+This shows a <a href="http://en.wikipedia.org/wiki/Wheatstone_bridge">Wheatstone
+Bridge</a>, a circuit that can be used to measure resistance.  Here,
+the bridge is balanced, so there is no current flowing in the central
+  wire.  Typically, one of the resistances is unknown, and the other
+  resistances are adjusted until the bridge is balanced.  The unknown
+  resistance can then be calculated from the others.
+
+%entry lrc-critical Critically Damped RLC
+This shows an RLC circuit that
+  is <a
+	href="http://en.wikipedia.org/wiki/Critical_damping#Critical_damping">critically
+    damped</a>, which means that the resistance is selected so that it
+  will stop oscillating as quickly as possible.
+
+%appsize 640 550
+%entry currentsrcelm Current Source
+This shows
+  a <a href="http://en.wikipedia.org/wiki/Current_source">current
+    source</a>, a device that provides whatever voltage is required to
+  keep a constant amount of current flowing.  Current sources can be
+  built using <a href="e-currentsrc.html">transistors</a>.
+
+%group Transformers
+%entry transformer Transformer
+This shows a simple <a href="http://en.wikipedia.org/wiki/Transformer">transformer</a>
+circuit.  A transformer is a device used to transfer electrical energy
+  from one circuit to another using two coils that are coupled inductively.
+  Current in one coil induces a current in the opposite direction in
+  the other coil.
+
+# show ratio better
+%entry transformerup Step-Up Transformer
+Here we have a transformer with 10 times as many windings in the
+  secondary (on the right) than in the primary (on the left).  As a
+  result, the voltage in the secondary is 10 times the primary
+  voltage.  (It's not exactly 100V because of resistance in the primary
+  and imperfect coupling between the two windings.)
+<p>
+If the secondary
+were shorted (the resistor replaced with a wire), the primary current
+would be much greater, and the secondary current would be 1/10th of the primary current.
+
+%entry transformerdown Step-Down Transformer
+Here we have a transformer with 10 times as many windings in the
+  primary (on the right) than in the secondary (on the left).  As a
+  result, the voltage in secondary is 1/10th the primary
+  voltage.  (It's not exactly 12V because of resistance in the primary
+  and imperfect coupling between the two windings.)
+<p>
+If the secondary
+were shorted (the resistor replaced with a wire), the primary current
+would be much greater, and the secondary current would be 10 times the primary current.
+
+%appsize 800 550
+%entry longdist Long Distance Power Transmission
+Here we have an example of
+<a href="http://en.wikipedia.org/wiki/Electric_power_transmission">long-distance
+power transmission</a>, showing the value of using high voltages.  The
+generator at left generates 120 V, and a step-up transformer converts
+it to about 113 kilovolts.  This greatly reduces the current, and
+thereby the resistance losses, over the transmission wires (represented by the
+500 ohm resistors).  A step-down transformer brings the voltage down
+to about 114 V for the load at right.  The graph on the lower left shows
+the power transmitted to the load.
+<p>
+For comparison, the same setup without transformers is shown at the
+bottom.  The resistance losses are much higher, and the transmitted
+power (shown at the lower right) is much lower.  (Although the power
+delivered by the source is much lower as well; but if you compare the
+power delivered the source to the power consumed by the load, the
+circuit on top is far more efficient than the circuit on the bottom.)
+
+%entry transformerdc Transformer w/ DC
+An ideal transformer (with sufficiently large inductance and
+  sufficiently low resistance) can pass DC, but real transformers are not ideal
+  and only work with AC.  This transformer passes DC at first, but
+after a short time, the DC voltage fades due to resistance in the primary and the
+finite inductance of the transformer coils.
+
+%endgroup
+
+%entry inductkick Inductive Kickback
+In this circuit, we have a switch that
+controls the supply of current to an inductor.<span style="mso-spacerun:
+      yes">&nbsp; </span>An inductor resists any changes in current.<span
+      style="mso-spacerun: yes">&nbsp; </span>If you open the switch, the
+      inductor tries to maintain the same current; it does this by charging the
+      capacitance between the contacts of the switch.<span style="mso-spacerun:
+      yes">&nbsp; </span>(Any two wires in close proximity have some parasitic
+      capacitance between them.)<span style="mso-spacerun: yes">&nbsp;
+      </span>There is a small capacitor (much larger than the actual value)
+      across the switch terminals to simulate this.<span style="mso-spacerun:
+      yes">&nbsp; </span>When you open the switch, the voltage goes very high;
+      in real life, this would cause arcing.</span><b><o:p></o:p></b></li>
+
+%entry inductkick-snub Blocking Inductive Kickback
+This shows how inductive
+      kickback can be blocked with a "snubber" circuit.
+
+%entry powerfactor1 Power Factor
+This circuit shows an
+inductor being driven by an AC voltage.<span style="mso-spacerun:
+      yes">&nbsp; </span>The colors indicate power consumption; red means that
+      a component is consuming power, and green means that the component is
+      contributing power.<span style="mso-spacerun: yes">&nbsp; </span>The left
+      side of the circuit represents the power company's side, and the right side
+      represents a factory (with a large induction motor).<br>
+      <br>
+      The highly inductive load is causing the power company to work a lot
+      harder than normal for a given amount of power delivered.</span><b><span
+      style="mso-spacerun: yes">&nbsp; </span></b><span style='font-weight:
+      normal'>The graph on the left indicates the power lost in the power
+      company's equipment (the resistor at top left).<span style="mso-spacerun:
+      yes">&nbsp; </span>The graph in the middle is the power delivered to the
+      factory.<span style="mso-spacerun: yes">&nbsp; </span>The graph on the
+      right is the power delivered to the inductor (and then returned, causing
+      the time average of power delivered to be zero).<br>
+      <br>
+      Even though a peak power of 40 mW is being delivered to the factory, 200
+      mW is being dissipated in the power company's wires.  This can
+      happen whenever <a href="http://hyperphysics.phy-astr.gsu.edu/hbase/electric/powfac.html">power
+      factor</a> is less than 1, and power companies usually charge
+      extra when this happens.
+
+%entry powerfactor2 Power Factor Correction
+This circuit shows <a href="http://openbookproject.net/electricCircuits/AC/AC_11.html">power
+  factor correction</a>; a
+  capacitor has been added to the circuit, causing far less energy to be
+  wasted in the power company's wires (aside from an initial spike to
+  charge the capacitor).
+
+%appsize 640 550
+%entry ladder LC Ladder
+This
+circuit is a simple model of a transmission line.<span style="mso-spacerun:
+yes">&nbsp; </span>A pulse propagates down the length of the ladder like a
+wave.<span style="mso-spacerun: yes">&nbsp; </span>The resistor at the end has
+a value equal to the characteristic impedance of the ladder (determined by the
+ratio of L to C), which causes the wave to be absorbed.<span
+style="mso-spacerun: yes">&nbsp; </span>A larger resistance or an open circuit
+will cause the wave to be reflected; a smaller resistance or a short will cause
+the wave to be reflected negatively.</span><b><span style="mso-spacerun:
+yes">&nbsp; </span></b><span style='font-weight:normal'>See the Feynman
+Lectures 22-6, 7.</span><b><o:p></o:p></b></p>
+
+
+%appsize 800 600
+%entry phaseseq Phase-Sequence Network
+This circuit generates a
+series of sine waves with a phase difference of 90°.
+
+%endgroup
+%group Diodes
+%entry diodevar Diode
+This is a simple demonstration of a <a
+href="http://en.wikipedia.org/wiki/Diode">diode</a>.
+With a resistor, current and voltage are proportional (by Ohm's Law).  With a
+diode, current and voltage have an exponential relationship.
+<p>
+Current flows from the supply voltage through the diode to ground.
+The supply voltage can be
+controlled using the "Voltage" slider to the right.  Basically no
+current will slow if the supply is negative (if the diode is
+reverse-biased).  If the diode is forward-based, very little
+current flows if the supply is less than 0.6V.  As the voltage
+increases beyond that, the current increases exponentially.
+
+%entry diodecurve Diode I/V Curve
+This example shows the I/V curve of a <a href="http://en.wikipedia.org/wiki/Diode">diode</a>.  With a resistor, I
+(current) and V (voltage) are proportional (by Ohm's Law).  With a
+diode, I and V have an exponential relationship.  At the lower left, voltage
+is shown in green, and current in yellow.  At the lower right is a
+graph of current versus voltage (the I/V curve).
+
+%entry rectify Half-Wave Rectifier
+This circuit uses a <a href="http://en.wikipedia.org/wiki/Diode">diode</a>,
+a device that conducts current in only one
+direction.  It takes AC input and
+"rectifies" it so that the negative portion of the output is removed.
+
+%entry fullrect Full-Wave Rectifier
+This circuit uses four diodes in a bridge configuration to
+<a href="http://en.wikipedia.org/wiki/Rectifier">rectify</a> both halves
+of the input sine wave.
+
+%entry fullrectf Full-Wave Rectifier w/ Filter
+This circuit converts AC to DC using a full-wave
+<a href="http://en.wikipedia.org/wiki/Rectifier">rectifier</a> and a
+capacitor to filter the output.
+
+%entry diodelimit Diode Limiter
+A simple circuit that uses two diodes to prevent the output from swinging
+more than 700 mV or so (the "diode drop").
+
+%group Zener Diodes
+%entry zeneriv Zener I/V Curve
+This circuit shows a <a href="http://en.wikipedia.org/wiki/Zener_diode">Zener diode</a>,
+a diode that allows current flow in the reverse direction as well as forward.  Here, the graph
+at lower left shows voltage plotted versus current.  Current flows in the forward direction at
+about 800 mV, and in the reverse direction at about -5.6 V.
+
+%entry zenerref Zener Voltage Reference
+This circuit shows a <a href="http://en.wikipedia.org/wiki/Zener_diode">Zener diode</a>
+used as a <a href="http://en.wikipedia.org/wiki/Voltage_reference">voltage reference</a>.
+The Zener is reverse-biased, preventing the output voltage from exceeding the Zener
+voltage (5.6 V).
+
+%entry zenerreffollow Zener Voltage Reference w/ Follower
+This circuit shows a <a href="http://en.wikipedia.org/wiki/Zener_diode">Zener diode</a>
+used as a <a href="http://en.wikipedia.org/wiki/Voltage_reference">voltage reference</a>.
+A <a href="e-follower.html">follower</a> has been added, reducing the current (and power
+dissipation) on the Zener, and allowing a higher output current.
+
+%endgroup
+
+%entry dcrestoration DC Restoration
+This circuit uses a diode to take an AC input signal and shift it so
+that it is (mostly) positive voltage.
+
+%entry inductkick-block Blocking Inductive Kickback
+This shows how <a href="e-inductkick.html">inductive
+      kickback</a> can be blocked with a diode.
+
+%entry spikegen Spike Generator
+This circuit uses a <a href="e-diff.html">differentiator</a> and a
+diode to generate positive voltage spikes.
+
+%group Voltage Multipliers
+%entry voltdouble Voltage Doubler
+This circuit uses some diodes and capacitors to generate 28 V from an
+15 V input signal.  The current from the input flows through the upper diode
+in one direction, charging the upper capacitor; the diode prevents the capacitor
+from being discharged when the input signal goes negative.  The bottom diode/capacitor
+pair works the same way for the negative portion of the input cycle.
+
+%entry volttriple Voltage Tripler
+This circuit uses some diodes and capacitors to generate 42 V from an
+15 V input signal.
+
+%entry voltquad Voltage Quadrupler
+This circuit uses some diodes and capacitors to generate 57 V from an
+15 V input signal.
+
+%endgroup
+%entry amdetect AM Detector
+This is a "<a
+      href="http://hyperphysics.phy-astr.gsu.edu/hbase/electronic/amfmdet.html#c1">crystal
+      radio</a>",
+an AM radio receiver with no amplifier.<span style="mso-spacerun:
+      yes">&nbsp; </span>The raw antenna feed is shown in the first scope slot
+      in the lower left.<span style="mso-spacerun: yes">&nbsp; </span>The
+      inductor and the capacitor C1 are tuned to 3 kHz, the frequency shown in
+      the lower right as "res.f".<span style="mso-spacerun: yes">&nbsp;
+      </span>This picks up the carrier wave shown in the middle scope
+      slot.<span style="mso-spacerun: yes">&nbsp; </span>A diode is used to
+      rectify this, and the C2 capacitor smoothes it out to generate
+      the broadcast
+      signal in the last scope slot (which is simply a 12 Hz sine wave in this
+      example).<span style="mso-spacerun: yes">&nbsp; </span>By experimenting
+      with the value of C1's capacitance, you can pick up two other "stations"
+      at 2.71 kHz and 2.43 kHz.
+
+%entry diodeclip Waveform Clipper
+This circuit uses a diode to clip the top of an input
+<a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a>.  Above 5.7 V, current flows through the diode and resistor and
+reduces the output voltage proportionally.
+
+%appsize 800 450
+%entry sinediode Triangle-to-Sine Converter
+This circuit uses a series of diodes to clip the top of an input
+<a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a> so that it looks more like a sine wave.  Like the <a href="e-diodeclip.html">last
+example</a>, each diode clips the top of the input waveform.  The diodes are paired to
+clip both the negative and positive portions of the wave, and multiple pairs are used
+to better approximate a sine wave.  A long voltage divider selects
+the clipping voltages.
+
+%endgroup
+
+%group Op-Amps
+%appsize 640 400
+%entry opamp Op-Amp
+This is a simple demonstration of an
+<a
+   href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>.
+It has two inputs, which you can control using the sliders on the
+right.  The op-amp greatly amplifies the difference between the two
+inputs, and outputs the result.  The output voltage cannot swing
+beyond the op-amp's high and low supply voltages (+15V and -15V in
+this case).  The wires providing the supply voltage are not shown;
+instead, the high and low output voltage can be specified using the
+right-mouse Edit menu.
+
+%appsize 640 400
+%entry opampfeedback Op-Amp Feedback
+This is a simple demonstration of negative feedback using an
+<a
+   href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>.
+You can control the + input using the slider on the
+right.  Since the op-amp's output is fed back into the &ndash; input,
+it attempts to keep its output at the same level as the + input.
+
+%group Amplifiers
+%entry amp-invert Inverting Amplifier
+This circuit inverts and amplifies the input, multiplying the voltage by -3, using an
+<a
+   href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>.
+   When connected in a negative feedback configuration,
+the op-amp attempts to keep its two inputs at the same voltage.
+   One is at ground, so for the other one to be at ground, there must
+   be a voltage drop across the 1k resistor equal to the input
+   voltage.  The 3k resistor has the same current across it, so the
+voltage drop must be 3 times as large, by
+<a href="http://en.wikipedia.org/wiki/Ohm's_law">Ohm's Law</a>, making
+the output equal to -3 times the input voltage.
+
+%entry amp-noninvert Noninverting Amplifier
+This circuit amplifies the input without inverting it, multiplying the voltage by 3, using an
+<a
+   href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>.
+   The op-amp attempts to keep its two inputs at the same voltage.
+   One is at the input voltage, so for the other one to be the same, there must
+   be a voltage drop across the 1k ohm resistor equal to the input
+   voltage.  The 2k ohm resistor has the same current across it so the
+voltage drop must be twice as large, by
+<a href="http://en.wikipedia.org/wiki/Ohm's_law">Ohm's Law</a>.  So the
+output voltage is equal to the input plus 2x the input, or a total of
+3x the input.
+
+%entry amp-follower Follower
+This is
+a voltage follower or <a href="http://en.wikipedia.org/wiki/Buffer_amplifier">buffer
+amplifier</a> circuit, where the output is simply equal to the input.
+The advantage of this circuit is that the op-amp can provide current
+and power gain; the op-amp draws almost no current from the input.  It
+provides low <a href="http://en.wikipedia.org/wiki/Output_impedance">output
+  impedance</a> to any circuit using the output of the follower,
+meaning that the output will not drop under load.  The load is a 1k
+resistor in this case; the op-amp provides all the current needed
+to drive the load, without requiring any current from the input.
+
+%entry amp-diff Differential Amplifier
+This circuit outputs the difference in voltage between two input
+signals.  In this case, the first input is a 60 Hz signal, and the
+second input is a 60 Hz signal with 120 Hz <a href="http://en.wikipedia.org/wiki/Square_wave">square wave</a> added in.  (In
+this simulation, the two signals are added simply by connecting the two
+sources in series, which is convenient but not realistic.)
+<p>
+The second input signal is
+driving two resistors, which act as a voltage divider, and the + input
+of the op-amp is connected between them, where the voltage is equal to
+half the second input signal.  The <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+attempts to keep its &ndash; input at the same voltage as the + input.  The two
+resistors on top act as a voltage divider, making the &ndash; input
+halfway between the first input signal and the op-amp output.
+<p>
+If V<sub>+</sub> = 1/2 In<sub>2</sub> = V<sub>&ndash;</sub> = 1/2
+(In<sub>1</sub> + output), then the output = In<sub>2</sub> -
+In<sub>1</sub>, or the difference between the two inputs.
+
+%entry amp-sum Summing Amplifier
+This circuit outputs the (inverted) sum of the voltages of two input
+signals.  In this case, the first input is a 200 Hz sine wave, and the
+second input is a 20 Hz <a href="http://en.wikipedia.org/wiki/Square_wave">square wave</a>.
+<p>
+The <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+attempts to keep its &ndash; input at the same voltage as the + input
+(which is at ground).  So, both input signals are driving 1k
+resistors whose other end is at ground.  The current across the third resistor
+is the sum of the two currents,
+so the voltage drop must be equal to the sum of the two voltage drops,
+which is the (negative) sum of the input voltages.
+
+%appsize 800 550
+%entry logconvert Log Amplifier
+This circuit outputs the negative <a href="http://en.wikipedia.org/wiki/Logarithm">log</a>
+of the input.  The first op-amp attempts to keep its &ndash; input at
+ground, which means the current across the 1k resistor must be
+proportional to the input voltage.  This current goes across a
+transistor, so the op-amp must keep its output voltage at a level which
+satisfies
+the <a
+       href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor#Ebers.E2.80.93Moll_model">Ebers-Moll equations</a>,
+which means that e<sup>V<sub>out</sub></sup> is proportional to the input
+current.  This means that output voltage must be proportional to the log of the
+input current (and thus the input voltage).
+<p>
+The combination of the second transistor and the current source
+adjusts the output voltage upward by a fixed amount, and the second op-amp
+amplifies it 16x.
+
+%entry classd Class-D Amplifier
+This is a Class D
+or <a
+      href="http://en.wikipedia.org/wiki/Switching_amplifier">switching amplifier</a>
+circuit.  It amplifies the 30 Hz signal to the upper left.  First, it compares
+the input to a high-frequency <a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a>, using a
+<a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+as a comparator.  It uses the output of the comparators to drive two
+<a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>s which bring their
+output to +15 V if the output is higher than the triangle wave, or -15
+V if it's lower.  Since the triangle wave sweeps up and down at high
+frequency, we get a series of spikes, which are higher on average when
+the input is higher.  An LC filter
+smoothes out the spikes to generate the amplified output.
+
+%endgroup
+
+%entry amp-rect Half-Wave Rectifier (inverting)
+This is an inverting
+<a href="http://en.wikipedia.org/wiki/Rectifier">half-wave rectifier</a>,
+superior to the simple <a href="e-rectify.html">diode version</a> because
+there is no 700 mV diode drop.  Even though the input signal only
+swings 500 mV, it can still be rectified.
+<p>
+The <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+attempts to keep its &ndash; input at the same voltage as the + input
+(which is at ground).
+When the input signal is positive, the op-amp output goes negative to
+keep the &ndash; input at ground.  No current flows through the upper
+resistor or diode, so the output of the circuit is at ground.  When the input signal
+is negative, the op-amp output goes positive, and current flows
+through the upper resistor and diode to bring the &ndash; input to
+ground.  The two 10k resistors act as a voltage divider, with one end
+at the input, the other at the output, and the middle at ground, so
+the output must be the negative of the input.
+
+%entry amp-fullrect Full-Wave Rectifier
+This is a
+<a href="http://en.wikipedia.org/wiki/Rectifier">full-wave rectifier</a>,
+superior to the simple <a href="e-fullrect.html">diode version</a> because
+there is no 700 mV diode drop.
+<p>
+The lower left <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+attempts to keep its &ndash; input at the same voltage as the + input
+(which is at ground).  When the input signal is negative, the op-amp output goes
+positive to keep the &ndash; input at ground.  The 500 ohm resistor
+has no current flowing through it, because both ends are at ground,
+so it can be ignored.  The second op-amp
+and two 1k resistors act
+as a unity-gain <A href="e-amp-invert.html">inverting amplifier</a> to
+make the output equal to the
+input, only positive.
+<p>
+When the input signal is positive, both op-amps attempt to keep their &ndash;
+input at ground.  In order to do this, all four resistors on the left must have a
+voltage drop equal to the input signal.  The 500 ohm resistor must have
+twice as much current flowing through it as the 1k resistor to
+its upper left (because it has the same voltage drop but half the
+resistance), so the upper right resistor must make up the difference.
+This requires the circuit's output to be at the same level as the input
+signal, with the same polarity.
+<p>
+So the output voltage is always positive but has the same
+magnitude as the input voltage.
+
+%appsize 740 450
+%entry peak-detect Peak Detector
+This circuit outputs the peak voltage of the input.  The capacitor
+stores the current peak voltage.  If the input voltage is larger, the
+op-amp output goes positive until the capacitor is charged up to the
+new peak value.  If the input voltage is smaller, the diode keeps the
+capacitor from being discharged.  The second op-amp acts as a
+<a href="http://en.wikipedia.org/wiki/Buffer_amplifier">buffer</a>.
+<p>
+Click the reset switch to discharge the capacitor and reset the peak
+value to zero.
+
+%entry amp-integ Integrator (inverting)
+This circuit calculates the integral of the input, meaning that the
+output voltage changes at a rate proportional to the
+input voltage (but in the opposite direction).
+The <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+attempts to keep its &ndash; input at the same voltage as the + input
+(which is at ground).  This requires it to drain an amount of current
+proportional to the input voltage (V / 1000 ohms).  This current goes
+through the capacitor, whose voltage is proportional to the integral
+of the current flow through it.
+
+%entry amp-dfdx Differentiator (inverting)
+This circuit calculates the derivative of the input, meaning that the
+output voltage is proportional to the (negative) rate of change of the input voltage.
+<p>
+The voltage across the capacitor is proportional
+to the charge stored in it (the integral of the current).  The <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+attempts to keep its &ndash; input at the same voltage as the + input
+(which is at ground), so the voltage drop across the capacitor must always
+be equal to the input voltage.  This requires the op-amp to have a negative
+voltage when the input voltage is rising (to drain the capacitor to compensate),
+and a positive voltage when the input voltage is falling.  If the
+input voltage changes too fast, the op-amp will hit its upper or lower
+limit and so it won't be able to keep the &ndash; input at ground all
+the time.
+
+%entry amp-schmitt Schmitt Trigger
+This circuit is
+a <a href="http://en.wikipedia.org/wiki/Schmitt_trigger">Schmitt
+    Trigger</a>, a type of comparator.  It measures the input to see
+if it is above or below a certain threshold.  The threshold varies to
+make it less likely that the output will switch rapidly back and forth
+due to a noisy input near the threshold.
+<p>
+The input is a noisy 40 Hz sine wave, shown in the first scope.  The
+threshold is shown in the second scope.  The third scope is a graph of
+the output versus input.  Note that the threshold goes down whenever
+the input rises above it, and vice versa.
+<p>
+The two 10k resistors form a voltage divider that put the threshold voltage
+(the + input of the op-amp) at 5 V.  But, the output of the op-amp is also connected
+to the threshold input through a 100k resistor.  This causes the
+threshold to be raised or lowered slightly depending on the op-amp output.
+
+%group Oscillators
+%entry relaxosc Relaxation Oscillator
+This circuit is
+an <a
+      href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>
+that generates a <a href="http://en.wikipedia.org/wiki/Square_wave">square wave</a>.  The <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+starts with its two inputs in an unknown state; let's say it starts
+with + slightly higher than &ndash;.  The op-amp greatly amplifies
+this difference, bringing its output to the op-amp's
+positive power supply voltage, its maximum output (15 V in this
+case).  The two 100k resistors act as a voltage divider which put the +
+input at half the output voltage, or 7.5 V.  The &ndash; input is at
+ground, lower than the + input, so the op-amp output stays at 15 V.
+<p>
+Current flows from the op-amp output to ground through the capacitor,
+charging it.  As soon as it charges to slightly more than 7.5 V, the
+&ndash; input is now higher than the +, and so the output flips to -15
+V.  This brings the + input to -7.5 V.
+<p>
+Now current flows in the other direction, discharging the capacitor
+and reversing its polarity until it reaches -7.5 V.  Then the cycle repeats.
+<p>
+To hear the waveform, increase the simulation speed and press the <b>Play</b> button.
+
+%appsize 700 450
+%entry triangle Triangle Wave Generator
+This circuit is
+an <a
+      href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>
+that generates a <a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a>.
+<p>
+The second half of the circuit is an inverting
+<a href="e-amp-integ.html">integrator</a>.  The first <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+starts with its two inputs in an unknown state; let's say it starts
+with + slightly higher than &ndash; (which is at ground).  The op-amp greatly amplifies
+this difference, bringing its output to the op-amp's
+positive power supply voltage, its maximum output (15 V in this
+case).  With this positive input, the integrator's output falls at a
+constant rate.
+<p>
+The 10k and 4k resistors act as a voltage divider which put the
+first op-amp's + input 4/14ths of the way from the second op-amp's output to the first
+op-amp's output.  When this input reaches ground, then the first op-amp's
+output switches polarity, and the integrator switches direction,
+forming the other half of the triangle.  When the first op-amp
+switches polarity again, a new cycle begins.
+<p>
+To hear the waveform, increase the simulation speed and press the <b>Play</b> button.
+
+%entry sawtooth Sawtooth Wave Generator
+This circuit is
+an <a
+      href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>
+that generates a <a href="http://en.wikipedia.org/wiki/Sawtooth_wave">sawtooth wave</a>.  It's basically the same circuit as
+the <a href="e-triangle.html">triangle wave oscillator</a>, except
+that the resistor in series with the capacitor has been replaced by
+two resistors, each paired with a diode going in opposite directions.
+For the first half of the cycle, the capacitor charges through a 40k
+resistor, and for the other half, it quickly discharges through a
+5k resistor.
+<p>
+To hear the waveform, increase the simulation speed and press the <b>Play</b> button.
+
+%appsize 700 450
+%entry sine Sine Wave Generator
+This circuit generates a <A href="http://en.wikipedia.org/wiki/Sine_wave">sine wave</a>
+and a cosine wave.  It combines two
+<a href="e-amp-integ.html">integrators</a>.  Since the integral of a
+sine is a negative cosine, and the integral of a cosine is a sine, we
+can generate both waves by feeding the output of each integrator into
+the input of the other.
+<p>
+To hear the waveform, increase the simulation speed and press the <b>Play</b> button.
+
+%appsize 750 500
+%entry vco Voltage-Controlled Oscillator
+This circuit is a voltage-controlled oscillator, which is an oscillator whose
+frequency is determined by a control voltage.  A 10 Hz sawtooth oscillator
+provides the control voltage in this case; this causes the frequency to rise slowly
+until it hits a maximum and then falls back to the starting frequency.
+<p>
+The first op-amp is an <a href="e-amp-integ.html">integrator</a>.  A voltage
+divider puts the + input at half the control voltage.  The op-amp attempts to keep
+its &ndash; input at the same voltage, which requires a current flow across the
+100k to ensure that its voltage drop is half the control voltage.
+<p>
+When the <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a> at the bottom is on, the current from the 100k
+goes through the MOSFET.  Since
+the 49.9k resistor has the same voltage drop as the 100k but half the resistance,
+it must have twice as much current flowing through it.  The additional
+current comes from the
+capacitor, charging it, so the first op-amp must provide a steadily rising output
+voltage to source this current.
+<p>
+When the MOSFET at the bottom is off, the current from the 100k goes through the
+capacitor, discharging it, so a steadily falling output voltage is needed from the
+first op-amp.  The third scope shows the output voltage; it looks like a <a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a>.
+<p>
+The second op-amp is a <a href="e-amp-schmitt.html">Schmitt trigger</a>.  It takes
+the triangle wave as input.  When the
+input voltage rises above the threshold of 3.33 V, it outputs 5 V and the
+threshold voltage falls to 1.67 V.  When the input voltage falls below that,
+the output goes to 0 V and the threshold moves back up.  The output is a square
+wave.  It's connected to the MOSFET, causing the integrator to raise or lower its
+output voltage as needed.
+<p>
+To hear the waveform, increase the simulation speed and press the <b>Play</b> button.
+
+%appsize 700 450
+%entry phaseshiftosc Phase-Shift Oscillator
+This circuit is a <a href="http://en.wikipedia.org/wiki/Phase-shift_oscillator">phase-shift
+oscillator</a>.  The set of three capacitors and two resistors form a
+filter that shifts their input by 180 degrees at the oscillation
+frequency.  The output of this filter goes into an inverting
+amplifier, and the output of this amplifier goes back into the filter, providing
+positive feedback at the oscillation frequency.
+
+%filter phaseoscfilt Phase-Shift Oscillator Filter
+This shows the filter from the <a href="e-phaseshiftosc.html">phase-shift
+oscillator</a> showing
+the 180 degree shift at the oscillation frequency (about 130 Hz).
+
+%endgroup
+%entry nic-r Negative Impedance Converter
+The circuit on the left converts a positive impedance to a negative impedance.
+So, for example, instead of Ohm's Law (E=IR) it causes a resistor to
+obey E=-IR.  The circuit on the right shows a positive impedance (a 150 ohm resistor)
+for comparison.
+<p>
+The <a
+href="http://en.wikipedia.org/wiki/Operational_amplifier">op-amp</a>
+attempts to keep its &ndash; input at the same voltage as the + input,
+which is connected to the input signal.  So the impedance being transformed
+(a 150 ohm resistor) responds as if it were connected directly to the input signal.  Whatever
+current it needs is sourced by the op-amp and flows through the bottom 100 ohm resistor.
+<p>
+Since the + input is at the same voltage as the &ndash; input, the current and
+voltage drop across the top 100 ohm resistor must be the same as the bottom one.  As a result,
+when
+the input voltage is positive, current is flowing into the input rather than out of it.
+The input current is the same as the current through the impedance, but in the
+opposite direction.
+
+%entry gyrator Gyrator
+The circuit on top uses a <a href="http://en.wikipedia.org/wiki/Gyrator">gyrator</a> to simulate
+an inductor.  Inductors can be bulky, heavy, and expensive,
+so it is often valuable to replace them with cheaper components.  The circuit being simulated
+is on the bottom.
+<p>
+The capacitor passes high frequencies (and sudden changes), causing the + input of the op-amp to be closer to the
+input signal.  (Because of the large (20k) resistor, there isn't much current through the
+capacitor, though.)  The op-amp keeps the &ndash; input at the same level as +, causing
+less current to pass through the 1k resistor, because the voltage is nearly the same
+as the input.  The circuit blocks high frequencies, like an inductor.
+<p>
+The capacitor blocks low frequencies (and steady voltages), causing the + input of the op-amp to be closer to ground.
+The op-amp keeps the &ndash; input at the same level as +, causing
+more current to pass through the 1k resistor to ground; it passes low frequencies, like an
+inductor.
+
+%appsize 640 550
+%entry capmult Capacitance Multiplier
+The circuit on top uses an op-amp and a small capacitor to simulate a
+much larger capacitor.  It simulates the circuit on the bottom; the
+resistor R2 is the same size as the resistor in the circuit being
+simulated (R3), but the capacitor C1 is 100 times smaller than C2.
+<p>
+Current flows from the input source through R1 to the capacitor (C1).
+Since R1 is 100 times larger than R2, there is 1/100th the current
+through it into the capacitor.  For a given input voltage, the rate of
+change in voltage in C1 is the same as in C2, because C2 has 100 times the
+capacitance to make up for 1/100th the current.
+<p>
+So the voltages across the two capacitors are the same, but the currents
+are not.  The op-amp causes the &ndash; input to be held at the same voltage
+as the voltage across C1.  This means R2 has the same voltage across it as
+R3, and therefore the same current.
+
+%appsize 640 550
+%entry howland Howland Current Source
+This circuit shows a current source.  The current through the load
+is the same regardless of the position of the switch.
+<p>
+The op-amp attempts to keep the voltages at both terminals the same, so V<sub>&ndash;</sub> =
+V<sub>+</sub>.  Call V<sub>1</sub> the voltage across R<sub>1</sub>, and I<sub>1</sub> the current
+across R<sub>1</sub>.  Then V<sub>2</sub> = V<sub>4</sub>.  Since I<sub>1</sub> = I<sub>2</sub> and
+R<sub>1</sub> = R<sub>2</sub>, V<sub>1</sub> = V<sub>2</sub> = V<sub>4</sub>.
+<p>
+V<sub>&ndash;</sub> = V<sub>+</sub> = V<sub>1</sub> - 5V
+<p>
+I<sub>3</sub> = V<sub>+</sub>/R<sub>3</sub> = (V<sub>1</sub> - 5V)/R<sub>3</sub>.
+<p>
+I<sub>4</sub> = I<sub>3</sub> + I<sub>load</sub>.  
+<p>
+I<sub>4</sub> = V<sub>4</sub>/R<sub>4</sub> = V<sub>1</sub>/R<sub>3</sub>.
+<p>
+V<sub>1</sub>/R<sub>3</sub> = (V<sub>1</sub> - 5V)/R<sub>3</sub> + I<sub>load</sub>
+<p>
+I<sub>load</sub> = 5V / R<sub>3</sub> = 1.67 mA
+
+%entry itov Current-to-Voltage Converter
+This circuit converts an input current to a proportional amount of voltage.  Use the two
+switches to select an input current.  This current flows across a 1k resistor.  The op-amp
+outputs a voltage equal to the voltage drop across the resistor in order to
+ensure that the &ndash; terminal is at ground, which means that the output voltage
+is proportional to the resistor voltage (and therefore to the input current).
+
+%appsize 900 450
+%entry opamp-regulator Voltage Regulator
+This circuit takes a variable input voltage and outputs a stable voltage,
+regardless of the current required by the load.  A zener diode provides a
+voltage reference, keeping the + input of the op-amp about 6V above ground.
+The op-amp outputs whatever voltage is required to keep the &ndash; input
+also at 6V; a voltage divider ensures that the output voltage is 2 times the
+&ndash; input voltage, or 12V.
+<p>
+You can adjust the sliders at right to change the input current or load
+current; the 12V output voltage should not change.
+<p>
+Thanks to Eric Jorgensen for contributing this circuit.
+
+%endgroup
+
+%group MOSFETs
+%entry nmosfet n-MOSFET
+This is a simple model of a n-type <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>.  The source is at ground, and the
+gate and drain voltages can be controlled using the sliders at the right.
+<p>
+Basically no current flows if the gate voltage is below the threshold voltage
+(1.5 V).  When you raise it above that, current begins to flow.
+<p>
+When the gate and drain voltages are sufficiently high, the MOSFET is in saturation, and
+the current is constant regardless of the drain voltage.  If you lower the drain
+voltage enough relative to the gate, then the MOSFET is in linear mode, and the current
+is roughly linear to the drain voltage.  By sliding the drain voltage slider slowly
+back and forth, you should be able to see the boundary between the linear and
+saturation regions.  Try this with different settings for the gate voltage.
+
+%entry pmosfet p-MOSFET
+This is a simple model of a p-type <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>.  The source is at 5 V, and the
+gate and drain voltages can be controlled using the sliders at the right.
+<p>
+Basically no current flows unless the gate voltage is lower than the source
+voltage by at least 1.5 V.  (Threshold = -1.5 V)  So if you have the gate lower
+than 3.5 V, current flows; otherwise not.
+<p>
+When the gate and drain voltages are sufficiently low, the MOSFET is in saturation, and
+the current is constant regardless of the drain voltage.  If you raise the drain
+voltage enough relative to the gate, then the MOSFET is in linear mode, and the current
+is roughly linear to the source-drain voltage difference.  By sliding the
+drain voltage slider slowly
+back and forth, you should be able to see the boundary between the linear and
+saturation regions.  Try this with different settings for the gate voltage.
+
+%entry mosswitch Switch
+A simple switch circuit using a 
+<a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>.  When the switch is
+closed, the gate voltage is brought high enough relative to the source that
+current can flow.  The gate draws no current, but can control the flow of
+current across the source and drain.
+
+%entry mosfollower Source Follower
+This is
+a source follower or <a href="http://en.wikipedia.org/wiki/Buffer_amplifier">buffer
+amplifier</a> circuit
+using a
+<a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>.
+The output is simply equal to the input minus about 2.2V.
+The advantage of this circuit is that the MOSFET can provide current
+and power gain; the MOSFET draws no current from the input.  It
+provides low <a href="http://en.wikipedia.org/wiki/Output_impedance">output
+impedance</a> to any circuit using the output of the follower,
+meaning that the output will not drop under load.  Its output impedance is not
+as low as that of an <a href="e-follower.html">emitter follower</a> using a bipolar
+transistor (as you can verify by connecting a resistor from the output to -15V),
+but it has the advantage that the
+<a href="http://en.wikipedia.org/wiki/Input_impedance">input impedance</a> is
+infinite.
+<p>
+The <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a> is in saturation,
+so the current across it is determined by the gate-source voltage.  Since a current source
+keeps the current constant, the gate-source voltage is also constant.
+
+%entry moscurrentsrc Current Source
+This shows
+  a <a href="http://en.wikipedia.org/wiki/Current_source">current
+    source</a>, a device that absorbs a
+constant amount of current (22.5mA in this case), regardless of the position
+of the switch.  The <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a> is in saturation, so the current across it
+is determined by the gate-source voltage, which is constant.
+
+%entry moscurrentramp Current Ramp
+This circuit uses a <a href="e-moscurrentsrc.html">current source</a> to
+generate a voltage ramp whenever the switch is closed.
+
+%entry mosmirror Current Mirror
+This is a <a href="http://en.wikipedia.org/wiki/Current_mirror">current mirror</a>,
+a device that uses the current in one half of the circuit to control the current
+flow in the other half.  The current is the same in both halves.  The switch on
+the left changes the current flow in the left half, which is mirrored in the
+right half.  The switch on the right causes the resistor to be bypassed, but the
+current mirror ensures that the flow of current does not change.
+<p>
+If the left <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a> is in saturation mode, its current is determined only by the
+gate-source voltage.  The left MOSFET has its gate and drain tied together, so
+the drain voltage determines the current.  The right MOSFET has the same gate-source
+voltage, so the current must be the same, as long as it is in saturation mode.
+
+%entry mosfetamp Common-Source Amplifier
+This is a <a href="http://en.wikipedia.org/wiki/Common_source">common-source</a>
+amplifier, which amplifies the input voltage about 30 times.
+<p>
+The gain of this amplifier is determined partly the
+<a href="http://en.wikipedia.org/wiki/Transconductance">transconductance</a>
+of the 
+<a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>.  This depends on
+the bias point in the circuit;
+here it averages about 9 mA/V.  This means that a change in the gate voltage
+causes a change in the drain current that is 9 mA/V times the gate voltage
+change.
+<p>
+The drain current goes through a 4k ohm resistor.  The capacitor connected
+to the source is supposed to act as a short circuit at the input frequency,
+so it and the source resistor can be ignored.
+A change in input of 50 mV causes a change in drain voltage of 9 mA/V * 50 mV *
+4000 ohms, or about 1.8 V.  This means the predicted output gain is
+36.  Here it is less
+because the transconductance changes over the input cycle (the amplifier
+isn't quite linear), we are ignoring the output resistor, and the source
+capacitor isn't quite a short circuit like we supposed.
+
+%entry cmosinverter CMOS Inverter
+This is a <a href="http://en.wikipedia.org/wiki/CMOS">CMOS</a>
+<A href="http://en.wikipedia.org/wiki/Inverter_%28logic_gate%29">inverter</a>,
+a logic gate which converts a high input to low and low to high.
+Click on the input at left to change its state.  When the input is
+high, the n-<a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a> on the bottom switches on, pulling the output
+to ground.  The p-MOSFET on top switches off.  When the input is low, the
+gate-source voltage on the n-MOSFET is below its threshold, so it
+switches off, and the p-MOSFET switches on to pull the output high.
+
+%entry cmosinvertercap CMOS Inverter (w/capacitance)
+In the <a href="e-cmosinverter.html">previous example</a>, the inverter used no
+power at all.  This example shows a more realistic model of an inverter, with
+<a href="http://en.wikipedia.org/wiki/Parasitic_capacitance">parasitic capacitance</a>
+between the source/drain and gate.  Charging the capacitances takes current 
+whenever the gate changes state.  This takes time, and consumes power.
+
+%entry cmosinverterslow CMOS Inverter (slow transition)
+This is an inverter with a filter on the input to cause it to change more slowly.  It
+shows that there is a spike in current across the inverter when the input is in
+transition, causing power consumption whenever the gate changes state.
+
+%entry cmostransgate CMOS Transmission Gate
+This is a CMOS <a href="http://en.wikipedia.org/wiki/Transmission_gate">transmission
+gate</a>, which acts as a switch.  When the switch input is high, the 40 Hz signal
+can flow through the transmission gate.  When the switch input is low, it can't;
+the transmission gate acts as an open circuit.
+
+%entry mux CMOS Multiplexer
+This circuit uses two <a href="http://en.wikipedia.org/wiki/Transmission_gate">transmission
+gates</a> to form a <a href="http://en.wikipedia.org/wiki/Multiplexer">multiplexer</a>.
+It connects one of two inputs to the output, depending on the <b>select</b> input.
+
+%entry samplenhold Sample-and-Hold
+This example uses a <a href="http://en.wikipedia.org/wiki/Transmission_gate">transmission
+gate</a> to form a <a href="http://en.wikipedia.org/wiki/Sample_and_hold">sample
+and hold</a> circuit.  When the sample input is high, the output is the same as the
+input.  When the sample input is low, the output is held constant.
+
+%entry delayrc Delayed Buffer
+This example uses two <a href="e-cmosinverter.html">CMOS inverters</a> and a low-pass
+filter to form a delayed buffer.  Changes in the input appear on the output, delayed
+about 10 microseconds.
+
+%appsize 740 450
+%entry leadingedge Leading-Edge Detector
+This example uses four <a href="e-cmosinverter.html">CMOS inverters</a> (two buffers)
+and a high-pass
+filter to form a leading edge detector.  When the input makes a positive transition,
+the output goes high briefly and then goes back to low.
+
+%entry switchfilter Switchable Filter
+This example uses a <a href="e-mux.html">multiplexer</a> to create a filter with
+a selectable cutoff frequency.  The input at lower left controls the cutoff.
+
+%entry voltinvert Voltage Inverter
+This example uses four <a href="http://en.wikipedia.org/wiki/Transmission_gate">analog
+switches</a> (transmission gates) to invert the input voltage.  When the clock is
+high, the input voltage charges a capacitor.  When the clock is low, the voltage
+across this capacitor is used to discharge another capacitor, bringing the
+output voltage close to the negative input voltage.
+
+%entry invertamp Inverter Amplifier
+This example shows how a <a href="e-cmosinverter.html">CMOS inverter</a> can be used
+as an amplifier.  The inverter has a large (negative) gain when its input is
+biased to 2.5 V.  With
+the output connected to the input, this circuit amplifies its input 150x.
+
+%entry inv-osc Inverter Oscillator
+This example shows how two <a href="e-cmosinverter.html">CMOS inverters</a> can serve
+as an oscillator, using feedback.
+
+%group Logic
+%entry cmosnand CMOS NAND
+This example shows a <a href="http://en.wikipedia.org/wiki/CMOS">CMOS</a>
+<a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>.  The
+output is low whenever both inputs are high, and high otherwise.  Click on the inputs
+(on the left) to toggle their state.
+<p>
+The <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>s act as switches.  When
+both inputs are high, the n-MOSFETs switch on to connect the output to ground.  If either
+input is low, the path to ground is cut off, and one of the p-MOSFETs switch on
+to connect the output to +5V.
+
+%entry cmosnor CMOS NOR
+This example shows a <a href="http://en.wikipedia.org/wiki/CMOS">CMOS</a>
+<a href="http://en.wikipedia.org/wiki/NOR_gate">NOR gate</a>.  The
+output is low whenever one or both of the inputs is high,
+and high otherwise.  Click on the inputs
+(on the left) to toggle their state.
+<p>
+The <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>s act as switches.  When
+one of the inputs is high, the corresponding n-MOSFETs switches on to
+connect the output to ground.  If both
+inputs are low, the p-MOSFETs switch on to connect the output to +5V.
+
+%entry cmosxor CMOS XOR
+This example shows a <a href="http://en.wikipedia.org/wiki/CMOS">CMOS</a>
+<a href="http://en.wikipedia.org/wiki/XOR_gate">XOR gate</a>.  The
+output is high whenever exactly one of the inputs is high,
+and low otherwise.  Click on the inputs
+(on the left) to toggle their state.
+<p>
+When the first input is high, the two
+<a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>s on the left
+act as an inverter, inverting the second input.  The two MOSFETs on the right
+form a <a href="e-cmostransgate.html">transmission gate</a> which is closed when
+the first input is low, transmitting the second input to the output unchanged.
+
+%appsize 640 550
+%entry cmosff CMOS Flip-Flop
+This is a <a href="e-nandff.html">flip flop</a> implemented in
+<a href="http://en.wikipedia.org/wiki/CMOS">CMOS</a>.  It's just a
+<a href="e-nandff.html">flip flop implemented with NAND gates</a>, only the
+NAND gate implementation is shown in full.
+
+%appsize 740 450
+%entry cmosmsff CMOS Master-Slave Flip-Flop
+This is a <a href="e-masterslaveff.html">master-slave flip flop</a> implemented with
+<a href="http://en.wikipedia.org/wiki/CMOS">CMOS</a> inverters and transmission gates.
+When the clock is low, the flip-flop retains its state.  The first stage flip-flop,
+the master, consists of two inverters at the
+upper left which are connected in a positive feedback
+configuration so that their outputs do not
+change.  When the clock goes high, the D input is transmitted to the first stage,
+and the second stage (the slave) is connected in positive feedback to ensure
+that the output still does not change.  When the
+clock goes low again, the second stage is set to the same state as the first stage,
+changing the output.  So the output changes only when the clock has a negative
+transition.
+
+%entry 3-invert Ternary Logic Inverter
+This is an example of a <a
+      href="http://www.google.com/patents?vid=USPAT6133754">ternary logic</a> gate,
+implemented using 
+<a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>s that have
+the indicated
+<a href="http://en.wikipedia.org/wiki/Threshold_voltage">threshold voltages</a>.  This
+gate's input has three states: 0 (ground), 1 (2.5 V), and 2 (5 V).  This is an inverter;
+if the input is X, the output is 2-X.
+<p>
+When the input is 2, the n-MOSFET at lower right pulls the output to ground (the
+MOSFET switches on whenever the gate voltage is 3.25 V or above).  When
+the input is 0, this MOSFET switches off, and the p-MOSFET on top pulls the output
+to 5 V (the MOSFET switches on whenever the gate voltage is below 5 V-3.25 V, or
+1.75 V).  When the input is 1, both the MOSFETs on the right are off, but the two
+MOSFETs on the left switch on, pulling the output to 2.5 V.
+
+%endgroup
+%endgroup
+
+%group Transistors (Bipolar)
+%entry npn NPN Transistor (Bipolar)
+This is a demonstration of an NPN
+<a href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor">transistor</a>.  The emitter
+is at ground, and the base and collector voltages can be controlled using the sliders at right.
+Move the mouse over the transistor to see labels for the three terminals.
+<p>
+The base-emitter junction acts like a <a href="http://en.wikipedia.org/wiki/Diode">diode</a>.
+Little current flows into the base unless it is above about 0.6V.  Assuming the collector is at a
+higher voltage than the base, the collector-emitter current is 100 times the base current.
+So, this transistor has a beta (current gain) of 100.
+Moving the collector voltage higher or lower won't have any effect as long as it's higher
+than the base voltage.  This is forward active mode.
+<p>
+A transistor is often considered to be in saturation mode when the collector is lower than the
+base.  But it still acts like forward active mode unless the voltage difference, V<sub>bc</sub>,
+is on the order of a diode drop (.6 V).  If the base is at .7V and the collector is dropped
+to about .14V or lower, the base current will go up and the collector current will go down,
+so it will no longer be 100 times the base current.  This is saturation, where the transistor
+acts like a low-resistance switch, with a small voltage drop from the collector to
+the emitter.
+
+%entry pnp PNP Transistor (Bipolar)
+This is a demonstration of an PNP
+<a href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor">transistor</a>.  The emitter
+is at +2V, and the base and collector voltages can be controlled using the sliders at right.
+Move the mouse over the transistor to see labels for the three
+terminals.  Compare it to the <a href="e-npn.html">NPN</a> example.
+<p>
+The emitter-base junction acts like a <a
+href="http://en.wikipedia.org/wiki/Diode">diode</a>.
+Unlike an NPN transistor, current flows out of the base, not into it.
+Little current flows out of the base unless it is below about 1.4V (0.6V below the
+emitter).  Assuming the collector is at a
+lower voltage than the base, the emitter-collector current is 100 times the base current.
+So, this transistor has a beta (current gain) of 100.
+Moving the collector voltage higher or lower won't have any effect as long as it's lower
+than the base voltage.  This is forward active mode.
+<p>
+A transistor is often considered to be in saturation mode when the
+collector is higher than the
+base.  But it still acts like forward active mode unless the voltage difference, V<sub>cb</sub>,
+is on the order of a diode drop (.6 V).  If the base is at 1.3V and the collector is raised
+to about 1.86V or higher, the base current will go up and the collector current will go down,
+so it will no longer be 100 times the base current.  This is saturation, where the transistor
+acts like a low-resistance switch, with a small voltage drop from the
+emitter to the collector.
+
+%entry transswitch Switch
+A simple switch circuit using a 
+<a href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor">transistor</a>.  When the switch is
+closed, current flows through the base to the emitter (this junction acts like a diode).  This switches
+the transistor on, so that current
+can flow from the collector to the emitter.  A small base current can control a much larger current from
+the collector to the emitter.
+<p>
+The transistor wants the collector-emitter current to be 100 times the base current, but 
+it can't, because such a large current through the 300 ohm resistor would bring the collector below ground.
+So, the transistor is in saturation mode; it brings the collector voltage as low as possible.
+
+%entry follower Emitter Follower
+This is
+an emitter follower or <a href="http://en.wikipedia.org/wiki/Buffer_amplifier">buffer
+amplifier</a> circuit, where the output is simply equal to the input minus a diode drop
+(about 700mV).  The advantage of this circuit is that the transistor can provide current
+and power gain; the transistor draws little current from the input.  It
+provides low <a href="http://en.wikipedia.org/wiki/Output_impedance">output
+  impedance</a> to any circuit using the output of the follower,
+meaning that the output will not drop under load.
+<p>
+The capacitor and the 800 ohm resistors <a href="http://en.wikipedia.org/wiki/Discrete_Bipolar_Transistor_Biasing">bias</a> the transistor's base at 2.5 V, so that the
+average value of the input is moved up to that level.  The base-emitter junction acts like
+a diode, so that the emitter will be a diode drop lower than the base.  The collector
+current will be 100 times the base current, so that any current drawn by the load will be
+provided by the power supply through the collector, not by the input through the base.
+
+%appsize 640 550
+%entry ceamp Common-Emitter Amplifier
+This is a <a href="http://en.wikipedia.org/wiki/Common_emitter">common-emitter</a>
+amplifier, which amplifies the input voltage about 10 times.
+<p>
+The capacitor and the 110k and 10k resistors <a href="http://en.wikipedia.org/wiki/Discrete_Bipolar_Transistor_Biasing">bias</a> the transistor's base at about 1.7 V, so that the
+average value of the input is moved up to that level.  The base-emitter junction acts like
+a diode, so that the emitter will be a diode drop lower than the base.  Since the transistor
+stays in forward-active mode, the collector current will be 100 times the base current.
+<p>
+The emitter voltage fluctuates with the input voltage, and so the current across the 1k
+resistor fluctuates proportionately.  Since the collector resistor has the same current
+across it but has 10 times the resistance, the collector voltage swings 10 times as much (and
+with phase opposite to the input).
+<p>
+Note that the peak value of the output is not 5 V as this analysis would predict.
+The actual gain is more like 9.5 times for various reasons.  For example, the base-emitter
+drop is not constant, but varies with the base current.
+
+%entry phasesplit Unity-Gain Phase Splitter
+This circuit takes an input and provides two outputs equal to the input, but with
+opposite phases.
+<p>
+The capacitor and the 150k and 56k resistors <a href="http://en.wikipedia.org/wiki/Discrete_Bipolar_Transistor_Biasing">bias</a> the transistor.  The base-emitter junction acts like
+a diode, so that the emitter will be a diode drop lower than the base.
+<p>
+The emitter voltage fluctuates with the input voltage, and so the current across the emitter
+resistor fluctuates proportionately.  Since the collector resistor has the same current
+across it, the collector voltage swings the same amount, but
+with phase opposite to the input, because the larger the current, the larger the voltage
+drop from +20V.
+
+%entry schmitt Schmitt Trigger
+This circuit is
+a <a href="http://en.wikipedia.org/wiki/Schmitt_trigger">Schmitt
+    Trigger</a>, a type of comparator.  It measures the input to see
+if it is above or below a certain threshold.  The threshold varies to
+make it less likely that the output will switch rapidly back and forth
+due to a noisy input near the threshold.
+<p>
+The input is a noisy 40 Hz sine wave, shown in the first scope.  The
+output is shown in the second scope.  The third scope is a graph of
+the output versus input.
+<p>
+Let's say the input starts at ground.
+A voltage divider puts Q1's collector at about 2.1 V, and Q2's base at
+about 1.5 V.  Q2's emitter is at about 900mV, about a diode drop lower than its base.
+Q2 is conducting, bringing the output low.
+<p>
+Q1's emitter is tied to Q2's, at 900mV, so Q1 will be off until the input rises
+to about 1.5V.  Once that happens, Q1 will conduct, bringing its
+collector low, which will lower the voltage of Q2's base and shut it off,
+bringing the output high.
+<p>
+If the input drops slightly below 1.5V, Q1 will stay on, because Q2 is
+no longer keeping its emitter at 900mV.  So a noisy input will not
+cause the output to shift rapidly between high and low.
+<p>
+The input has to drop below about 1.1V in order to turn on Q2.  When
+this happens, the current Q1 is low enough that it comes out of saturation and goes
+into forward-active
+mode, and the voltage drop across it becomes large enough to
+turn on Q2.  Q2 shuts off Q1 and brings the output low.
+<p>
+If the input rises slightly above 1.1V again, this will not change the
+output; the input has to rise above 1.5V to turn on Q1.
+<p>
+If the simulator says "Convergence failed" just click reload.  The simulator
+often has trouble simulating this circuit.
+
+%entry currentsrc Current Source
+This shows
+  a <a href="http://en.wikipedia.org/wiki/Current_source">current
+    source</a>, a device that provides a
+constant amount of current (1.4mA in this case), regardless of the position
+of the switch.  The transistor's base voltage is fixed at 1.98V
+by a voltage divider, which causes a fixed amount of current to flow
+through the base (14&micro;A).  The collector current will be
+100x that, as long as the collector voltage is not too low relative to
+the base.
+
+%entry currentsrcramp Current Source Ramp
+This circuit uses a <a href="e-currentsrc.html">current source</a> to
+generate a voltage ramp whenever the switch is closed.
+
+%entry mirror Current Mirror
+This is a <a href="http://en.wikipedia.org/wiki/Current_mirror">current mirror</a>,
+a device that uses the current in one half of the circuit to control the current
+flow in the other half.  The current is the same in both halves.  The switch on
+the left changes the current flow in the left half, which is mirrored in the
+right half.  The switch on the right causes the resistor to be bypassed, but the
+current mirror ensures that the flow of current does not change.
+<p>
+Q1's emitter-base junction acts like a diode.  The current through it
+is set by the resistor network below it.  Wiring the base to the
+collector ensures that the base current can flow, so the transistor
+can stay in the active mode.  Since Q1's base is wired to Q2's, they
+are at the same voltage, so Q2's emitter-base junction must have the
+same amount of current flowing through it.  (It acts like a diode, so
+the current is determined by the voltage across it.)
+<p>
+Both halves of the circuit have nearly the same current flowing
+through them.  The only difference is that the base
+currents from Q1 and Q2 flow through the left half, and not the
+right half.  We use high-beta transistors in this circuit to make
+these base currents as small as possible.
+
+%group Differential Amplifiers
+%entry trans-diffamp Differential Amplifier
+This is a <a
+href="http://en.wikipedia.org/wiki/Differential_amplifier">differential
+amplifier</a> built using two transistors.  The
+output is equal to the voltage difference between the two inputs.
+Input 1 is a 40Hz signal, and input 2 is a 40Hz signal with a 200 Hz
+signal added in.  (In
+this simulation, the two signals are added simply by connecting the two
+sources in series, which is convenient but not realistic.)
+The output is the 200Hz signal.
+<p>
+The two inputs are connected to the bases of the two transistors.  The
+emitter of each is a diode drop lower than the base.
+<p>
+In the differential-mode case, when input 1 rises and input 2 falls by the
+same amount,
+there is more voltage
+across the left 1k resistor, and so more current.  There is less
+voltage/current across the right 1k.  It adds up to the same
+voltage and current through the 75k.  The reduced current through the right
+transistor causes the output to rise.  When input 1 falls and input 2
+rises, the output falls.
+<p>
+In the common-mode case, when input 1 and input 2 rise together,
+that means more voltage/current across
+both 1k's, which means more voltage/current across the 75k as well.
+But the 75k is a large resistor, and so a small increase in current
+produces a large increase in voltage.  So the change in current through the
+right transistor (and the voltage change in output)
+is much less in common mode than in differential mode.
+
+%entry trans-diffamp-common Differential Amplifier: Common-Mode Input
+This is a <a
+href="http://en.wikipedia.org/wiki/Differential_amplifier">differential
+amplifier</a> built using two transistors.  The
+output is equal to the voltage difference between the two inputs.
+This is the common-mode case, where both inputs are the same.
+<p>
+The common-mode change in output is much less than in differential
+mode.  But as shown here, the output still fluctuates more than we'd
+like.  This can be improved using a <a
+href="e-trans-diffamp-cursrc.html">current source</a>.
+
+%entry trans-diffamp-cursrc Differential Amplifier: Common-Mode w/Current Source
+This is a <a
+href="http://en.wikipedia.org/wiki/Differential_amplifier">differential
+amplifier</a> built using two transistors and a current source.  The
+output is equal to the voltage difference between the two inputs.
+Input 1 is a 40Hz signal, and input 2 is a 40Hz signal with some small
+voltage spikes added in.  (In
+this simulation, the two signals are added simply by connecting the two
+sources in series, which is convenient but not realistic.)
+The output is just the voltage spikes.  The <a
+href="http://en.wikipedia.org/wiki/Common-mode_rejection_ratio">common-mode
+rejection ratio</a> of this circuit is much better than the
+<a href="e-trans-diffamp-common.html">previous example</a>; the 40Hz
+sine wave is not visible at all in the output.
+<p>
+The two inputs are connected to the bases of the two transistors.  The
+two emitters are tied together.
+<p>
+In the differential-mode case, when input 1 rises and input 2 falls by the
+same amount, there is more base current through transistor 1, and less
+through transistor 2.  There is also a corresponding increase in
+collector current.  The total current through the current source
+does not change.  The reduced current through the right
+transistor causes the output to rise.  When input 1 falls and input 2
+rises, the output falls.
+<p>
+In the common-mode case, when input 1 and input 2 rise together, the
+current source resists any change in base currents.  The emitter
+voltages rise to match the input changes.  Since transistor 2's collector current hasn't
+changed, the output stays the same as well.
+
+%endgroup
+%group Push-Pull Follower
+%entry pushpullxover Simple Push-Pull Follower, with Distortion
+This is a <a href="http://en.wikipedia.org/wiki/Class_B_amplifier#Class_B_and_AB">Class B</a>
+amplifier, or push-pull follower.  There is no voltage gain, but it amplifies current 100x.
+It's more efficient than a simple <a href="e-follower.html">class A</a>, which is always
+conducting, even when there is no input at all.  This dissipates a lot of power.  The
+push-pull only draws current proportional to the output.
+<p>
+One drawback of the push-pull is
+<a href="http://en.wikipedia.org/wiki/Crossover_distortion">crossover distortion</a>.  The
+output is distorted whenever it crosses ground.  We can
+<a href="e-pushpull.html">improve on this</a>.
+
+%entry pushpull Improved Push-Pull Follower
+This is a <a href="http://en.wikipedia.org/wiki/Class_B_amplifier#Class_B_and_AB">Class B</a>
+amplifier, or push-pull follower.  There is no voltage gain, but it amplifies current.
+<p>
+One drawback of the simple class B push-pull is
+<a href="http://en.wikipedia.org/wiki/Crossover_distortion">crossover distortion</a>.  This
+example is a big improvement over the <a href="e-pushpullxover.html">previous example</a>.
+<p>
+In the last example, each half of the circuit conducts over half the waveform.  In this example,
+each half conducts a small amount on the other half.  This improves linearity
+(reducing crossover distortion), but it's not quite as efficient; when there
+is no output, it still draws current.
+
+%endgroup
+%group Multivibrators
+%entry multivib-bi Bistable Multivibrator (Flip-Flop)
+This circuit is a bistable <a href="http://en.wikipedia.org/wiki/Multivibrator">multivibrator</a>, or
+<a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)">flip-flop</a>.  Click on the "set" input
+at lower left to bring the output high (5V).  Click on the "reset" input at lower right to bring the
+output low (ground).
+<p>
+The transistors are cross-coupled in such a way that the circuit has
+two stable states.  Initially, Q2 is on and Q1 is off.  Since Q1 is
+off, no current is flowing through it, and its collector voltage is
+close to 5V.  This allows current to flow through into
+the base of Q2, which keeps Q2
+switched on.  Q2
+is in saturation mode, keeping the collector voltage close
+to ground; this prevents any current from flowing into the base
+of Q1 to switch it on.
+<p>
+If you click the "set" input momentarily, this provides base current
+to Q1, switching it on,
+bringing its collector low, which stops the base current flowing to
+Q2.  So the circuit switches to the
+opposite state.  Clicking the "reset" input switches back.
+
+%entry multivib-a Astable Multivibrator (Oscillator)
+This circuit is an astable <a href="http://en.wikipedia.org/wiki/Multivibrator">multivibrator</a>, or
+      <a href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>.
+The two transistors are cross-coupled in such a way that the circuit
+switches back and forth between two states.  In one state,
+the base of
+Q1 is about one diode drop above ground, allowing
+a base current to flow.  This keeps Q1 switched on, in
+saturation mode, allowing a current to flow through the collector,
+keeping Q1's collector voltage low, and discharging C1.
+Q2 is switched off,
+because its base voltage is not high enough to switch it on.
+<p>
+As the collector
+current into Q1 flows through C1, the base
+voltage for Q2 goes up, until it is high enough to switch on Q2,
+causing a current to flow through its collector, which drops the
+collector voltage (the current causes a voltage drop across the
+resistor above it).  The right side of C2 has dropped, but
+the voltage across it hasn't changed, so this
+causes Q1's base voltage to drop below ground, switching it off.
+<p>
+Then we get the other half of the cycle, with current flowing through
+Q2.  This continues until Q1 turns on, and then the cycle repeats.
+
+%entry multivib-mono Monostable Multivibrator (One-Shot)
+This circuit is a monostable <a href="http://en.wikipedia.org/wiki/Multivibrator">multivibrator</a>, or
+one-shot.  Click the switch, and Q1's collector goes high (1.7V) for
+a short time, and then it goes low again (near ground).
+<p>
+This circuit is similar to the <a href="e-multivib-a.html">astable
+multivibrator</a>, except that one of the capacitors has been
+removed so that the oscillator stops after half a cycle.
+
+%endgroup
+
+%group Oscillators
+%entry colpitts Colpitts Oscillator
+This is a <a href="http://en.wikipedia.org/wiki/Colpitts_oscillator">Colpitts
+oscillator</a>, an <a
+      href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a> that
+uses an <a href="http://en.wikipedia.org/wiki/LC_circuit">LC
+    circuit</a> combined with a
+<a href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor">transistor</a>
+for feedback.
+<p>
+With the transistor removed, the inductor and two capacitors form a
+resonant circuit, like the <a href="e-lrc.html">LRC example</a>.  Current moves back and
+forth as the capacitors charge and discharge through the inductor.  The transistor
+amplifies this oscillation and prevents it from dying out.
+<p>
+The transistor cannot conduct until C1 is charged to about 680mV.  When the transistor is
+off, the output is around 4.5 V.  Current from the 1k resistor and the inductor charges C2.
+The current through
+the inductor slows and then reverses, charging C1 again.  When it is charged, the
+transistor conducts, bringing the output low.  As the oscillation continues, the
+transistor turns off again.  Current through the 1k resistor keeps the oscillation going.
+
+%entry hartley Hartley Oscillator
+This is a <a href="http://en.wikipedia.org/wiki/Hartley_oscillator">Hartley
+oscillator</a>, an <a
+      href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a> that
+uses an <a href="http://en.wikipedia.org/wiki/LC_circuit">LC
+    circuit</a> combined with a
+<a href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor">transistor</a>
+for feedback.
+<p>
+With the transistor removed, the capacitor and two inductors form a
+resonant circuit, like the <a href="e-lrc.html">LRC example</a>.  Current moves back and
+forth as the capacitor charges and discharges through the inductors.  The transistor
+amplifies this oscillation and prevents it from dying out.
+<p>
+The transistor cannot conduct until its base is at about 680mV.  When the transistor is
+off, the output is around 4.7 V.  Current from the 1k resistor gets a current going to
+ground through L2.  As the bottom of L2 reaches ground, L2 resists any change in current
+and current continues to flow, now through the capacitor and L1.  This brings the
+transistor base voltage up to where the transistor can conduct, bringing the output low.
+<p>
+Once the base voltage is high, the current through L1 and L2 begins to reverse,
+draining the capacitor
+and bringing the base voltage down again, turning off the transistor and bringing the
+output high again.
+
+%entry eclosc Emitter-Coupled LC Oscillator
+This is an emitter-coupled <a
+      href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>, which
+uses an <a href="http://en.wikipedia.org/wiki/LC_circuit">LC
+    circuit</a> combined with a
+<a href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor">transistor</a>
+for feedback.
+<p>
+When the oscillator starts up, Q2 is conducting; the current comes
+from the capacitor, charging it until the voltage across it is large enough
+to get a current across the inductor.  As the current across the
+inductor peaks, the output voltage rises (the inductor's voltage
+difference is reduced), which causes the current across Q2 to slow down.
+<p>
+But the inductor isn't done providing current, so the voltage across
+it (and the output voltage) rises as it charges the capacitor.  Once the
+voltage turns positive, Q1 starts conducting, which raises the voltage of
+the two coupled emitters and prevents Q2 from conducting.  This keeps
+Q2 from sinking any current, which causes the voltage across the
+inductor to rise faster, since Q1 is not sinking much base current.
+<p>
+Once the output voltage is at about 690mV, Q1 can draw all the current from
+the inductor, so the voltage across the capacitor (and inductor)
+peaks.  As the current across the inductor peaks, the voltage drops,
+which causes the Q1 base current to slow down.
+Eventually the output voltage goes negative, which shuts off Q1 and
+turns on Q2.  Q2 doesn't draw much base current, though, until the
+output voltage is at about -690 mV.  At this point, the cycle begins again.
+
+%endgroup
+
+%group Logic
+%entry rtlinverter RTL Inverter
+This is an <A href="http://en.wikipedia.org/wiki/Inverter_%28logic_gate%29">inverter</a>
+implemented using <a
+href="http://en.wikipedia.org/wiki/Resistor-transistor_logic">resistor-transistor
+logic</a>, the earliest form of logic implemented with transistors.  Click on the
+input on the left to toggle its state.  When the input is high, the output is low,
+and vice versa.
+<p>
+When the input is high (3.6 V), a current flows from the base to the emitter.  The
+transistor wants the collector-emitter current to be 100 times the base current, but
+it can't, because the collector is connected to the same voltage through a larger
+resistor.  So, the transistor is in saturation mode; it gets the collector voltage down
+to the saturation voltage of 9.7 mV.
+<p>
+When the input is low (at ground), no current flows through the base, so the
+transistor is off, and the collector stays at 3.6 V.
+
+%entry rtlnand RTL NAND
+This is an <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>
+implemented using <a
+href="http://en.wikipedia.org/wiki/Resistor-transistor_logic">resistor-transistor
+logic</a>, the earliest form of logic implemented with transistors.  Click on the
+inputs on the left to toggle their state.  When all of the inputs are high,
+the output is low; otherwise, the output is high.
+<p>
+When all the inputs are high (3.6 V), a current flows from the base to the emitter of
+all the transistors.  Each
+transistor wants its collector-emitter current to be 100 times the base current, but
+it can't, because the collector is connected to the same voltage through a larger
+resistor.  So, the transistors are in saturation mode; they maximize the current
+to bring the output voltage down as low as possible.
+<p>
+When any of the inputs are low (at ground), no current flows through the base of the
+corresponding transistor, so it
+switches off.  With no path to ground, the output stays at 3.6 V.
+
+%entry dtlnand DTL NAND
+This is an <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>
+implemented using <a
+href="http://en.wikipedia.org/wiki/Diode-transistor_logic">diode-transistor
+logic</a>.  Click on the
+inputs on the left to toggle their state.  When all of the inputs are high,
+the output is low; otherwise, the output is high.
+<p>
+When all the inputs are high (3.6 V), the only path to ground through the 4.7k
+resistor is through the base of the transistor.  So a base current flows.  The
+transistor wants its collector-emitter current to be 100 times the base current.
+By attempting to bring the current up to this level,
+it brings the collector voltage down near ground.
+<p>
+When any of the inputs are low (at ground), the easiest path to ground through the 4.7k
+resistor is through the low input(s).  This brings the bottom of the 4.7k resistor
+within one diode drop of ground.  At this voltage, very little base current can
+flow to the right through both the diode and the base of the transistor.
+With no base current, the transistor is off, keeping the output high.
+
+%entry ttlnand TTL NAND
+This is an <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>
+implemented using <a
+href="http://en.wikipedia.org/wiki/Transistor-transistor_logic">transistor-transistor
+logic</a>.  Click on the
+inputs on the left to toggle their state.  When all of the inputs are high,
+the output is low; otherwise, the output is high.
+<p>
+When both inputs are high, the two transistors on the left are in reverse active
+state.  A current flows through the 4.7k resistor through the base and collector
+of these transistors, and then through the base of the transistor on the right,
+saturating it and bringing the output down near ground.
+<p>
+When both inputs are low, the easiest path to ground through the 4.7k resistor
+is through the base of the transistors on the left to the inputs.  This brings
+their collector voltages low enough so that very little current can flow through
+the base of the transistor on the right.  This keeps that transistor off,
+bringing the output up to 5 V.
+<p>
+When only one of the inputs is low, that input provides the easiest path to ground,
+through its corresponding transistor.  This keeps the transistor on the right
+switched off.
+
+%entry ttlnor TTL NOR
+This is an <a href="http://en.wikipedia.org/wiki/NOR_gate">NOR gate</a>
+implemented using <a
+href="http://en.wikipedia.org/wiki/Transistor-transistor_logic">transistor-transistor
+logic</a>.  Click on the
+inputs on the bottom to toggle their state.  When one of the inputs is high,
+the output is low; otherwise, the output is high.
+<p>
+When one of the inputs is low, the easiest path to ground through the corresponding
+4.7k resistor
+is through the base of the transistor below it and to the input.
+This brings the transistor's collector voltage low enough so that
+very little current can flow through
+the base of the transistor on the right.  This keeps that transistor off.  If both
+inputs are low, both transistors connected to the output are off, and
+the output stays at 5 V.
+<p>
+When one of the inputs is high, the transistor to the right of it is in reverse active
+state.  A current flows through the 4.7k resistor through the base and collector
+of these transistors, and then through the base of the transistor on the right,
+saturating it and bringing the output down near ground.
+
+%appsize 740 550
+%entry eclnor ECL NOR/OR
+This is a <a href="http://en.wikipedia.org/wiki/NOR_gate">NOR/OR gate</a> using <a
+href="http://en.wikipedia.org/wiki/Emitter_Coupled_Logic">emitter-coupled
+logic</a>, a high-speed type of logic using
+<a
+href="http://en.wikipedia.org/wiki/Bipolar_junction_transistor">transistors</a>.
+The two inputs are shown at left.  If either one of them is high (-700
+mV), then the OR output is high, and the NOR output is low.
+If they are both low (-1.4V), then the OR is low, and NOR is high.
+<p>
+Q3's base voltage is fixed at a level where there is enough base
+current to get Q3 to conduct.  This brings Q3's collector down to about
+740 mV, which brings the OR output low (through a <a
+href="e-follower.html">follower</a>
+attached to Q3's collector).  Q3's emitter is high enough
+relative to Q2's base that Q2 can't conduct, so Q2's collector stays
+at ground.  This keeps the NOR output high (through a follower).
+<p>
+If either of the two inputs is high, then the corresponding transistor
+conducts.  This brings Q1/Q2's collector low, which brings the NOR output
+low.  It also brings Q1/Q2's emitter high enough so that Q3 can't
+conduct, which brings the OR output high.
+<p>
+The advantage of ECL is speed, because the transistors are never in
+saturation.  They are either in cutoff or forward-active mode; transistors
+can switch between these two states quickly.  The disadvantage is
+that there is always a lot of current, and therefore power consumption.
+%endgroup
+%endgroup
+
+%group Combinational Logic
+%entry xor Exclusive OR
+This circuit outputs high when only one input is high, not both.  Click on any of the
+inputs to change their state.
+
+%entry halfadd Half Adder
+This is a <a href="http://en.wikipedia.org/wiki/Adder_(electronics)">half adder</a>,
+which adds two <a href="http://en.wikipedia.org/wiki/Binary_numeral_system">binary</a> numbers and 
+produces a two-digit binary result.
+
+%appsize 800 400
+%entry fulladd Full Adder
+This is a <a href="http://en.wikipedia.org/wiki/Adder_(electronics)">full adder</a>,
+which adds three <a href="http://en.wikipedia.org/wiki/Binary_numeral_system">binary</a> numbers and 
+produces a two-digit binary result.
+
+%appsize 750 400
+%entry decoder 1-of-4 Decoder
+This circuit inputs a two-digit binary number and uses it to bring one of four outputs high.
+
+%appsize 800 500
+%entry mux3state 2-to-1 Mux
+This circuit is a 2-to-1 multiplexer.  It selects one of two inputs (based on the select input at the bottom right) and
+outputs it at the bottom.  It uses two tri-state buffers; the implementation of each
+buffer is shown in full.  When the select input is low,
+input 1 is used.  The buffer on the left is switched on, and the buffer on the right is
+put in a high-impedance state where it does not have any effect on the output.  When select
+input is high, input 2 is used.
+
+%appsize 700 400
+%entry majority Majority Logic
+This circuit outputs high if a majority of the inputs are high.
+
+%appsize 740 550
+%entry digcompare 2-Bit Comparator
+This circuit compares two 2-digit binary numbers.
+
+%appsize 740 640
+%entry 7segdecoder 7-Segment LED Decoder
+This circuit inputs a 4-digit binary number and outputs a decimal digit 0 to 9 using a
+<a href="http://en.wikipedia.org/wiki/Seven-segment_display">7-segment LED display</a>.  If
+a number larger than 9 is input, then the display is blank.
+<p>
+Thanks to Mateusz Baran for contributing this circuit.
+
+%endgroup
+
+%group Sequential Logic
+%group Flip-Flops
+%entry nandff SR Flip-Flop
+This circuit is a <a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)">flip-flop</a>
+or latch, which stores one bit of memory.  When you click the set input, it goes low, and
+this brings the Q output high, even after the set input goes high again.  When you click
+the reset input, it goes low, and this
+brings the Q output low.  If set and reset are high, then the output stays the same as
+when it was last set or reset.
+
+%entry clockedsrff Clocked SR Flip-Flop
+This circuit is a clocked set-reset
+<a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)">flip-flop</a>.  The output
+only changes when the clock input is high.
+
+%appsize 800 450
+%entry masterslaveff Master-Slave Flip-Flop
+This circuit is a
+<a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)#Master-slave_D_flip-flop">master-slave
+D flip-flop</a>.  A D flip flop takes only a single input, the D (data) input.  The master-slave
+configuration has the advantage of being edge-triggered, making it easier to use in larger
+circuits, since the
+inputs to a flip-flop often depend on the state of its output.
+<p>
+The circuit consists of two D flip-flops connected together.  When the clock is high,
+the D input is stored in the first latch, but the second latch cannot change state.  When the clock
+is low, the first latch's output is stored in the second latch, but the first latch cannot
+change state.
+<p>
+The result is that output can only change state when the clock makes a transition from high to low.
+
+%appsize 700 600
+%entry edgedff Edge-Triggered D Flip-Flop
+This circuit is a
+<a href="http://en.wikipedia.org/wiki/Flip-flop_%28electronics%29#Edge-triggered_D_flip-flop"
+>edge-triggered D flip-flop</a>.  It functions the same as a
+<a href="e-masterslaveff.html">master-slave flip-flop</a> (except that it is positive-edge
+triggered), but uses fewer gates in its design.
+<p>
+The circuit consists of 3 <a href="e-nandff.html">set-reset latches</a>.  The latch on the right
+controls the output.  When the D input (at lower left) is high, the lower-left latch is set
+whenever the clock is low.  This triggers the set input of the upper-left latch, which
+sets the output latch whenever the clock is high.
+When the D input is low, the lower-left latch is reset, causing the output latch to be
+reset whenever the clock is high.
+<p>
+The result is that output can only change state when the clock makes a transition from low to high.
+
+%appsize 800 550
+%entry jkff JK Flip-Flop
+This circuit is a
+<a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)#JK_flip-flop"
+>JK flip-flop</a>.  It only changes when the clock transitions from high to low.  The inputs
+(labelled J and K) are shown on the left.  When
+J = K = 0, it holds its present state.  When J = 1, K = 0, the output is set to high.  When
+J = 0, K = 1, the output is set to low.  When J = K = 1, the output is toggled from
+high to low (or low to high).
+
+%endgroup
+%group Counters
+%appsize 800 450
+%entry counter 4-Bit Ripple Counter
+This circuit is a 4-bit binary
+<a href="http://en.wikipedia.org/wiki/Counter#Asynchronous_.28ripple.29_counters">ripple counter</a>.
+All the <a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)#JK_flip-flop"
+>JK flip-flops</a> are configured to toggle their state on a downward transition of their
+clock input, and the output of each flip-flop is fed into the next flip-flop's clock.  So,
+when each bit changes from 1 to 0, it "carries the one" to the next higher bit.
+
+%appsize 780 450
+%entry counter8 8-Bit Ripple Counter
+This circuit is a 8-bit binary
+<a href="http://en.wikipedia.org/wiki/Counter#Asynchronous_.28ripple.29_counters">ripple counter</a>.
+All the <a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)#JK_flip-flop"
+>JK flip-flops</a> are configured to toggle their state on a downward transition of their
+clock input, and the output of each flip-flop is fed into the next flip-flop's clock.  So,
+when each bit changes from 1 to 0, it "carries the one" to the next higher bit.
+
+%appsize 800 450
+%entry synccounter Synchronous Counter
+This circuit is a 4-bit
+<a href="http://en.wikipedia.org/wiki/Counter#Synchronous_counters">synchronous counter</a>.
+<p>
+Ripple counters have the disadvantage that not all the bits are updated at the same time; the
+flip-flops are all using different clocks.  Also,
+a ripple counter cannot run as fast because it takes extra time for the carry to be propagated
+down the chain of counters.
+<p>
+A synchronous counter solves these problems by using a single clock for all flip-flops, as shown above.  Each
+flip-flop ANDs together the previous bits to determine whether to update.
+
+%appsize 800 450
+%entry deccounter Decimal Counter
+This circuit is a 4-bit decimal counter.  It counts up to 9 (1001, in binary) and then
+starts again at 0.
+
+%entry graycode Gray Code Counter
+This circuit counts in <a href="http://en.wikipedia.org/wiki/Gray_code">Gray code</a>,
+a system of binary counting in which only one digit changes each time the count is updated.
+
+%appsize 640 600
+%entry johnsonctr Johnson Counter / Decade Counter
+This circuit is a 5-bit <a href="http://en.wikipedia.org/wiki/Johnson_counter">Johnson counter</a>
+used to implement a <a href="http://en.wikipedia.org/wiki/Counter#Decade_counters"
+>decade counter</a>.  The ring of 5 D flip-flops is the Johnson counter; their output
+is shown on the bottom.  The Johnson counter output
+is used to generate 10 outputs; each output goes high in turn.
+
+%endgroup
+%entry divideby2 Divide-by-2
+This circuit shows how a D flip-flop can be used to divide the frequency of a clock
+signal by 2.
+
+%entry divideby3 Divide-by-3
+This circuit shows how two D flip-flops can be used to divide the frequency of a clock
+signal by 3.
+
+%appsize 640 550
+%entry traffic Traffic Light
+A simple light circuit that uses a decade counter to drive two traffic lights.  The 555 timer
+chip provides the clock.
+
+%appsize 640 600
+%entry dram Dynamic RAM
+This circuit is a very simple model
+of <a href="http://en.wikipedia.org/wiki/DRAM">dynamic RAM</a>,
+with a capacity of four bits.  There is only one column, with
+four rows.
+<p>
+Select which bit you want with the two inputs labeled "row select".  The output is
+on the right.  To write a bit, specify the bit you want to write with the "data" input
+and then click the "write" input.  This will charge (or discharge) the appropriate
+capacitor.
+<p>
+The capacitors will slowly drain over time, so each row must be refreshed periodically.
+To do this, select the row and click the "refresh" input.
+
+%endgroup
+
+%group 555 Timer Chip
+%entry 555square 555 Square Wave Generator
+This is a simple
+<a href="http://en.wikipedia.org/wiki/Square_wave">square wave</a>
+<a href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>
+using a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer chip</a>.
+<p>
+A timing interval starts when the trigger input ("tr") goes lower than 1/3
+V<sub>in</sub>, or 3.33V.  When this happens,
+the 555 output goes high, and the 555 waits for the threshold input ("th") to
+reach 2/3 V<sub>in</sub>, or 6.67V.  As the capacitor charges, the threshold
+input slowly rises until it reaches the required level.  Then, the timing
+interval ends, the output goes low, and the capacitor is discharged.
+<p>
+When the capacitor is discharged enough so that the trigger reaches 3.33V,
+then a new timing interval begins.  The end result is a square wave.
+
+%appsize 740 550
+%entry 555int 555 Internals
+This shows the (simplified) internals of a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer chip</a>.  As in
+the <a href="e-555square.html">last example</a>, it is doing a <a href="http://en.wikipedia.org/wiki/Square_wave">square wave</a>.
+<p>
+A voltage divider sets the inputs of the two op-amps (used as comparators).
+The upper op-amp compares the trigger input to 1/3 the supply voltage.  The
+lower op-amp compares the threshold input to 2/3 the supply voltage.
+<p>
+A timing interval starts when the trigger input goes low enough to trigger
+the upper op-amp.  That sets the
+<a href="e-nandff.html">flip-flop</a>, causing the output
+to go high.  The 555 waits for the threshold input to trigger the lower
+op-amp.  As the capacitor charges, the threshold
+input slowly rises until it reaches the required level.  Then, the op-amp
+resets the flip-flop, bringing the output low.  The flip-flop's inverted
+output also provides current to the base of the transistor on the bottom,
+which discharges the capacitor through the discharge input.
+<p>
+When the capacitor is discharged enough so that the upper op-amp is
+triggered again, a new timing interval begins.
+
+%appsize 640 550
+%entry 555saw 555 Sawtooth Oscillator
+This is a simple
+<a href="http://en.wikipedia.org/wiki/Sawtooth_wave">sawtooth</a>
+<a href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>
+using a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer chip</a>.
+<p>
+A timing interval starts when the trigger input ("tr") goes lower than 1/3
+V<sub>in</sub>, or 3.33V.  When this happens,
+the 555 output goes high, and the 555 waits for the threshold input ("th") to
+reach 2/3 V<sub>in</sub>, or 6.67V.  A PNP transistor acts as a
+<a href="e-currentsrc.html">current source</a> to steadily charge
+the capacitor.  The threshold
+input slowly rises until it reaches the
+required level.  Then, the timing
+interval ends, and the capacitor is quickly discharged through
+the "dis" input.
+<p>
+When the capacitor is discharged enough so that the trigger reaches 3.33V,
+then a new timing interval begins.  The end result is a sawtooth wave.
+
+%entry 555lowduty 555 Low-duty-cycle Oscillator
+This is a simple
+<a href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a>
+using a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer chip</a>.  It
+is similar to the <a href="e-555square.html">square wave example</a>, but has a
+very short <a href="http://en.wikipedia.org/wiki/Duty_cycle">duty cycle</a>.
+<p>
+A timing interval starts when the trigger input ("tr") goes lower than 1/3
+V<sub>in</sub>, or 3.33V.  When this happens,
+the 555 output goes high.  This causes the capacitor to be quickly charged
+through the diode until it reaches 6.67V.  Then, the timing
+interval ends, the output goes low, and the capacitor is discharged through
+the "dis" input.
+<p>
+When the capacitor is discharged enough so that the trigger reaches 3.33V,
+then a new timing interval begins.  The end result is a series of short
+pulses.
+
+%entry 555monostable 555 Monostable Multivibrator
+This circuit is a monostable <a href="http://en.wikipedia.org/wiki/Multivibrator">multivibrator</a>, or
+one-shot, made with a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer chip</a>.
+Click the logic input on the left (the "H"),
+and the output goes high
+for a short time, and then it goes low again.
+<p>
+A timing interval starts when the trigger input ("tr") is brought low.
+When this happens,
+the 555 output goes high.  This causes the capacitor to be charged
+until it reaches 3.3V.  Then, the timing
+interval ends, the output goes low, and the capacitor is discharged through
+the "dis" input.
+<p>
+The capacitor in front of the trigger input causes the monostable to
+be negative-edge triggered.  If the capacitor is replaced with a wire, and the
+logic input is held low too long, then the 555's output will start
+to oscillate.
+
+%appsize 740 450
+%entry 555sequencer 555 Pulse Sequencer
+A <a
+href="http://www.play-hookey.com/digital/timer_555_sequencer.html">pulse
+sequencer</a> outputs three pulses, one after another, on three
+different lines, once the input is brought low.  It's just three
+<a href="e-555monostable.html">monostables</a> connected in sequence.
+
+%entry 555pulsemod 555 Pulse Width Modulator
+This circuit encodes a voltage with
+<a
+href="http://en.wikipedia.org/wiki/Pulse-width_modulation">pulse-width
+modulation</a> using a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer
+chip</a>.  The width of the output pulses varies depending on
+a control voltage.
+<p>
+The width of the pulses is set by a <a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a> oscillator connected
+to the "ctl" input of the 555.  The rest of the circuit is just like
+the <a href="e-555square.html">square wave oscillator</a>.  By
+applying a voltage to the "ctl" input (normally 2/3 V<sub>in</sub>),
+we can control the voltage
+which ends a timing interval.  When the "th" input reaches this
+value, the output goes low.  So the 555 will oscillate faster when the
+ctl input is lower.
+
+%entry 555schmitt 555 Schmitt Trigger (inverting)
+This circuit is
+a <a href="http://en.wikipedia.org/wiki/Schmitt_trigger">Schmitt
+    Trigger</a>, a type of comparator, built using a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer
+chip</a>
+for some reason.  It measures the input to see
+if it is above or below a certain threshold.  The threshold varies to
+make it less likely that the output will switch rapidly back and forth
+due to a noisy input near the threshold.
+<p>
+This circuit uses the fact that a 555 output goes high when the
+trigger input goes below 1/3 V<sub>in</sub>, and the output goes low
+when the threshold input goes above 2/3 V<sub>in</sub>.
+
+%appsize 740 450
+%entry 555missing 555 Missing Pulse Detector
+This circuit uses a
+<a href="http://en.wikipedia.org/wiki/555_timer_IC">555 timer
+chip</a> to
+detect a missing pulse.  The input is a square wave.  When you click
+the logic input (the "L") to bring it high, then the input will stop
+oscillating and stay high.  The 555 will detect this and bring the output low.
+<p>
+The 555 is wired as a <a href="e-555monostable.html">monostable</a>.
+But
+whenever the input goes low, it turns on a transistor which quickly drains
+the capacitor.  When the input goes high,
+the capacitor recharges, but doesn't quite make it
+to the threshold voltage before the
+input goes low again.  If the input stays high, then the capacitor is
+allowed to charge fully, and the 555 timing interval ends, bringing
+the output low.
+
+%endgroup
+
+%group Transmission Lines
+%appsize 700 300
+%entry tl Simple Transmission Lines
+This is a simple circuit using a
+<a href="http://en.wikipedia.org/wiki/Transmission_line">transmission
+line</a>.  Normally, when analyzing a circuit, the length of a wire is
+not important.  But in this case, the frequency is high enough that the
+time it takes electrical energy to cross the transmission line is longer
+than a single cycle.  A period of oscillation is 25 nanoseconds, and the
+transmission line delay is 30 nanoseconds.
+
+%appsize 640 300
+%entry tlstand Standing Wave on a Transmission Line
+This is a simple circuit using a
+<a href="http://en.wikipedia.org/wiki/Transmission_line">transmission
+line</a>.  The wave goes across the transmission line and is reflected
+at the other end, because the line is not terminated properly.  This
+creates a <a href="http://en.wikipedia.org/wiki/Standing_wave">standing
+wave</a> on the line, which is a wave that oscillates but does not appear to
+travel.  It is actually the combination of two waves (the initial wave,
+and the reflected wave) traveling in opposite directions.
+<p>
+In the
+scope, you can see that the peak voltage across the resistor doubles
+as soon as the wave is reflected, 4 nanoseconds after the oscillation
+starts.  Click the <b>Reset</b> button to see it again.
+
+%appsize 800 600
+%entry tlterm Termination of a Transmission Line
+This is a simple circuit showing various ways to terminate
+<a href="http://en.wikipedia.org/wiki/Transmission_line">transmission
+lines</a>.  The <a href="http://en.wikipedia.org/wiki/Characteristic_impedance"
+>characteristic impedance</a> of these lines is 75 ohms.  The top line is properly
+terminated, with a 75 ohm resistor at each end.  As a result, the pulse travels across
+and is absorbed at the right end.  This is the most efficient way to terminate a line,
+since it minimizes reflections that waste energy.
+<p>
+The second line is terminated with a resistor that is too large, causing the wave
+to be reflected, and absorbed at the other end (which is properly terminated).
+The third line is terminated with a resistor that is too small, causing the wave
+to be reflected negatively.
+<p>
+The fourth line is terminated improperly at both ends, causing the wave to reflect
+back and forth for a while.
+
+%appsize 800 300
+%entry tlmismatch Mismatched transmission lines (Pulse)
+This is a simple circuit showing three mismatched
+<a href="http://en.wikipedia.org/wiki/Transmission_line">transmission
+lines</a>.  The two lines on the end are 75 ohms, and the middle line is 500 ohms.  Waves
+traveling down the line are reflected at transmission line boundaries.
+
+%appsize 800 300
+%entry tlmis1 Mismatched transmission lines (Standing Wave)
+This is a simple circuit showing two mismatched
+<a href="http://en.wikipedia.org/wiki/Transmission_line">transmission
+lines</a>.  The first line is 75 ohms, and the second line is 500 ohms.  Waves
+traveling down the first line are reflected at the boundary, causing a
+<a href="http://en.wikipedia.org/wiki/Standing_wave">standing
+wave</a> on the line, which is a wave that oscillates but does not appear to
+travel.  It is actually the combination of two waves (the initial wave,
+and the reflected wave) traveling in opposite directions.
+<p>
+The second line is properly terminated, so there are no reflections on that one.
+
+%appsize 800 450
+%entry tlmatch1 Impedance Matching (L-Section)
+This is an example of
+<a href="http://en.wikipedia.org/wiki/Impedance_matching">impedance matching</a>.
+Two <a href="http://en.wikipedia.org/wiki/Transmission_line">transmission
+lines</a> with different
+<a href="http://en.wikipedia.org/wiki/Characteristic_impedance"
+>characteristic impedances</a> are matched with an inductor and a capacitor,
+eliminating standing waves in the first line.  On the bottom you see the same
+two lines without impedance matching.  The power delivered to the load is graphed
+for both cases on the bottom.  With impedance matching, more power is delivered to
+the load.
+
+%appsize 800 450
+%entry tlmatch2 Impedance Matching (Shunt Stub)
+This is an example of
+<a href="http://en.wikipedia.org/wiki/Impedance_matching">impedance matching</a>.
+Two <a href="http://en.wikipedia.org/wiki/Transmission_line">transmission
+lines</a> with different
+<a href="http://en.wikipedia.org/wiki/Characteristic_impedance"
+>characteristic impedances</a> are matched with a shunt stub, a
+short section of transmission line.  This
+eliminates standing waves in the first line.  On the bottom you see the same
+two lines without impedance matching.  The power delivered to the load is graphed
+for both cases on the bottom.  With impedance matching, more power is delivered to
+the load.
+
+%entry tlfreq Stub Frequency Response
+This shows the frequency response of two stubs, one open and one shorted.  The input
+source sweeps through a range of frequencies; the response is determined by the pattern
+of standing waves on the lines.  The lower left scope shows the voltage across the
+terminating resistor for the open case, and the other scope shows the shorted case.
+
+%appsize 740 400
+%entry tllopass Low-Pass Filter
+This shows a low-pass filter made out of a series of transmission lines of varying
+lengths and impedances.  The input
+source sweeps through a range of frequencies to show the response.  High frequencies
+are cut off above 4 Ghz or so.
+
+%appsize 800 300
+%entry tllight Light Switch
+This is a simple light switch circuit where the wires are treated as transmission
+lines.  When you hit the switch, it takes a while for the light and the source
+to get the message.  Of course, in real life, it takes more than a nanosecond
+to flip a switch.
+
+%endgroup
+
+%group Memristors
+%entry mr Memristor
+This example shows a <a href="http://en.wikipedia.org/wiki/Memristor">memristor</a>, a
+recently discovered device.  It acts as a resistor, but the resistance varies depending on
+the current over time.  In this example, use the slider at right to select the input voltage.  The
+memristor has a high resistance at first, but current flow causes the resistance to decrease over
+time until it hits a minimum value.  If you set the input voltage to a negative value, then the
+resistance will gradually increase until it hits a maximum value.  A graph of the memristor's
+voltage, current, and resistance is shown below the circuit.
+
+%entry mr-sine Memristor Response to Sine Wave
+This example shows a <a href="http://en.wikipedia.org/wiki/Memristor">memristor</a>'s
+response to a sine wave.  The graphs below the circuit show the memristor's voltage
+(in green), current (in yellow), and resistance (in white).  A graph of voltage versus
+current is also shown.  Note that the voltage has a nonlinear relationship to current.
+
+%entry mr-square Memristor Response to Square Wave
+This example shows a <a href="http://en.wikipedia.org/wiki/Memristor">memristor</a>'s
+response to a
+<a href="http://en.wikipedia.org/wiki/Square_wave">square wave</a>.
+The graphs
+below the circuit show the memristor's voltage
+(in green), current (in yellow), and resistance (in white).  A graph of voltage versus
+current is also shown.
+
+%entry mr-triangle Memristor Response to Triangle Wave
+This example shows a <a href="http://en.wikipedia.org/wiki/Memristor">memristor</a>'s
+response to a
+<a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a>.
+The graphs
+below the circuit show the memristor's voltage
+(in green), current (in yellow), and resistance (in white).  A graph of voltage versus
+current is also shown.
+
+%entry mr-sine2 Memristor Hard-Switching 1
+This example shows a <a href="http://en.wikipedia.org/wiki/Memristor">memristor</a>'s
+response to a sine wave.  The graphs below the circuit show the memristor's voltage
+(in green), current (in yellow), and resistance (in white).  A graph of voltage versus
+current is also shown.  In this case, the voltage swings are large enough (relative to time)
+that the memristor hits its minimum resistance value, causing spikes in current.
+
+%entry mr-sine3 Memristor Hard-Switching 2
+This example shows a <a href="http://en.wikipedia.org/wiki/Memristor">memristor</a>'s
+response to a sine wave.  The graphs below the circuit show the memristor's voltage
+(in green), current (in yellow), and resistance (in white).  A graph of voltage versus
+current is also shown.  In this case, the voltage swings are large enough (relative to time)
+that the memristor hits its minimum and maximum resistance values, causing spikes in current.
+
+%endgroup
+
+%group Tunnel Diodes
+%entry tdiode Tunnel Diode I/V Curve
+This example shows
+a <a href="http://en.wikipedia.org/wiki/Tunnel_diode">tunnel
+  diode</a>, a device that demonstrates
+<a href="http://en.wikipedia.org/wiki/Negative_resistance">negative
+  resistance</a>.  The graphs at the lower right shows current versus
+  voltage.  When the applied voltage is increased, most devices have
+  increased current flow.  But the tunnel diode has a region where
+  increased voltage will cause reduced current; this is the
+  downward-sloping part of the graph.
+
+%entry tdrelax Tunnel Diode Relaxation Oscillator
+This example shows
+a <a href="http://en.wikipedia.org/wiki/Tunnel_diode">tunnel
+  diode</a> used to make an oscillator.  The two resistors bias the
+diode in its <a href="e-tdiode.html">negative resistance region</a>.
+As the current begins to
+flow through the inductor, the voltage across the tunnel diode
+increases until it hits the negative resistance region of its curve.
+The inductor still has a positive voltage across it, which requires an
+increase in current, so will not allow the tunnel diode to enter the negative
+resistance region.  Instead, it jumps over to the right side of the
+curve.  Now the inductor has a negative voltage, so the current slows
+down and the tunnel diode traces out the right side of its curve until
+it hits the negative resistance region again, at which point the tunnel
+diode jumps over to the left side of the curve and the cycle begins again.
+
+%endgroup
+
+%group Spark Gaps
+%entry spark-sawtooth Sawtooth Oscillator
+This is a simple sawtooth generator using a <a
+href="http://en.wikipedia.org/wiki/Spark_gap">spark gap</a>.  When
+the voltage across the capacitor reaches the spark gap's breakdown
+voltage (1 kV), the spark gap fires, allowing current to flow that
+quickly drains the capacitor.  When the current stops, the spark gap
+stops conducting and the cycle begins again.
+
+%entry tesla Tesla Coil
+This is a <a href="http://en.wikipedia.org/wiki/Tesla_coil">tesla</a>
+<a href="http://www.richieburnett.co.uk/operation.html">coil</a>
+circuit.  A transformer steps the input voltage up 100x to create a high
+voltage.  After a few seconds, the voltage is high enough to fire the
+spark gap.  The capacitor and the primary coil of the second transformer
+then form a resonant circuit.  The secondary transformer coil is attached
+to a toroid, represented here by a capacitor connected to ground.  It
+also forms a resonant circuit with the same resonant frequency, about 200kHz
+The energy is <A href="http://www.richieburnett.co.uk/operation.html">gradually
+transferred from the first circuit to the second</a>, and then the
+spark gap stops conducting, leaving all the energy in the toroid circuit.
+<p>
+Once the spark gap stops conducting, it takes a while for the voltage to
+build up enough for it to fire again.  The simulation speed is slowed down
+quite a bit so that the 200kHz oscillations can be seen.
+You might want to reload the circuit
+instead of waiting.
+
+%appsize 800 450
+%entry spark-marx Marx Generator
+This is a <a href="http://en.wikipedia.org/wiki/Marx_generator">Marx
+generator</a>, a circuit that uses spark gaps to build a high-voltage
+pulse.  A 5kV input voltage charges the capacitors until the first
+spark gap reaches its breakdown voltage and fires.  This causes a
+large voltage to be applied to the second spark gap, causing it to
+fire as well.  All the spark gaps fire in turn, creating a pulse of
+about 18kV.
+<p>
+This circuit seems to rely on the parasitic capacitance of the
+resistors in order to function.  The resistors in this simulator do
+not have any capacitance, so some 10pF capacitors have been added to get
+the circuit to work.  If you were building this circuit in real life,
+you would not need those.
+
+%endgroup
+
+%end
+
+%group Active Filters
+%entry filt-vcvs-lopass VCVS Low-Pass Filter
+%entry filt-vcvs-hipass VCVS High-Pass Filter
+%entry switchedcap Switched-Capacitor Filter
+%endgroup
+%group Logic Families
+%group RTL
+
+
+%endgroup
+%endgroup
+%group Analog/Digital
+%entry flashadc Flash ADC
+%entry deltasigma Delta-Sigma ADC
+%entry hfadc Half-Flash (Subranging) ADC
+%entry dac Binary-Weighted DAC
+%entry r2rladder R-2R Ladder DAC
+%entry swtreedac Switch-Tree DAC
+%entry digsine Digital Sine Wave
+%endgroup
+%group Phase-Locked Loops
+%entry xorphasedet XOR Phase Detector
+%entry pll Type I PLL
+%entry phasecomp Phase Comparator (Type II)
+%entry phasecompint Phase Comparator Internals
+%entry pll2 Type II PLL
+%entry pll2a Type II PLL (fast)
+%entry freqdouble Frequency Doubler
+%endgroup
+%entry blank Blank Circuit
