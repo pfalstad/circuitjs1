@@ -106,6 +106,15 @@ circuit that can be used to derive a reference voltage from a known supply volta
 two equal resistors generate a 5 V voltage from the 10 V supply.  On the right, four resistors
 provide 7.5 V, 5 V, and 2.5 V.
 
+%entry potdivide Potentiometer Divider
+This is the most common use of a <a href="http://en.wikipedia.org/wiki/Potentiometer">potentiometer</a>: an adjustable
+<a href="e-voltdivide.html">voltage divider</a>.  The two ends are connected across a 5 V supply,
+and the wiper picks off a voltage somewhere in between.  The same current flows through the whole
+resistive element no matter where the wiper is, so the wiper voltage is proportional to its position:
+5 V at one end, 0 V at the other, and 2.5 V in the middle.  Use the "Resistance" slider to move
+the wiper.  This is how a volume control or a joystick works.
+
+
 %group Series/Parallel
 # move these
 %entry indseries Inductors in Series
@@ -224,6 +233,7 @@ This example shows <a
       middle circuit is being driven at resonance, which causes the current
       there to be lower than in the other two cases (because the impedance of
       the circuit is highest at resonance).
+
 %endgroup
 %group Passive Filters
 %entry filt-hipass High-Pass Filter (RC)
@@ -304,6 +314,19 @@ of the LC pair increases, keeping the output closer to the input.
 You can click on the frequency response graph to see
 the circuit in operation at that particular frequency.
 
+%entry bandnoise Band-pass w/ Noise
+This is a <a href="e-bandpass.html">band-pass filter</a> with
+<a href="http://en.wikipedia.org/wiki/White_noise">white noise</a> as its input.  The LC pair resonates
+at 500 Hz.  Near that frequency it has a very high impedance, so the output follows the input; at
+other frequencies it shorts the output to ground.
+<p>
+The 200 &Omega; resistor is large compared to the impedance of the inductor and capacitor, which gives the
+filter a <a href="http://en.wikipedia.org/wiki/Q_factor">Q</a> of about 100.  It only passes a band about
+5 Hz wide, from 498 to 503 Hz.  So even though the input contains all frequencies, the output looks
+almost like a 500 Hz sine wave whose amplitude wanders up and down.  The spectrum (in red) shows a single
+narrow peak.  Click "Play Audio" to hear it; it sounds like a whistle.
+
+
 %filter notch Notch Filter
 Also known as a band-stop filter, this one attenuates a range of frequencies
 close to the resonance frequency of the LC pair (shown at the lower right).
@@ -318,6 +341,95 @@ This is a series of three filters which direct three
   frequency ranges to appropriate speakers.  The filter on top is a
   low-pass filter, the middle one selects mid-range, and the filter on
   the bottom is a high-pass.
+
+%entry butter10lo Butterworth Low-Pass (10 pole)
+This is a ten-pole low-pass <a href="http://en.wikipedia.org/wiki/Butterworth_filter">Butterworth filter</a>
+made from a ladder of five inductors and five capacitors, driving a 50 &Omega; load.  The input sweeps
+from 100 Hz to 2 kHz.
+<p>
+A Butterworth filter has the flattest possible response in its passband: there are no ripples or peaks.
+Each inductor and capacitor adds one pole, and with ten of them, the response is very sharp.  The
+output is almost the same as the input up to about 900 Hz, it is down 3 dB at 1 kHz, and it is down
+20 dB (a factor of 10) at 1.26 kHz.  Above the cutoff, the output drops by a factor of 1024 every time
+the frequency doubles.  Compare this with the simple <a href="e-filt-lopass.html">RC low-pass filter</a>,
+which only drops by a factor of 2.
+
+%entry butter10hi Butterworth High-Pass (10 pole)
+This is a high-pass version of the <a href="e-butter10lo.html">ten-pole Butterworth low-pass filter</a>.
+The inductors and capacitors have swapped places: the capacitors are in series, passing high frequencies,
+and the inductors are to ground, shorting out low frequencies.  The input sweeps from 500 Hz to 8 kHz.
+The cutoff (-3 dB) frequency is 2 kHz, and the output is down by a factor of 10 at 1.59 kHz.
+
+%entry butter10loaud Butterworth Low-Pass w/ Noise
+This is the same <a href="e-butter10lo.html">ten-pole Butterworth low-pass filter</a>, with
+<a href="http://en.wikipedia.org/wiki/White_noise">white noise</a> as the input.  The scope shows the
+spectrum of the output (in red).  It is flat up to the 1 kHz cutoff frequency, and then falls off
+very steeply.  Click "Play Audio" to hear the filtered noise; it sounds like a low rumble.
+
+%entry butter10hiaud Butterworth High-Pass w/ Noise
+This is a <a href="e-butter10hi.html">ten-pole Butterworth high-pass filter</a> with
+<a href="http://en.wikipedia.org/wiki/White_noise">white noise</a> as the input.  This one has a cutoff
+frequency of 4.9 kHz.  The spectrum of the output (in red) shows that everything below the
+cutoff has been removed.  Click "Play Audio" to hear the filtered noise; it sounds like a hiss.
+
+%entry butterbandstop Butterworth Band-Stop
+This is a <a href="http://en.wikipedia.org/wiki/Band-stop_filter">band-stop filter</a> built like the
+<a href="e-butter10lo.html">Butterworth ladder filters</a>, but with each inductor and capacitor replaced by an LC pair.
+Each parallel LC pair along the top has a very high impedance near its
+<a href="e-res-par.html">resonance frequency</a>, blocking those frequencies, and each series LC pair to ground
+has a very low impedance near its <a href="e-res-series.html">resonance frequency</a>, shorting them out.
+All of them are tuned to the same frequency, 1.28 kHz.
+<p>
+The filter blocks frequencies from 650 Hz to 2.5 kHz (the -3 dB points).  The input sweeps from
+20 Hz to 4 kHz, so you can see the output fade out as the frequency enters the stop band, and come back as
+it leaves it.
+
+%entry besselbutter Bessel vs Butterworth
+This compares two ten-pole low-pass filters, each driven by an 80 Hz square wave.  The bottom one is the
+<a href="e-butter10lo.html">Butterworth filter</a>, and the top one is a
+<a href="http://en.wikipedia.org/wiki/Bessel_filter">Bessel filter</a>.
+<p>
+The Butterworth filter has a flat passband and a sharp cutoff at 1 kHz, but it delays some frequencies more than
+others.  So when the square wave's edges come through, the output
+<a href="http://en.wikipedia.org/wiki/Overshoot_(signal)">overshoots</a> to almost 7 V, and rings for a while
+before settling at 5 V.  The Bessel filter delays all frequencies in its passband by about the same amount, so
+its output rises smoothly to 5 V without any overshoot.  The price is a much more gradual cutoff:
+this one is down 3 dB at 525 Hz, and it attenuates high frequencies much less sharply than the Butterworth.
+Bessel filters are useful when the shape of a waveform matters more than the exact frequency response.
+
+%entry ringing Band-pass with Ringing
+This is a <a href="e-bandpass.html">band-pass filter</a> driven by a 100 Hz square wave.  The LC pair
+resonates at 1 kHz, and with the 100 &Omega; resistor, the filter has a
+<a href="http://en.wikipedia.org/wiki/Q_factor">Q</a> of about 8.
+<p>
+A square wave has components at 100 Hz, 300 Hz, 500 Hz, and so on, none of which is at 1 kHz.  But each edge of the
+square wave is a sudden step, which gives the LC pair a kick and starts it oscillating at its resonant frequency.
+The oscillation then dies out over about ten cycles, as its energy is lost in the resistor.  This is called
+<a href="http://en.wikipedia.org/wiki/Ringing_(signal)">ringing</a>.  A filter with a higher Q would ring for longer.
+
+%entry comb Comb Filter
+This is a ladder of eight inductors and seven capacitors, with
+<a href="http://en.wikipedia.org/wiki/White_noise">white noise</a> as the input, and a 1 k&Omega; load.
+The ladder acts like a <a href="e-tl.html">transmission line</a> with an impedance of 10 &Omega;.
+It takes about 0.43 ms for a signal to travel down it.  The 1 k&Omega; load is a bad match for that, so
+signals reflect off of the end, travel back to the source, reflect again, and so on.
+<p>
+The frequencies that fit this round trip are reinforced, and the rest cancel out.  The result is a
+<a href="http://en.wikipedia.org/wiki/Comb_filter">comb filter</a> with a series of very sharp peaks, at 584 Hz,
+1727 Hz, 2795 Hz, and so on, roughly odd multiples of the first.  The spectrum (in red) shows the
+peaks.  Click "Play Audio" to hear it; the noise turns into a hollow, pitched tone.
+<p>
+This sounds like blowing across the end of a metal tube, because it is almost the same thing.  The air in a tube
+is a transmission line for sound, with pressure playing the part of voltage and air flow playing the part of current.
+At the closed end of the tube, the air can't move, just as almost no current can flow into the 1 k&Omega; load.  At the
+open end, the pressure is held at the pressure of the surrounding air, just as the voltage source holds the input of
+the ladder at a fixed voltage.  A sound wave bounces back and forth between the two ends, and only frequencies whose
+quarter wavelength fits the tube (or an odd number of quarter wavelengths) build up.  So a tube closed at one end
+also has resonances at odd multiples of its lowest frequency.  Blowing across the open end makes a rushing, noisy flow
+of air that contains all frequencies, much like the noise source here, and the tube picks out its resonances.  The
+first peak here, at 584 Hz, matches a tube about 15 cm long.  The peaks of the ladder get a little closer together at higher
+frequencies, because the ladder is only a rough approximation of a continuous line.
+
 
 %endgroup
 
@@ -419,6 +531,7 @@ An ideal transformer (with sufficiently large inductance and
   and only work with AC.  This transformer passes DC at first, but
 after a short time, the DC voltage fades due to resistance in the primary and the
 finite inductance of the transformer coils.
+
 
 %endgroup
 
@@ -557,6 +670,75 @@ This circuit shows <a href="http://openbookproject.net/electricCircuits/AC/AC_11
   wasted in the power company's wires (aside from an initial spike to
   charge the capacitor).
 
+%entry grid Resistor Grid
+This is a grid of 5 &Omega; resistors, with 5 V applied between the middle of the top edge and the middle of the
+bottom edge.  Finding the resistance of a network like this by combining
+<a href="e-res-series.html">series</a> and parallel resistors is not possible; you have to solve for
+all the node voltages at once, which is what the simulator does.  Hover the mouse over the voltage source to
+see its current; the total resistance of the grid is 5 V divided by that current, about 8.85 &Omega;.
+<p>
+Most of the current flows straight down the middle column.  The resistors near the edges carry very
+little, and the horizontal resistors in the middle row carry none at all, because by symmetry both
+ends are at the same voltage.
+
+%entry grid2 Resistor Grid 2
+This is a large grid of 10 &Omega; resistors, with one resistor near the middle replaced by a 5 V voltage source.
+This is related to a well-known puzzle: what is the resistance between two adjacent nodes of an infinite grid of
+resistors?  The answer is half of one resistor.
+<p>
+Here the resistor between the two nodes has been removed, so we are measuring the resistance of the rest of the grid.
+Hover the mouse over the voltage source to see its current; the resistance is 5 V divided by that current,
+about 10.2 &Omega;.  In an infinite grid it would be exactly 10 &Omega;, the same as one resistor; this grid is
+large enough to come close.  Putting the missing resistor back in parallel would give the 5 &Omega; of the puzzle.
+
+%entry cube Resistor Cube
+This is a cube made of twelve 100 &Omega; resistors, with 5 V applied between two opposite corners.  The
+total resistance is 5/6 of one resistor, or 83.3 &Omega;, so 60 mA flows.
+<p>
+You can figure this out using symmetry.  The current splits evenly into the three resistors at the top corner, then
+splits again into six resistors in the middle, and joins back into three at the bottom corner.  So the total
+resistance is 100/3 + 100/6 + 100/3 = 83.3 &Omega;.  Note that the six middle resistors each carry half as
+much current as the others.
+
+
+%group Coupled LC's
+%entry coupled1 LC Modes (2)
+These are two identical circuits, each with three capacitors and two inductors.  This is the electrical version of
+three masses connected by two springs.  The capacitors start out charged, and the charge then sloshes back and
+forth through the inductors.  The scopes show the current in the ground return.
+<p>
+A system like this has <a href="http://en.wikipedia.org/wiki/Normal_mode">normal modes</a>, patterns
+of oscillation where every part oscillates at the same frequency.  The top circuit starts out with the outside
+capacitors at +5 V and -5 V, and the middle one at zero.  The middle capacitor stays at zero, and each outside
+capacitor just oscillates with one inductor, at 50 Hz.  The bottom circuit starts with both outside capacitors at
++5 V.  The middle capacitor then swings twice as far as the others, in the opposite direction, and the frequency
+is higher, 87 Hz (&radic;3 times as high).  If you start the circuit in some other state, the oscillation will be a
+mixture of these two modes.
+
+%entry coupled2 Weak Coupling
+This circuit has two identical LC circuits, coupled weakly by a large shared capacitor in the middle.  Each one would
+oscillate on its own at about 163 Hz.
+<p>
+The shared capacitor gradually transfers energy from one circuit to the other.  When the left circuit is
+oscillating strongly, the right one slowly picks up energy, until the right circuit is oscillating
+and the left one has almost stopped.  Then the energy moves back again.  The scopes show the voltage on each of the outer
+capacitors.  It takes about 65 ms for the energy to move from one side to the other, and 130 ms for a round trip.
+It is the same as two
+pendulums connected by a weak spring.
+<p>
+Another way to look at it is that the circuit has two <a href="e-coupled1.html">normal modes</a>, at 159 Hz and 167 Hz,
+and it is oscillating in a mixture of both.  The two modes slowly drift in and out of phase, causing
+<a href="http://en.wikipedia.org/wiki/Beat_(acoustics)">beats</a> at the difference frequency.
+
+%entry coupled3 LC Modes (3)
+These are three identical circuits, each with four capacitors and three inductors, like
+<a href="e-coupled1.html">LC Modes (2)</a> with one more stage.  This circuit has three oscillating modes,
+and each circuit has been started in one of them.  The frequencies are 38.5 Hz, 71 Hz, and 93 Hz.  The
+higher the frequency, the more times the pattern of voltages changes sign along the chain.  In the top circuit,
+the voltages go from negative to positive along the chain.  In the middle circuit, the voltages go
+negative, positive, positive, negative.  In the bottom one, they alternate.  A longer chain of the same kind is
+the <a href="e-ladder.html">LC ladder</a>.
+
 %appsize 640 550
 %entry ladder LC Ladder
 This
@@ -572,11 +754,52 @@ yes">&nbsp; </span></b><span style='font-weight:normal'>See the Feynman
 Lectures 22-6, 7.</span><b><o:p></o:p></b></p>
 
 
+%endgroup
+
 %appsize 800 600
 %entry phaseseq Phase-Sequence Network
 This circuit generates a
 series of sine waves with a phase difference of 90°.
 
+%entry 3phasewye 3-Phase Wye-Wye Balanced Load
+This is a <a href="http://en.wikipedia.org/wiki/Three-phase_electric_power">three-phase</a> power system.  Three
+120 V, 60 Hz sources, each 120&deg; out of phase with the next, are connected in a "wye" (or star), with one end of
+each tied together at the neutral point.  They drive three 1 k&Omega; resistors, also connected in a wye.
+The voltage between any two of the phase wires is 208 V, which is 120 V times &radic;3.
+<p>
+The load is balanced, so the three currents are equal in size and 120&deg; apart.  Their sum is always zero,
+so no current flows in the neutral wire.  Click on the switch to disconnect the neutral; nothing changes.
+This is one of the advantages of three-phase power: three wires can do the work of six.  Another is that the
+total power delivered to the load is constant, about 43 W, even though the power in each phase rises and falls
+120 times a second.
+
+
+%group Saturable Cores
+%entry satcore-inductor Saturable vs Linear Inductor (DC)
+Real inductors are usually wound on an iron or ferrite core, which greatly increases their inductance.  But the core
+can only hold so much magnetic flux.  When the current gets too large, the core
+<a href="http://en.wikipedia.org/wiki/Saturation_(magnetic)">saturates</a> and the inductance drops.
+<p>
+Here two 100 mH inductors are connected to a 10 V supply through 10 &Omega; resistors.  The one on the right is an
+ideal, linear inductor.  The one in the middle has a saturable core, with a saturation current of 300 mA; its
+inductance drops to half at 300 mA, and to a tenth at 900 mA.  Both currents eventually reach 1 A, but the scope
+shows that the current in the saturable inductor (yellow) rises much faster than the linear one (red).  At first
+the two are the same, but once the current passes a few hundred mA, the saturable inductor's inductance falls
+and it can no longer hold the current back.  This is why inductors in power supplies are rated for a maximum current.
+
+%entry satcore-comparison Low vs High Drive (AC Saturation)
+These two circuits are the same as the saturable inductor in the <a href="e-satcore-inductor.html">previous example</a>,
+driven by a 60 Hz AC source through a 10 &Omega; resistor.  The scopes show the voltage across each
+inductor (green) and its current (yellow).
+<p>
+On the left, the source is only 2 V, so the current stays around 40 mA, well below the 300 mA saturation current.
+The inductor behaves like an ideal <a href="e-inductac.html">inductor</a>, and the current is a sine wave that lags
+the voltage.  On the right, the source is 20 V.  Now the current peaks are large enough to saturate the core, and
+the inductance drops each time the current gets near its peak.  The current waveform gets sharp, narrow peaks,
+and is no longer a sine wave.  The same thing happens in a transformer that is driven with too much voltage or too
+low a frequency.
+
+%endgroup
 %endgroup
 %group Diodes
 %entry diodevar Diode
@@ -661,6 +884,21 @@ in one direction, charging the upper capacitor; the diode prevents the capacitor
 from being discharged when the input signal goes negative.  The bottom diode/capacitor
 pair works the same way for the negative portion of the input cycle.
 
+%entry voltdouble2 Voltage Doubler 2
+This is another kind of <a href="e-voltdouble.html">voltage doubler</a>, sometimes called a Greinacher or
+Villard doubler.  It generates 28 V from a 15 V (peak) input.
+<p>
+When the input goes negative, current flows up through the lower diode and charges the input capacitor to about 15 V,
+with its right side positive.  This capacitor and diode form a <a href="e-dcrestoration.html">DC restoration</a>
+(clamp) circuit, so the voltage at the junction of the two diodes swings from 0 V up to about 30 V instead of from -15 V to
++15 V.  The second diode and capacitor form a <a href="e-rectify.html">rectifier</a> that charges the output capacitor
+to the peak of that waveform, minus the drop across the two diodes.
+<p>
+Unlike the first voltage doubler, this one has one side of its output connected to the ground side of the input.
+Several of these stages can be stacked to get higher voltages; this is a
+<a href="http://en.wikipedia.org/wiki/Cockcroft%E2%80%93Walton_generator">Cockcroft-Walton multiplier</a>.
+
+
 %entry volttriple Voltage Tripler
 This circuit uses some diodes and capacitors to generate 42 V from an
 15 V input signal.
@@ -701,6 +939,20 @@ example</a>, each diode clips the top of the input waveform.  The diodes are pai
 clip both the negative and positive portions of the wave, and multiple pairs are used
 to better approximate a sine wave.  A long voltage divider selects
 the clipping voltages.
+
+%entry ringmod Ring Modulator
+A <a href="http://en.wikipedia.org/wiki/Ring_modulation">ring modulator</a> multiplies two signals together.
+Here a 200 Hz signal is applied through the transformer on the left, and a 300 Hz carrier through the transformer on the
+right.  The four diodes are connected in a ring between the two transformers, and the output is taken between their
+center taps, across the 1 &Omega; resistor.
+<p>
+The carrier turns the diodes on in pairs.  During one half of the carrier cycle, one pair connects the signal to the
+output directly; during the other half, the other pair connects it reversed.  So the output is the signal multiplied by
+the polarity of the carrier.  Because of the symmetry of the circuit, neither of the input frequencies appears
+in the output.  Instead, the output contains the sum and difference frequencies, 500 Hz and 100 Hz.  You can see the
+two mixed together in the scope at right.  Ring modulators are used in radio mixers and to make metallic,
+bell-like sounds in music synthesizers.
+
 
 %endgroup
 
@@ -1054,6 +1306,22 @@ output voltage as needed.
 <p>
 To hear the waveform, increase the simulation speed and press the <b>Play</b> button.
 
+%entry trianglevco Triangle VCO
+This is a voltage-controlled oscillator that produces a
+<a href="http://en.wikipedia.org/wiki/Triangle_wave">triangle wave</a>.  Its frequency is proportional to the input
+voltage, which is set by the "frequency" slider; with the default input of 1 V, it runs at 75 Hz.
+<p>
+The first op-amp is an <a href="e-amp-integ.html">integrator</a>.  A voltage divider puts its + input at half of the
+input voltage, and the input also feeds its &ndash; input through a 100k resistor, so a small current flows into the capacitor
+and the output ramps in one direction.  When the MOSFET turns on, it connects a 49.9k resistor that pulls twice as much current
+out of the &ndash; input, which reverses the current, so the output ramps the other way at the same rate.  The second op-amp is a
+<a href="e-amp-schmitt.html">Schmitt trigger</a> which watches the integrator output and switches the MOSFET
+whenever the output reaches about &plusmn;1.67 V.  Both ramp rates are proportional to the input voltage, so the
+frequency is too.  The third op-amp is a follower that buffers the output.
+<p>
+Compare this with the <a href="e-vco.html">voltage-controlled oscillator</a>, which works the same way.
+
+
 %appsize 700 450
 %entry phaseshiftosc Phase-Shift Oscillator
 This circuit is a <a href="http://en.wikipedia.org/wiki/Phase-shift_oscillator">phase-shift
@@ -1153,6 +1421,22 @@ outputs a voltage equal to the voltage drop across the resistor in order to
 ensure that the &ndash; terminal is at ground, which means that the output voltage
 is proportional to the resistor voltage (and therefore to the input current).
 
+%entry delta-pwm Delta PWM Encoder
+This circuit converts an analog signal into a stream of on/off pulses, and then converts it back again.  It is
+a form of <a href="http://en.wikipedia.org/wiki/Delta_modulation">delta modulation</a>.  The input is a 40 Hz sine wave.
+<p>
+The integrator on the right is the decoder.  The "encoded" signal goes through a comparator that turns it into
+&plusmn;15 V, which the integrator turns into a ramp that goes up or down.  The op-amp on the left is a
+<a href="e-amp-diff.html">differential amplifier</a> that subtracts the decoded output from the input.  The
+<a href="e-amp-schmitt.html">Schmitt trigger</a> watches this difference; whenever the decoded signal gets
+0.1 V too high, it switches the encoded output so that the decoded signal starts going down, and whenever
+it gets 0.1 V too low, it switches it back.  So the decoded output zigzags closely around the input.
+<p>
+The encoded signal is a fast square wave whose duty cycle follows the input voltage, like a
+<a href="http://en.wikipedia.org/wiki/Pulse-width_modulation">pulse-width modulated</a> signal.  The decoder
+only needs to integrate it, so it is very simple.
+
+
 %appsize 900 450
 %entry opamp-regulator Voltage Regulator
 This circuit takes a variable input voltage and outputs a stable voltage,
@@ -1166,6 +1450,139 @@ You can adjust the sliders at right to change the input current or load
 current; the 12V output voltage should not change.
 <p>
 Thanks to Eric Jorgensen for contributing this circuit.
+
+%appsize 640 500
+%entry opint 741 Internals
+This is the inside of a <a href="http://en.wikipedia.org/wiki/Operational_amplifier">741 op-amp</a>, the classic
+general-purpose op-amp, made from about 20 transistors.  It has no feedback here; the input is a 0.1 V, 120 Hz sine wave
+on the + input, with the &ndash; input grounded.  The gain is so large that the output is driven all the way to the
+supply rails, about &plusmn;14 V, so it is a square wave.
+<p>
+The input stage, on the left, is a <a href="e-trans-diffamp.html">differential amplifier</a> made of four
+transistors, with a <a href="e-mirror.html">current mirror</a> as its load.  It converts the difference between
+the inputs into a current.  The middle stage is a high-gain <a href="e-ceamp.html">common-emitter amplifier</a>
+using a <a href="e-darlington.html">Darlington pair</a>.  The 30 pF capacitor across it limits the op-amp's speed so
+that it remains stable when feedback is applied.  The output stage on the right is a
+<a href="e-pushpull.html">push-pull follower</a>, with a transistor and a 25 &Omega; resistor to limit
+the output current.  The transistors at the top are current mirrors that supply bias current to each stage.
+
+%appsize 640 500
+%entry opint-invert-amp 741 (inverting amplifier)
+This is the <a href="e-opint.html">741 op-amp</a> used as an <a href="e-amp-invert.html">inverting amplifier</a>
+with a gain of &minus;2, using 1k and 2k resistors.  The input is a 5 V, 40 Hz sine wave, and the output is a
+10 V sine wave, inverted.  Even though the transistors inside are not very linear, the feedback makes the
+amplifier as a whole very accurate.
+
+%appsize 640 500
+%entry opint-slew 741 Slew Rate
+This is the same <a href="e-opint-invert-amp.html">inverting amplifier</a>, with a 12 kHz square wave as the input.
+The output should be a 10 V square wave, but instead it is closer to a triangle wave.  The output can only change
+at about 0.6 V per microsecond; this is called the
+<a href="http://en.wikipedia.org/wiki/Slew_rate">slew rate</a>.  It takes about 32 &micro;s for the output to
+swing from &minus;10 V to +10 V, and the input only stays at the same level for 42 &micro;s.
+<p>
+The slew rate is set by the 30 pF compensation capacitor.  The input stage can only supply a limited current to
+charge it, so the voltage across it, and the output voltage, can only change so fast.
+
+%appsize 640 500
+%entry opint-current 741 Current Limits
+This is the same <a href="e-opint-invert-amp.html">inverting amplifier</a>, but with the resistors changed to
+150 &Omega; and 300 &Omega;.  The gain is still &minus;2, but now the output has to supply up to 33 mA to the
+feedback resistor.  The output stage has a current limit: when the current through the 25 &Omega; resistor
+gets large enough to turn on the transistor next to it, that transistor steals the base current from the output
+transistor.  So the positive half of the output is clipped at about 7 V, where the current is about 24 mA.
+The negative half reaches &minus;10 V; in this circuit, the transistor that pulls the output down has no current limit.
+
+%group Chaotic Circuits
+%appsize 640 500
+%entry rossler Rossler
+These circuits are <a href="http://en.wikipedia.org/wiki/Chaos_theory">chaotic</a>.  They never settle down into a
+repeating pattern, and their behavior depends so sensitively on their starting conditions that it can't be
+predicted for very long.  A chaotic circuit needs at least three things that store energy (here, three capacitors),
+and something nonlinear.
+<p>
+This one is an electronic version of the <a href="http://en.wikipedia.org/wiki/R%C3%B6ssler_attractor">R&ouml;ssler
+attractor</a>.  Each of the three op-amps on the right is an <a href="e-amp-integ.html">integrator</a>, with an output
+voltage that represents one of the variables x, y, and z.  The resistors feed each variable back into the
+integrators in the right proportions to solve the R&ouml;ssler equations, and the other op-amps invert signals where needed.
+Two of the integrators form a <a href="e-sine.html">sine wave oscillator</a> whose amplitude slowly grows.
+The diode is the nonlinear part: when x gets large enough, it turns on and makes z jump up, which pushes x back down
+toward the center.
+<p>
+The scope on the right plots y against x; it shows a spiral that grows, and then gets thrown back to the middle.
+The scope on the left plots z against y, showing the spikes in z.  The shape that the plots trace out over time
+is called a strange attractor.
+
+%entry vilnius Vilnius
+This is the Vilnius chaotic oscillator, a simple chaotic circuit.  The op-amp is a noninverting amplifier whose gain
+is set by the potentiometer.  Its output drives an LC circuit (the 100 mH inductor and the two capacitors), and
+the voltage on the 100 nF capacitor is fed back to its input.  With enough gain, this would just be an
+<a href="http://en.wikipedia.org/wiki/Electronic_oscillator">oscillator</a> whose amplitude keeps growing.
+<p>
+The diode, biased from the +20 V supply, is the nonlinear part.  It conducts only on one side of the
+oscillation, and when it does, it quickly drains charge from the 15 nF capacitor, knocking the oscillation back down.
+How strongly this happens depends on the size of the previous cycle, so the oscillation never quite repeats.
+The scopes plot the circuit's voltages against each other.  Try adjusting the "Resistance" slider to change the gain and
+see how the behavior changes.
+
+%appsize 640 550
+%entry chua Chua
+<a href="http://en.wikipedia.org/wiki/Chua%27s_circuit">Chua's circuit</a> is the classic chaotic circuit.  It has two
+capacitors, an inductor, a resistor, and a nonlinear negative resistance called the Chua diode.
+<p>
+The Chua diode is on the right.  It is made from two <a href="e-nic-r.html">negative impedance converters</a>, which
+act like negative resistors.  One of them saturates before the other, so the total resistance has one value for
+small voltages and another for large voltages.  On the left, two op-amps make a <a href="e-gyrator.html">gyrator</a>
+that simulates the inductor using the 100 nF capacitor; it is hard to find a real inductor with the right value.
+The 10 nF and 100 nF capacitors in the middle are the other two energy-storing parts, and the "R" slider is the
+resistor that couples the two capacitors together.
+<p>
+The negative resistance pumps energy in, making the circuit oscillate around one of two points.  The oscillation
+grows until it is thrown over to the other point, where it starts again.  The scopes show the voltages plotted against
+each other; the double spiral is the famous "double scroll" attractor.  Try adjusting R and R10 to see how the behavior
+changes.  For some values the circuit oscillates normally, and for others it is chaotic.
+
+%entry chaos1 Chaos 1
+This is another chaotic circuit, with three integrators and a nonlinear switching element.  The bottom left op-amp and the
+bottom right op-amp are <a href="e-amp-integ.html">integrators</a>, and the 1k resistor and 500 nF capacitor in the
+middle form a third energy-storing element.  The two op-amps at the top form the nonlinear part,
+switching the feedback signal between two levels like a <a href="e-amp-schmitt.html">comparator</a>.
+<p>
+The integrators produce an oscillation that spirals outward around one of two points.  When it gets far enough from
+that point, the switching element flips, and the oscillation starts spiraling around the other point.  The number
+of turns it makes on each side never settles into a pattern.  The scopes plot the two outputs against each other.
+
+%appsize 640 550
+%entry chaos2 Chaos 2
+This circuit shows how a circuit goes from simple oscillation to chaos as one component value changes.  It has three
+<a href="e-amp-integ.html">integrators</a> in a loop, and a nonlinear element (the op-amp and diodes at the upper right).
+The R1 resistor controls the damping in the first integrator.
+<p>
+Edit R1 (double-click on it) and set it to different values.  The text in the circuit lists the values where the
+behavior changes.  Below 53.2k, the circuit oscillates in a single loop.  At 53.2k, the loop splits into two loops of
+different sizes, which together take twice as long to repeat.  This is a
+<a href="http://en.wikipedia.org/wiki/Period-doubling_bifurcation">period-doubling bifurcation</a>.  At 65k, it splits
+again into four loops, and a little above 72.1k, the circuit becomes chaotic: at 80k, the pattern never repeats.
+The same route to chaos is seen in the <a href="http://en.wikipedia.org/wiki/Logistic_map">logistic map</a> and in many
+physical systems.
+<p>
+Even above that, there are windows of regular behavior hidden among the chaos.  With R1 at 100k (the default), the
+pattern repeats after six loops, and at 93.9k it repeats after ten.
+
+%entry jerk Jerk
+This is a "jerk" circuit, which is one of the simplest possible chaotic circuits.  The rate of change of acceleration is
+called <a href="http://en.wikipedia.org/wiki/Jerk_(physics)">jerk</a>, and this circuit solves a single equation for
+the jerk, the third derivative of a variable x.
+<p>
+The three op-amps at the bottom are <a href="e-amp-integ.html">integrators</a>.  Their outputs are the
+acceleration, the velocity, and x itself.  These are fed back through the resistors to the input of the first
+integrator, which sets the jerk.  The op-amp and diode at the top are the nonlinear part; together they
+produce a voltage proportional to the absolute value of x.  Without the diode, the circuit would be a linear
+oscillator; with it, the circuit becomes chaotic.  The scopes plot each output against the next one.
+
+%endgroup
+
+
 
 %endgroup
 
@@ -1348,6 +1765,18 @@ the output connected to the input, this circuit amplifies its input 150x.
 %entry inv-osc Inverter Oscillator
 This example shows how two <a href="e-cmosinverter.html">CMOS inverters</a> can serve
 as an oscillator, using feedback.
+
+%entry crystalosc CMOS Crystal Oscillator
+This is a <a href="http://en.wikipedia.org/wiki/Pierce_oscillator">Pierce oscillator</a>, the crystal oscillator used in
+most digital circuits.  It uses a <a href="e-cmosinverter.html">CMOS inverter</a>, a 10.1 MHz
+<a href="http://en.wikipedia.org/wiki/Crystal_oscillator">crystal</a>, and two 22 pF capacitors.
+<p>
+The 1 M&Omega; resistor biases the inverter into the middle of its range, so that it works as a high-gain
+<a href="e-invertamp.html">inverting amplifier</a>.  The inverter shifts the phase by 180&deg;.  The crystal and the two
+capacitors shift it by another 180&deg;, but only at one frequency, just above the crystal's series resonance, where it acts like
+an inductor.  So the circuit oscillates at that frequency, about 10.08 MHz.  The 1k resistor limits how hard the inverter drives
+the crystal.  The second inverter turns the sine wave into a clean square wave.
+
 
 %group Logic
 %entry cmosnand CMOS NAND
@@ -1611,6 +2040,21 @@ currents from Q1 and Q2 flow through the left half, and not the
 right half.  We use high-beta transistors in this circuit to make
 these base currents as small as possible.
 
+%entry darlington Darlington Pair
+A <a href="http://en.wikipedia.org/wiki/Darlington_transistor">Darlington pair</a> is two transistors connected so that the
+emitter current of the first one becomes the base current of the second.  The current gain of the pair is about the
+product of the two gains; here each transistor has a gain of 100, so the pair has a gain of about 10,000.
+<p>
+Click the switch to close it.  The 2 M&Omega; resistor allows only about 2 &micro;A into the base, but that is enough
+to drive 14 mA through the 300 &Omega; load, almost the most the load allows.  A single transistor would
+need 100 times as much base current to do that.
+<p>
+The drawbacks are that the base has to be about 1.2 V above the emitter to turn the pair on (two diode drops instead of one),
+and the pair can't saturate fully.  The output transistor's collector can't go lower than the first transistor's
+emitter, so there is about 0.8 V across the pair even when it is fully on.  You can see this by hovering the
+mouse over the transistors.
+
+
 %group Differential Amplifiers
 %entry trans-diffamp Differential Amplifier
 This is a <a
@@ -1849,7 +2293,87 @@ Eventually the output voltage goes negative, which shuts off Q1 and
 turns on Q2.  Q2 doesn't draw much base current, though, until the
 output voltage is at about -690 mV.  At this point, the cycle begins again.
 
+%entry crystalosc2 Crystal Oscillator
+This is a <a href="e-colpitts.html">Colpitts oscillator</a> that uses a
+<a href="http://en.wikipedia.org/wiki/Crystal_oscillator">quartz crystal</a> instead of an inductor.  The crystal is a thin
+slice of quartz that vibrates mechanically; because quartz is
+<a href="http://en.wikipedia.org/wiki/Piezoelectricity">piezoelectric</a>, the vibration interacts with the voltage across it,
+and electrically it acts like an LC circuit with a very high <a href="http://en.wikipedia.org/wiki/Q_factor">Q</a>, about
+25,000 here.
+<p>
+The transistor is an <a href="e-follower.html">emitter follower</a>.  The two 100 pF capacitors form a divider that feeds
+part of the emitter voltage back to the base, as in the Colpitts oscillator.  Between its series and parallel resonant
+frequencies (10.066 and 10.083 MHz), the crystal acts like an inductor, and that is the only range where the circuit can
+oscillate.  So the frequency is set very precisely by the crystal, and hardly depends on the other components.  Crystal
+oscillators like this one are used in almost every clock, computer, and radio.
+
+
 %endgroup
+%appsize 640 550
+%entry gilbertcell Gilbert Cell Multiplier
+The <a href="http://en.wikipedia.org/wiki/Gilbert_cell">Gilbert cell</a> is a circuit that multiplies two signals together.
+It is used as a mixer in radios, and in analog multiplier chips.  Here it multiplies an 80 Hz sine wave by a 10 Hz
+triangle wave.  The output is an 80 Hz sine wave whose amplitude follows the triangle wave: it shrinks to zero and
+then grows again inverted as the triangle goes negative.
+<p>
+The circuit is built around <a href="e-trans-diffamp.html">differential amplifiers</a>.  One pair, driven by the
+triangle wave, splits a fixed current between two paths in proportion to its input.  Those two currents feed two
+cross-coupled pairs driven by the sine wave.  The gain of a differential pair is proportional to its current, so the difference
+between the output currents is proportional to the product of the two inputs.  The op-amp converts this difference into the
+output voltage.  The rest of the transistors linearize the inputs, so that the multiplication still works for large
+signals.
+
+%appsize 740 500
+%entry rmsconverter True RMS Converter
+This circuit measures the <a href="http://en.wikipedia.org/wiki/Root_mean_square">RMS</a> value of its input: the square
+root of the average of the square of the input.  This is the value that tells how much power a signal would deliver
+to a resistor.  The input is a 5 V, 80 Hz sine wave, and the output settles at about 3.53 V, which is 5 V
+divided by &radic;2.
+<p>
+The two op-amps on the left are a <a href="e-amp-fullrect.html">precision full-wave rectifier</a>.  The transistors and op-amps
+in the middle use the exponential relationship between a transistor's base voltage and its collector current to compute
+the square of the input divided by the output.  The op-amp on the lower right averages this with a 100k resistor and a 1 &micro;F
+capacitor.  When the output is equal to the average of the input squared divided by the output, it is equal to the RMS value.
+The trimmer potentiometer adjusts for errors.
+<p>
+A simple meter would just average the rectified input, and multiply by a correction factor that is only right for
+sine waves.  This circuit gives the right answer for any waveform.
+
+%entry joule-thief Joule Thief
+A <a href="http://en.wikipedia.org/wiki/Joule_thief">Joule thief</a> is a simple circuit that lights an LED from a single
+1.5 V battery, even though the LED needs almost 2 V.  It can even keep running until the battery is almost dead,
+"stealing" the last of its energy.
+<p>
+It is a <a href="http://en.wikipedia.org/wiki/Blocking_oscillator">blocking oscillator</a>.  When the transistor turns on,
+current builds up in the transformer's primary winding.  The secondary winding feeds the base, keeping the transistor
+on.  Once the current stops increasing, the feedback goes away and the transistor turns off.  The
+<a href="e-inductkick.html">inductive kickback</a> from the transformer then drives the collector up to about 2.5 V,
+which pushes current through the diode into the capacitor and LED.  Then the cycle starts again.  It repeats every few
+microseconds, and keeps about 13 mA flowing through the LED.  The diode and capacitor smooth out the current; in most
+Joule thieves the LED is connected directly and flickers too fast to see.
+
+%entry transrectifier Full-Wave Rectifier
+This circuit uses a single transistor as a full-wave rectifier.  The input is a 5 V, 40 Hz sine wave, with a 0.655 V
+offset to make up for the base-emitter drop.
+<p>
+When the input is negative, the transistor works as a <a href="e-phasesplit.html">phase splitter</a>: the current through
+the emitter resistor also flows through the collector resistor, and since they are the same, the collector voltage is
+the inverse of the input.  When the input is positive, the collector would have to go below the emitter, which isn't
+possible.  Instead, the transistor saturates and the collector follows the emitter, which follows the input.  So the
+output is the absolute value of the input.  This only works well with a transistor that has a high gain; try
+reducing the "Beta/hFE" slider to see what happens.
+
+%entry early Early Effect
+The <a href="http://en.wikipedia.org/wiki/Early_effect">Early effect</a> is the tendency of a transistor's collector
+current to increase as the collector voltage increases, even with a constant base current.  The collector voltage
+widens the depletion region at the base-collector junction, which makes the effective width of the base smaller.
+<p>
+These two circuits are the same, except that the transistor on the right has the Early effect enabled, with an Early voltage of
+50 V.  The base current is fixed, and the collector supply sweeps up and down.  The scopes plot the collector current
+against the collector-emitter voltage.  On the left, the current rises quickly and then stays flat; on the right, it keeps
+rising as the voltage increases.  If you extend the sloping line to the left, it would cross zero current at
+&minus;50 V.  The Early effect limits the gain of transistor amplifiers, and makes
+<a href="e-currentsrc.html">current sources</a> less ideal.
 
 %group Logic
 %entry rtlinverter RTL Inverter
@@ -2331,6 +2855,18 @@ to the threshold voltage before the
 input goes low again.  If the input stays high, then the capacitor is
 allowed to charge fully, and the 555 timing interval ends, bringing
 the output low.
+
+%entry 555dutycycle 555 Adjustable Duty Cycle Oscillator
+This is a variation of the <a href="e-555square.html">555 square wave generator</a> with a duty cycle that can be
+adjusted without changing the frequency.  The capacitor is charged and discharged from the 555's output, through two diodes
+and the two halves of a 100k potentiometer.
+<p>
+When the output is high, the capacitor charges through one diode and one side of the potentiometer, until it reaches
+2/3 of the supply voltage.  Then the output goes low, and the capacitor discharges through the other diode and the other side
+of the potentiometer, until it reaches 1/3 of the supply.  Moving the wiper with the "Resistance" slider makes one time
+longer and the other shorter by the same amount.  The total stays the same, so the frequency stays at about 50 kHz
+while the duty cycle changes.  With the wiper in the middle, the duty cycle is 50%.
+
 
 %endgroup
 
