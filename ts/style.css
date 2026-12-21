@@ -898,7 +898,8 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
     border: 1px solid var(--border);
     border-radius: 8px;
     box-shadow: var(--shadow);
-    overflow: hidden;
+    /* No overflow: hidden here -- it would clip the scope filter menu,
+       which drops below the header (invisible when the list is empty). */
     z-index: 10000;
 }
 
@@ -943,6 +944,8 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
 .command-palette-list {
     max-height: 360px;
     overflow-y: auto;
+    /* clips the selected row's background to the panel's rounded corners */
+    border-radius: 0 0 7px 7px;
 }
 
 .command-palette-section-label {
