@@ -28,6 +28,7 @@ import { EditInfo } from "./EditInfo";
 import { ExprParser, ExprState } from "./Expr";
 import { CirSim } from "./CirSim";
 import { parseIntStrict } from "./NumberParse";
+import { Locale } from "./Locale";
 
 class LookupEntry {
     lo: number;
@@ -237,7 +238,7 @@ export class InstructionDisplayElm extends CircuitElm {
             const eq = line.indexOf('=');
             if (eq < 0) {
                 if (ei !== null)
-                    ei.setError("missing =: " + line);
+                    ei.setError(Locale.LSF("missing =: %1", line));
                 continue;
             }
             const key = line.substring(0, eq).trim();

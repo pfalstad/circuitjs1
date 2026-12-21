@@ -483,8 +483,10 @@ export class EditDialog extends Dialog {
             if (ei.error === null)
                 this.elm.setEditValue(i, ei);
             if (ei.error !== null) {
-                const field = ei.errorFieldName ?? ei.name;
-                const msg   = (field && field.length > 0) ? field + ": " + ei.error : ei.error;
+                // setError() takes untranslated text (or text already run through LSF())
+                const field = Locale.LS(ei.errorFieldName ?? ei.name);
+                const err   = Locale.LS(ei.error);
+                const msg   = (field && field.length > 0) ? field + ": " + err : err;
                 this.errorLabel.textContent = msg;
                 this.errorLabel.style.display = "";
                 return false;

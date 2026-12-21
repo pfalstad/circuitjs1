@@ -56,7 +56,7 @@ export class Counter2Elm extends ChipElm {
     getChipName(): string {
         if (this.modulus === 0)
             return "Counter";
-        return Locale.LS("Counter") + Locale.LS(" (mod ") + this.modulus + ")";
+        return Locale.LSF("Counter (mod %1)", this.modulus);
     }
 
     // pin indices, set by setupPins().  "declare" so that no field initializer resets

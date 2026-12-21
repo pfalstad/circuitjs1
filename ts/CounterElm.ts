@@ -67,7 +67,7 @@ export class CounterElm extends ChipElm {
     getChipName(): string {
         if (this.modulus === 0)
             return "Counter";
-        return Locale.LS("Counter") + Locale.LS(" (mod ") + this.modulus + ")";
+        return Locale.LSF("Counter (mod %1)", this.modulus);
     }
 
     setupPins(): void {

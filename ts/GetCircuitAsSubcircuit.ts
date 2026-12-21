@@ -27,6 +27,7 @@ import { HookRegistry } from "./HookRegistry";
 import { LabeledNodeElm } from "./LabeledNodeElm";
 import { SimulationManager } from "./SimulationManager";
 import { SwitchElm } from "./SwitchElm";
+import { Locale } from "./Locale";
 
 function getCircuitAsComposite(sim: SimulationManager): SubcircuitModel | null {
     const elmDoc = document.implementation.createDocument(null, "elms");
@@ -153,8 +154,7 @@ function getCircuitAsComposite(sim: SimulationManager): SubcircuitModel | null {
         for (let j = 0; j !== ce.getRefNodeCount(); j++) {
             const n = ce.getNode(ce.getRefNodeBase() + j).index;
             if (n !== 0 && !inModel[n]) {
-                window.alert('Element "' + ce.getElmType() +
-                    '" refers to a node outside the selection');
+                window.alert(Locale.LSF('Element "%1" refers to a node outside the selection', ce.getElmType()));
                 for (const se of closedSwitches) se.position = 0;
                 return null;
             }

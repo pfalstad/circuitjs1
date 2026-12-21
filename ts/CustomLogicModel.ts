@@ -24,6 +24,7 @@ import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { CirSim } from "./CirSim";
 import { ModelRegistry } from "./ModelRegistry";
 import { parseIntStrict } from "./NumberParse";
+import { Locale } from "./Locale";
 
 export class CustomLogicModel implements Editable {
     static readonly FLAG_SCHMITT = 1;
@@ -199,22 +200,22 @@ export class CustomLogicModel implements Editable {
             const s0 = s.replace(/ /g, "").split("=");
             if (s0.length !== 2) {
                 if (ei != null)
-                    ei.setError("error on line " + (i + 1));
+                    ei.setError(Locale.LSF("error on line %1", i + 1));
                 return;
             }
             if (s0[0].length < this.inputs.length) {
                 if (ei != null)
-                    ei.setError("must have >= " + this.inputs.length + " digits on left side (line " + (i + 1) + ")");
+                    ei.setError(Locale.LSF("must have >= %1 digits on left side (line %2)", this.inputs.length, i + 1));
                 return;
             }
             if (s0[0].length > this.inputs.length + this.outputs.length) {
                 if (ei != null)
-                    ei.setError("must have <= " + (this.inputs.length + this.outputs.length) + " digits on left side (line " + (i + 1) + ")");
+                    ei.setError(Locale.LSF("must have <= %1 digits on left side (line %2)", this.inputs.length + this.outputs.length, i + 1));
                 return;
             }
             if (s0[1].length !== this.outputs.length) {
                 if (ei != null)
-                    ei.setError("must have " + this.outputs.length + " digits on right side (line " + (i + 1) + ")");
+                    ei.setError(Locale.LSF("must have %1 digits on right side (line %2)", this.outputs.length, i + 1));
                 return;
             }
             const rl = s0[0];
@@ -229,7 +230,7 @@ export class CustomLogicModel implements Editable {
                 }
                 if (xc < 'a' || xc > 'z') {
                     if (ei != null)
-                        ei.setError("error on line " + (i + 1));
+                        ei.setError(Locale.LSF("error on line %1", i + 1));
                     return;
                 }
                 // if a letter appears twice, capitalize it the 2nd time so we can compare

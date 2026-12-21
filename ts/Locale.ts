@@ -52,6 +52,16 @@ export class Locale {
         return s;
     }
 
+    // Translate a template, then fill in its %1, %2, ... placeholders from args, so a
+    // translation can put them wherever its grammar needs them, e.g.
+    //   LSF("must have at least %1 digits on left side (line %2)", n, line)
+    static LSF(s: string, ...args: unknown[]): string {
+        return Locale.LS(s).replace(/%(\d)/g, (m, d) => {
+            const i = Number(d) - 1;
+            return i >= 0 && i < args.length ? String(args[i]) : m;
+        });
+    }
+
     // Look up a catalog entry without the LS() fallback: returns null when the
     // key is absent, so callers can tell "not translated" from "translated to
     // the same text". Used for non-UI entries such as "search:<ElmClass>".

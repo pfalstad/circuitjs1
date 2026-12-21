@@ -135,7 +135,7 @@ export class Toolbar {
             iconLabel.addEventListener('mouseover', () => {
                 const label = CirSim.theApp.getLabelTextForClass(command.getItemName());
                 if (label != null)
-                    this.setModeLabel(label + Locale.LS(": Drag And Drop To Create"));
+                    this.setModeLabel(Locale.LSF("%1: Drag And Drop To Create", label));
             });
             iconLabel.addEventListener('mouseout', () => UIManager.theUI.updateToolbar());
         }
@@ -301,7 +301,7 @@ export class Toolbar {
             variantButton.addEventListener('mouseover', () => {
                 const label = app.getLabelTextForClass(command.getItemName());
                 if (label != null)
-                    this.setModeLabel(label + Locale.LS(": Drag And Drop To Create"));
+                    this.setModeLabel(Locale.LSF("%1: Drag And Drop To Create", label));
             });
             variantButton.addEventListener('mouseout', () => UIManager.theUI.updateToolbar());
 

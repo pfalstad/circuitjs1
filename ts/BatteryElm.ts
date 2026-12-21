@@ -171,7 +171,7 @@ export class BatteryElm extends CircuitElm {
             const eq = line.indexOf('=');
             if (eq < 0) {
                 if (ei != null)
-                    ei.setError("missing =: " + line);
+                    ei.setError(Locale.LSF("missing =: %1", line));
                 continue;
             }
             try {
@@ -182,7 +182,7 @@ export class BatteryElm extends CircuitElm {
                 this.socTable.push([socPct, v]);
             } catch (e) {
                 if (ei != null)
-                    ei.setError("bad line: " + line);
+                    ei.setError(Locale.LSF("bad line: %1", line));
             }
         }
         // insertion sort by SOC percent (tables are tiny, simplicity over speed)
