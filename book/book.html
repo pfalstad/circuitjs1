@@ -2386,6 +2386,70 @@ version, the gain of 1.586 is just enough to keep the response flat without maki
 a <a href="http://en.wikipedia.org/wiki/Butterworth_filter">Butterworth filter</a>.  With more gain, the
 response would have a peak at the cutoff frequency, and with a gain of 3, the circuit would oscillate.
 
+%entry allpass1 Allpass
+This is an <a href="http://en.wikipedia.org/wiki/All-pass_filter">allpass filter</a>, which passes all
+frequencies with the same gain, but shifts their phase by different amounts.  The input frequency keeps
+changing, sweeping up and down from 10 Hz to 2 kHz.
+<p>
+The op-amp subtracts the input from twice the voltage on the capacitor.  At low frequencies, the capacitor
+follows the input, so the output is the same as the input.  At high frequencies, the capacitor can't keep up and
+stays near zero, so the output is the input turned upside down (shifted by 180&deg;).  At about 160 Hz, where the
+resistor and capacitor have the same impedance, the output is 90&deg; behind the input.
+<p>
+In the scope, the output always has the same amplitude as the input, but it slides back and forth relative to the
+input as the frequency changes.  Allpass filters are used to correct the phase shifts caused by other filters,
+and in audio effects such as the <a href="http://en.wikipedia.org/wiki/Phaser_%28effect%29">phaser</a>.
+
+%entry allpass2 Allpass w/ Square
+This is the same <a href="e-allpass1.html">allpass filter</a>, with a 100 Hz square wave as the input.
+<p>
+A square wave is made of a sine wave at 100 Hz plus <a href="http://en.wikipedia.org/wiki/Harmonic">harmonics</a>
+at 300, 500, 700 Hz, and so on.  The filter passes all of them with the same amplitude, but shifts each one by a
+different amount, so they no longer add up to a square wave.  Each time the input jumps, the output jumps the
+opposite way, and then swings back as the capacitor charges.
+<p>
+The output looks completely different from the input, even though every frequency in it has the same amplitude.
+Our ears are not very sensitive to phase, so the two would sound almost the same.
+
+%appsize 740 450
+%entry actbutterlo Butterworth Low-Pass
+This is a six-pole low-pass <a href="http://en.wikipedia.org/wiki/Butterworth_filter">Butterworth filter</a>
+with a cutoff frequency of 1 kHz.  It is made from three two-pole stages like
+the <a href="e-filt-vcvs-lopass.html">VCVS low-pass filter</a>, one after the other.
+<p>
+Here each op-amp just follows its input, with a gain of 1, and the boost near the cutoff frequency is set by the
+ratio of the two capacitors instead.  All three stages have the same cutoff frequency, but different amounts of
+boost: the first stage has a large peak at the cutoff, the second one is flat, and the third one starts to droop
+before it.  Together, the peak and the droop cancel out, so the response is flat up to 1 kHz.  Above that, the output
+drops by a factor of 64 every time the frequency doubles, much steeper than a single two-pole stage.
+<p>
+The input is <a href="http://en.wikipedia.org/wiki/White_noise">white noise</a>, which contains all frequencies.
+The scope shows the output, along with its spectrum (in red), which has very little left above 1 kHz.  Click "Play
+Audio" to hear the filtered noise.
+
+%appsize 740 450
+%entry actbutterhi Butterworth High-Pass
+This is a six-pole high-pass version of the <a href="e-actbutterlo.html">Butterworth low-pass filter</a>, with
+the resistors and capacitors swapped.  It passes frequencies above about 4.9 kHz.  Below that, the output drops by a
+factor of 64 every time the frequency is halved.
+<p>
+As in the low-pass version, each stage has a gain of 1, and the three stages have the same cutoff frequency but
+different amounts of boost, which add up to a flat response.  The input is white noise, and the scope shows the
+spectrum of the output (in red), with the low frequencies removed.
+
+%appsize 740 450
+%entry actbutterband Butterworth Band-Pass
+This is an eight-pole <a href="http://en.wikipedia.org/wiki/Band-pass_filter">band-pass</a> Butterworth
+filter, which passes frequencies between about 1.4 and 2.4 kHz.
+<p>
+It is made from four <a href="http://en.wikipedia.org/wiki/Multiple_feedback_topology">multiple-feedback</a>
+band-pass stages.  In each stage, the op-amp gets feedback through both a capacitor and a resistor, and the
+response has a peak.  The four stages are tuned to slightly different frequencies (about 1.4, 1.7, 2.1, and 2.4 kHz),
+so their peaks overlap to make a flat passband with steep sides.
+<p>
+The input is <a href="http://en.wikipedia.org/wiki/White_noise">white noise</a>, and the scope shows the output and its
+spectrum (in red).  Click "Play Audio" to hear the result, a hiss with a pitch of about 2 kHz.
+
 %endgroup
 
 %group Analog/Digital
