@@ -193,3 +193,56 @@ save
 doExportAsSVG
 doExportAsSVGFromAPI
 .circuitjs
+ off1
+ off2
+.001*v(in)
+v(in)
+.menuDropdown, .elmContextMenu
+td.gwt-MenuItem.open > .menuDropdown, .elmContextMenu
+0x0:
+'148 Font
+auto
+base
+base64
+ccm
+clm
+plm
+rlm
+cir
+elms
+checkbox
+choice
+circuit
+circuits
+components
+menu
+all
+command-palette-filter
+dark
+light
+system
+dump
+exportaslocalfile
+fmt 
+layout
+link
+models
+nearest
+none
+noopener
+object-fit: contain; page-break-inside: avoid; } }
+outside
+pointer
+red
+style
+utf8
+width=device-width
+auto-tests/
+already a test
+different elements when loaded again
+no <test> tag
+no scope data to compare
+no scopes
+testlist
+testui
+uitest
