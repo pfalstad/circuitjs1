@@ -345,12 +345,13 @@ td4-add2.txt TD4 Add 2
 -
 -
 +Analog/Digital
-flashadc.txt Flash ADC
-deltasigma.txt Delta-Sigma ADC
-hfadc.txt Half-Flash (Subranging) ADC
 dac.txt Binary-Weighted DAC
 r2rladder.txt R-2R Ladder DAC
 swtreedac.txt Switch-Tree DAC
+flashadc.txt Flash ADC
+deltasigma.txt Delta-Sigma ADC
+hfadc.txt Half-Flash (Subranging) ADC
+saradc.txt Successive-Approximation ADC
 digsine.txt Digital Sine Wave
 qam-256.txt QAM-256 Modulator/Demodulator
 -
