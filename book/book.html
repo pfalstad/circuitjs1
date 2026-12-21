@@ -422,6 +422,91 @@ finite inductance of the transformer coils.
 
 %endgroup
 
+%group Relays
+%entry relay Relay
+This is a <a href="http://en.wikipedia.org/wiki/Relay">relay</a>, which is a switch controlled by
+an electromagnet.  When enough current flows through the coil at the bottom of the relay,
+its magnetic field pulls the switch down to the lower contact.  When the current
+stops, the switch springs back to the upper contact.
+<p>
+Use the "Coil Voltage" slider to change the voltage across the coil.  This is a 5 V relay; it switches on
+when the voltage reaches about 3.75 V.  Once it is on, it stays on until the voltage drops below about 0.5 V,
+because it takes less current to hold the switch down than to pull it down in the first place.
+
+%entry relayand Relay AND
+This is an <a href="http://en.wikipedia.org/wiki/AND_gate">AND gate</a> made from three relays.
+The switches are in series, so the 5 V supply is connected to the output only when all three
+relays are on.  Otherwise, the resistor pulls the output to ground.
+<p>
+Click on the inputs (at the bottom) to toggle their state.
+
+%entry relayor Relay OR
+This is an <a href="http://en.wikipedia.org/wiki/OR_gate">OR gate</a> made from three relays.
+The switches are in parallel, so if any of the relays is on, it connects the 5 V supply to the
+output.  If they are all off, the resistor pulls the output to ground.
+<p>
+Click on the inputs (at the bottom) to toggle their state.
+
+%entry relayxor Relay XOR
+This is an <a href="http://en.wikipedia.org/wiki/XOR_gate">exclusive OR gate</a> made from
+two relays.  The contacts of the two relays are cross-connected, so there is a path from the 5 V
+supply to the output only if one relay is on and the other is off.  This is the same idea used to
+control a light from two places with <a href="e-3way.html">3-way switches</a>.
+<p>
+Click on the inputs (at the bottom) to toggle their state.
+
+%appsize 640 500
+%entry relaymux Relay Mux/Demux
+This is a <a href="http://en.wikipedia.org/wiki/Multiplexer">demultiplexer</a>, which uses relays to connect the 5 V supply to one of eight outputs, selected by the three
+inputs at the bottom.  The first relay selects the upper or lower half of the outputs, the
+second one selects half of those, and the third one makes the final choice.  The second relay has two
+switches operated by the same coil, and the third one has four.
+<p>
+Since the signal being switched is always 5 V, this is also a 3-to-8 <a
+href="http://en.wikipedia.org/wiki/Binary_decoder">decoder</a>: exactly one output is high at a time.
+<p>
+Current can flow through a relay's switch in either direction, so the same circuit could be
+used in reverse as a multiplexer, connecting one of eight inputs to a single output.
+
+%entry relayff Relay Flip-Flop
+This is a <a href="http://en.wikipedia.org/wiki/Flip-flop_%28electronics%29">flip-flop</a> made from
+two relays.  Each relay's coil gets its power through the other relay's upper contact.  So when one
+relay is on, it cuts off power to the other one, which keeps the first one on.
+<p>
+To change the state, click on the switch underneath the relay that is on.  This interrupts the
+current through its coil, so it turns off and supplies power to the other relay.  The circuit remembers
+its state after the switch closes again.
+
+%entry relaytff Relay Toggle Flip-Flop
+This circuit changes state every time the switch at the top is pressed and released.  It uses 12 V relays.
+<p>
+When both relays are off, pressing the switch sends current through the coil of the relay on the right,
+turning it on.  The coil of the other relay is shorted out by the switch, so it stays off until the
+switch is released.  Then current flows through both coils in series, so both relays are on.
+<p>
+If the switch is pressed again, the left relay connects the right relay's coil to ground, turning it off.  The
+left relay stays on until the switch is released, and then both relays are off again.
+
+%entry relayosc Relay Oscillator
+This is a relay wired to turn itself off, causing it to oscillate.  When the relay is off, the upper
+contact supplies current to the coil, through the resistor.  This also charges the capacitor.
+When there is enough current in the coil, the relay switches on, which disconnects the supply.
+<p>
+The capacitor then discharges through the coil, keeping the relay on for a while.  When the
+current gets too low, the relay switches off, and the cycle repeats.
+
+%appsize 740 600
+%entry relayctr Relay Counter
+This is a 3-bit <a href="http://en.wikipedia.org/wiki/Counter_%28digital%29">binary counter</a> made
+from relays.  Each pair of relays is a <a href="e-relaytff.html">toggle flip-flop</a> that stores one bit.  The
+clock drives the pair on the left, and each of the other pairs is driven by the one to its left, so
+each bit changes half as often as the one before it.
+<p>
+The LEDs show the count, with the low bit at the left.  This circuit counts down from 7 to 0,
+and then starts over.  The scopes show the current in the LEDs.
+
+%endgroup
+
 %entry inductkick Inductive Kickback
 In this circuit, we have a switch that
 controls the supply of current to an inductor.<span style="mso-spacerun:
@@ -2249,6 +2334,352 @@ the output low.
 
 %endgroup
 
+%group Active Filters
+%entry filt-vcvs-lopass VCVS Low-Pass Filter
+This is a low-pass <a href="http://en.wikipedia.org/wiki/Active_filter">active filter</a> in which
+the op-amp acts as a voltage-controlled voltage source (VCVS).  It is also called
+a <a href="http://en.wikipedia.org/wiki/Sallen%E2%80%93Key_topology">Sallen-Key filter</a>.  The
+input frequency keeps changing, sweeping up and down the spectrum to demonstrate the change in response.
+<p>
+At low frequencies, the capacitors have little effect, so the input passes through both resistors to the op-amp,
+which amplifies it by 1.586.  (The op-amp and the two resistors at right are
+a <a href="e-amp-noninvert.html">noninverting amplifier</a>.)
+<p>
+At high frequencies, the lower capacitor shorts the op-amp's input to ground, and each resistor-capacitor
+pair cuts the signal in half every time the frequency doubles.  With two of them, the output drops by a factor of
+four for every doubling, twice as steep as a single <a href="e-filt-lopass.html">RC filter</a>.  This makes it
+a two-pole (second-order) filter, with one pole for each capacitor.
+<p>
+The upper capacitor matters near the cutoff frequency of 100 Hz.  It feeds part of the output back into the
+middle of the filter, in step with the input, which boosts the signal just where it would otherwise start to
+drop off.  The result is a flat response up to the cutoff, followed by a sharp drop.  The more gain, the more
+boost: a gain of 1.586 is just enough to keep the response flat without making a peak, which makes this
+a <a href="http://en.wikipedia.org/wiki/Butterworth_filter">Butterworth filter</a>.  With more gain, the
+response would have a peak at the cutoff frequency, and with a gain of 3, the circuit would oscillate.
+<p>
+A passive filter made from an inductor and a capacitor could have the same response, but the active
+filter has several advantages.  It needs no inductor; at 100 Hz, the inductor would be large, heavy and
+lossy, and it would pick up hum.  This is the main reason active filters are used at audio frequencies and below.
+The op-amp's output has a low impedance, so it can drive the next stage without the load changing the filter's
+response, which makes it easy to chain stages together to build higher-order filters.  And the filter can have
+gain if needed, and is easy to tune by changing resistors.
+
+%entry filt-vcvs-hipass VCVS High-Pass Filter
+This is a high-pass version of the <a href="e-filt-vcvs-lopass.html">VCVS low-pass filter</a>, with
+the resistors and capacitors swapped.  It passes frequencies above about 300 Hz and
+attenuates lower ones.  The input frequency keeps changing, sweeping up and down the spectrum to
+demonstrate the change in response.
+<p>
+At high frequencies, the capacitors pass the signal easily, so the input goes through both of them to the op-amp,
+which amplifies it by 1.586.  (The op-amp and the two resistors at right are
+a <a href="e-amp-noninvert.html">noninverting amplifier</a>.)
+<p>
+At low frequencies, the capacitors block most of the signal, and the lower resistor pulls the op-amp's input
+toward ground.  Each capacitor-resistor pair cuts the signal in half every time the frequency is halved.  With
+two of them, the output drops by a factor of four for every halving, twice as steep as a
+single <a href="e-filt-hipass.html">RC filter</a>.  Like the low-pass version, it is a two-pole filter.
+<p>
+The upper resistor matters near the cutoff frequency.  It feeds part of the output back into the
+middle of the filter, in step with the input, which boosts the signal just where it would otherwise start to
+drop off.  The result is a flat response down to the cutoff, followed by a sharp drop.  As in the low-pass
+version, the gain of 1.586 is just enough to keep the response flat without making a peak, which makes this
+a <a href="http://en.wikipedia.org/wiki/Butterworth_filter">Butterworth filter</a>.  With more gain, the
+response would have a peak at the cutoff frequency, and with a gain of 3, the circuit would oscillate.
+
+%endgroup
+
+%group Analog/Digital
+%entry dac Binary-Weighted DAC
+This is a 4-bit <a href="http://en.wikipedia.org/wiki/Digital-to-analog_converter">digital-to-analog
+converter</a>.  It is a <a href="e-amp-sum.html">summing amplifier</a> with a different resistor for each
+input bit.  Each resistor has half the resistance of the one below it, so it contributes twice as much
+current.  The total current flows through the feedback resistor, giving an output of
+about &minus;1 V times the binary number at the input (with the high bit at the top).
+<p>
+Click on the inputs (on the left) to toggle their state.
+<p>
+With more bits, it becomes difficult to make resistors that cover a wide range of values accurately
+enough.  The <a href="e-r2rladder.html">R-2R ladder</a> avoids this problem.  Binary weighting is still
+common inside chips, but using current sources or capacitors instead of resistors.
+
+%entry r2rladder R-2R Ladder DAC
+This is a 4-bit digital-to-analog converter which uses
+a <a href="http://en.wikipedia.org/wiki/Resistor_ladder">resistor ladder</a>.  It only needs
+two resistor values, 50k and 100k (R and 2R), no matter how many bits there are.
+<p>
+At each step of the ladder, the voltage across the top is cut in half.  So each of the vertical resistors
+has half as much current as the one to its left.  The switches send this current either to ground or
+to the op-amp, which adds up the currents and converts the total to a voltage.  The op-amp keeps its &ndash; input at
+ground, so the current in each resistor is the same in either switch position.
+<p>
+The output is about &minus;1 V times the binary number at the input, with the high bit at the left.  Click on
+the inputs (at the bottom) to toggle their state.
+
+%entry swtreedac Switch-Tree DAC
+This is a 3-bit digital-to-analog converter which uses
+a <a href="e-voltdivide.html">voltage divider</a> to generate every possible output voltage, from 0 V to 7 V.  The
+analog switches form a tree which connects one of these voltages to the output.
+<p>
+The lowest input controls the first column of switches, and is the low bit.  The next one controls
+the second column, and the top one (the high bit) controls the last switch.  Click on the inputs to toggle
+their state.
+
+%appsize 740 550
+%entry flashadc Flash ADC
+This is a <a href="http://en.wikipedia.org/wiki/Flash_ADC">flash analog-to-digital converter</a>, which
+converts a voltage to a 3-bit number in a single step.
+<p>
+The chain of resistors at left is a <a href="e-voltdivide.html">voltage divider</a> that
+generates reference voltages of 0.5 V, 1.5 V, and so on up to 6.5 V.  Seven comparators compare the input to
+all of these at the same time.  The number of comparators with a high output is the input
+voltage, rounded to the nearest volt.  The XOR gates convert this to binary.
+<p>
+The input (a sawtooth wave) is shown in the scope on the left, and the three output bits are shown on the right.
+This type of converter is very fast, but the number of comparators roughly doubles with each
+additional bit.
+
+%appsize 740 500
+%entry deltasigma Delta-Sigma ADC
+This is a <a href="http://en.wikipedia.org/wiki/Delta-sigma_modulation">delta-sigma</a>
+analog-to-digital converter, which measures a voltage by counting pulses.
+<p>
+The first op-amp is an <a href="e-amp-integ.html">integrator</a>.  The input draws current out of
+the integrator through the resistor; the lower the input voltage, the more current it draws.  On every
+clock cycle, the second op-amp and the flip-flop check the integrator's output, and either switch the 10 mA current
+source in to replace the charge, or switch it to ground.  This feedback keeps the average current
+into the integrator at zero, so the fraction of the time that the current source is needed depends on the input voltage.
+<p>
+The counter counts the clock cycles when the current source is <i>not</i> needed, so a higher
+input voltage gives a higher count.  The count is stored in the latch 20 times a second.  The values have been chosen so that the
+4-bit output is roughly equal to the input voltage.
+<p>
+The scopes show the input (a slow sawtooth) and the four output bits.
+
+%appsize 740 500
+%entry hfadc Half-Flash (Subranging) ADC
+This <a href="http://en.wikipedia.org/wiki/Analog-to-digital_converter">analog-to-digital converter</a> gets
+8 bits of output from two 4-bit converters.  An 8-bit <a href="e-flashadc.html">flash ADC</a>
+would need 255 comparators, but a 4-bit one only needs 15.
+<p>
+The converter at top finds the upper four bits.  A digital-to-analog converter turns these back into
+a voltage, and the op-amp (a <a href="e-amp-diff.html">differential amplifier</a>) subtracts this from the
+input.  The difference is always less than one step of the first converter.  The second converter, which
+has a smaller range, uses the difference to find the lower four bits.
+<p>
+The scopes show the input, the voltage from the digital-to-analog converter, and the difference
+between them.  Each step of the output is 0.1 V.
+<p>
+Chips that work exactly like this are mostly obsolete, but the same idea is used in
+pipelined converters, which
+repeat the subtraction step several times.
+
+%appsize 740 540
+%entry saradc Successive-Approximation ADC
+This is an 8-bit <a href="http://en.wikipedia.org/wiki/Successive-approximation_ADC">successive-approximation</a>
+analog-to-digital converter (SAR ADC), which finds the input voltage using
+a <a href="http://en.wikipedia.org/wiki/Binary_search">binary search</a>.  This type
+is used in most microcontrollers.
+<p>
+The chip at left tries one bit at a time, starting with the highest.  It turns the bit on, and a
+digital-to-analog converter turns the result into a voltage.  The comparator compares this to the input.  If
+the input is higher, the bit stays on; if not, it is turned off again.  Then the chip tries the next bit.  After
+the last one, the E (end) output goes high, which stores the result in the register at the bottom, and
+a new conversion starts.
+<p>
+The DAC's reference is 25.5 V, so each step is 0.1 V, and the display shows the input in tenths of a volt
+(rounded down).  Use the slider to change the input.  The scope shows the input (green) and the voltage being
+compared to it (red).  In each conversion, the red line starts at 12.8 V and then moves closer to the input
+in smaller and smaller steps.
+<p>
+Each additional bit only takes one more clock cycle, instead of doubling the number of comparators like
+a <a href="e-flashadc.html">flash ADC</a>.  A real converter has a <a href="e-samplenhold.html">sample-and-hold</a> circuit at the input
+in case the input changes during the conversion.
+
+%appsize 740 450
+%entry digsine Digital Sine Wave
+This circuit generates a sine wave using flip-flops and resistors.
+<p>
+The flip-flops are connected as a shift register, with the inverted output of the last one fed back to the
+first.  This is a <a href="e-johnsonctr.html">Johnson counter</a>.  It fills up with ones, starting at
+the left, and then fills up with zeroes, repeating every 16 clock cycles.  The output frequency is 1/16th of the clock
+frequency, or 50 Hz.
+<p>
+As the outputs go high one by one, the output voltage rises in steps.  The resistors have been chosen to
+make these steps follow a sine wave: the steps are larger in the middle, where the resistors are smaller.  The
+capacitor smooths out the steps.
+<p>
+Today, this would usually be done with
+<a href="http://en.wikipedia.org/wiki/Direct_digital_synthesis">direct digital synthesis</a> (a table of sine
+values and a digital-to-analog converter), or with a microcontroller.  But this is still a simple way to generate a
+sine wave with a fixed frequency.
+
+%endgroup
+
+%group Power Converters
+%entry conv-buck Buck Converter
+This is a <a href="http://en.wikipedia.org/wiki/Buck_converter">buck converter</a>, which efficiently
+converts a DC voltage to a lower one.
+<p>
+When the <a href="e-nmosfet.html">MOSFET</a> is on, current flows from the 5 V supply through the
+inductor to the output.  When the MOSFET turns off, the inductor keeps the current going, drawing it up through the
+diode.  The capacitor smooths the output.
+<p>
+The output voltage is approximately equal to the input voltage times
+the <a href="http://en.wikipedia.org/wiki/Duty_cycle">duty cycle</a> (the fraction of the time
+that the MOSFET is on).  Use the "Duty Cycle" slider to change it.  The output is
+a little lower than this, mostly because of the voltage drop across the diode.
+<p>
+A <a href="e-voltdivide.html">voltage divider</a> could also provide a lower voltage, but it would waste power in
+the resistors.
+
+%entry conv-boost Boost Converter
+This is a <a href="http://en.wikipedia.org/wiki/Boost_converter">boost converter</a>, which
+converts a DC voltage to a higher one.
+<p>
+When the MOSFET is on, it connects the inductor to ground, and the inductor's current increases.  When
+the MOSFET turns off, the inductor keeps the current going by raising its voltage until current
+flows through the diode to the output.  (This is
+like <a href="e-inductkick.html">inductive kickback</a>, put to good use.)  The capacitor supplies
+the output while the MOSFET is on, and the diode keeps it from discharging through the MOSFET.
+<p>
+The output voltage is approximately equal to the input voltage divided by (1 &minus; D), where D is the duty cycle.  Use the
+"Duty Cycle" slider to change it.
+
+%entry conv-buckboost Buck-Boost Converter
+This is a <a href="http://en.wikipedia.org/wiki/Buck%E2%80%93boost_converter">buck-boost converter</a>.  The
+output voltage is negative, and can be larger or smaller than the input voltage.
+<p>
+When the MOSFET is on, the supply is connected across the inductor, and its current
+increases.  When the MOSFET turns off, the inductor keeps its current going by drawing it through
+the diode from the output, which makes the output negative.
+<p>
+The output voltage is approximately equal to &minus;D/(1 &minus; D) times the input voltage, where D is the duty
+cycle.  If D is 50%, the output has the same magnitude as the input; if D is higher, the output is larger.
+
+%entry conv-cuk &#262;uk Converter
+This is a <a href="http://en.wikipedia.org/wiki/%C4%86uk_converter">&#262;uk converter</a>.  Like the
+<a href="e-conv-buckboost.html">buck-boost converter</a>, it has a negative output that can be larger or smaller
+than the input.  But it has an inductor at both the input and the output, so the current is
+smoother on both sides.
+<p>
+Energy is transferred through the capacitor at the top.  When the MOSFET is off, the capacitor is
+charged by the inductor on the left, with the current flowing through the diode to ground.  When the MOSFET is on, it
+grounds the left side of the capacitor, so the right side goes negative, and
+the capacitor discharges into the output through the inductor on the right.  The capacitor charges to about
+the input voltage minus the output voltage.
+<p>
+The output voltage is approximately equal to &minus;D/(1 &minus; D) times the input voltage, where D is the duty
+cycle, the same as in the buck-boost converter.  Use the "Duty Cycle" slider to change it.
+
+%entry conv-sepic SEPIC Converter
+This is a <a href="http://en.wikipedia.org/wiki/Single-ended_primary-inductor_converter">single-ended primary-inductor
+converter</a> (SEPIC).  The output can be larger or smaller than the input, like
+the <a href="e-conv-buckboost.html">buck-boost converter</a>, but it is positive.
+<p>
+When the MOSFET is on, current increases in both inductors; the one on the left is driven by the supply, and
+the one in the middle by the capacitor at the top.  When the MOSFET turns off, the current from both inductors
+flows through the diode to the output, and the capacitor is recharged.
+<p>
+The output voltage is approximately equal to D/(1 &minus; D) times the input voltage, where D is the duty
+cycle.  Use the "Duty Cycle" slider to change it.  The scopes show the MOSFET's gate voltage, the output, and the
+current in the middle inductor.
+
+%endgroup
+
+%group Phase-Locked Loops
+%appsize 740 450
+%entry pll Type I PLL
+This is a <a href="http://en.wikipedia.org/wiki/Phase-locked_loop">phase-locked loop</a>, which
+generates a signal with the same frequency as the input.
+<p>
+The chip on the right is a voltage-controlled oscillator (VCO).  An <a href="e-xorphasedet.html">XOR phase
+detector</a> compares its output to the input signal.  The resistors and capacitor filter the result to get
+a steady voltage, which controls the VCO's frequency.  If the VCO gets ahead or
+behind, the phase difference changes, which changes the voltage and brings the VCO back to the right frequency.
+<p>
+Once the loop is locked, the two signals have the same frequency but not the same phase.  Some
+phase difference is needed to generate the voltage that keeps the VCO running at that frequency.
+<p>
+The scopes show the input, the VCO output, and the voltage (green) and current (yellow) of the filter capacitor.
+
+%entry xorphasedet XOR Phase Detector
+This circuit uses an <a href="e-xor.html">exclusive OR gate</a>
+as a <a href="http://en.wikipedia.org/wiki/Phase_detector">phase detector</a>, the kind used in
+a <a href="e-pll.html">type I PLL</a>.
+<p>
+The output is high when the two inputs are different.  When the inputs are in phase, the output is always low,
+and when they are 180&deg; out of phase, the output is always high.  In between, the
+output is a series of pulses, and their average voltage is proportional to the phase difference.
+<p>
+Here the two inputs have slightly different frequencies (100 Hz and 105 Hz), so the phase difference
+keeps changing.  In the scope, you can see the output pulses getting wider and then narrower.
+
+%entry phasecomp Phase Comparator (Type II)
+This is the phase comparator used in a <a href="e-pll2.html">type II PLL</a>.  It looks only at the rising edges of its inputs.  If the first input rises before the second
+one, the output is high until the second one rises.  If the second input rises first, the output is
+low until the first one rises.  The rest of the time, the output is disconnected.
+<p>
+When it is disconnected, the two resistors bring the output to 2.5 V, so all three states can be seen
+in the scope.  Here the first input has a higher frequency, so the output is either high or disconnected, but
+never low.
+<p>
+This works differently from the <a href="e-xorphasedet.html">XOR phase detector</a> used in
+a <a href="e-pll.html">type I PLL</a>.  The XOR detector's average output depends only on how far apart the inputs
+are, not which one is ahead, so when the frequencies are different, its output just goes up and down and averages
+out.  This comparator can tell which input is ahead, or faster, so it always pushes the VCO in the right direction.  And when the
+inputs line up exactly, its output is disconnected, so a type II PLL can lock with no phase difference at all,
+while a type I PLL needs some phase difference to produce its control voltage.  It also doesn't care about the
+inputs' duty cycle, since it only looks at rising edges.
+<p>
+<a href="e-phasecompint.html">This example</a> shows what is inside the comparator.
+
+%appsize 740 450
+%entry phasecompint Phase Comparator Internals
+This is the circuit inside the <a href="e-phasecomp.html">type II phase comparator</a>.
+<p>
+A rising edge on the first input sets the upper <a href="e-edgedff.html">flip-flop</a>, which turns on
+the <a href="e-pmosfet.html">p-MOSFET</a> and makes the output high.  A rising edge on the second input sets
+the lower flip-flop, which turns on the <a href="e-nmosfet.html">n-MOSFET</a> and makes the output low.  As soon as
+both flip-flops are set, the AND gate resets them both, and the output is disconnected.  So the length of each
+output pulse is the time between the two rising edges.
+<p>
+The resistors bring the output to 2.5 V when it is disconnected.
+
+%appsize 740 450
+%entry pll2 Type II PLL
+This is a phase-locked loop like the <a href="e-pll.html">type I PLL</a>, but it uses
+a <a href="e-phasecomp.html">type II phase comparator</a>.
+<p>
+If the input is ahead of the VCO, the comparator charges the filter capacitor, which speeds up the VCO.  If the input
+is behind, it discharges the capacitor, which slows down the VCO.  Once the loop is locked, the comparator's output is
+disconnected nearly all the time, and the capacitor holds its voltage.  The input and output then have the
+same phase as well as the same frequency.
+<p>
+Use the "Frequency" slider to change the input frequency, and watch the loop lock on to it again.  The scopes show the
+input, the VCO output, and the voltage (green) and current (yellow) of the filter capacitor.
+
+%appsize 740 450
+%entry pll2a Type II PLL (fast)
+This is the same circuit as the <a href="e-pll2.html">type II PLL</a>, but with different values so that it runs
+at a higher frequency, up to 1000 Hz.  The comparator can make more corrections per second, and the
+filter capacitor is smaller, so the loop locks more quickly.
+<p>
+Use the "Frequency" slider to change the input frequency.
+
+%appsize 740 500
+%entry freqdouble Frequency Doubler
+This circuit uses a <a href="e-pll2.html">phase-locked loop</a> to generate a signal with twice
+the frequency of the input.
+<p>
+A flip-flop <a href="e-divideby2.html">divides the VCO output by 2</a> before it is compared to the
+input.  The loop makes the two inputs of the phase comparator match, so the VCO has to run at twice the
+input frequency.  A counter that divides by some other number could be used to multiply the frequency by
+that number.
+<p>
+Use the "Frequency" slider to change the input frequency.  The scope shows the input at the top and the output below it.
+
+%endgroup
+
 %group Transmission Lines
 %appsize 700 300
 %entry tl Simple Transmission Lines
@@ -2491,33 +2922,29 @@ you would not need those.
 
 %end
 
+# left out because the circuit has issues
 %group Active Filters
-%entry filt-vcvs-lopass VCVS Low-Pass Filter
-%entry filt-vcvs-hipass VCVS High-Pass Filter
 %entry switchedcap Switched-Capacitor Filter
+This is a low-pass filter that uses a <a
+href="http://en.wikipedia.org/wiki/Switched_capacitor">switched capacitor</a> instead of a resistor.  The
+clock opens and closes the two analog switches in turn, so that they are never both closed.
+When the first switch is closed, the capacitor on the left charges from the input.  When the
+second one is closed, it shares its charge with the capacitor on the right.  The op-amp is
+a <a href="e-amp-follower.html">follower</a> which keeps the output from draining the capacitor.
+<p>
+A small amount of charge is moved every clock cycle, so on average the switched capacitor
+acts like a resistor.  This is useful in integrated circuits, where capacitors are easier to make
+accurately than resistors.  Also, the filter can be tuned by changing the clock frequency.
+<p>
+The input frequency keeps changing, sweeping up and down the spectrum to demonstrate the change in
+response.
+
 %endgroup
+
 %group Logic Families
 %group RTL
 
 
 %endgroup
-%endgroup
-%group Analog/Digital
-%entry flashadc Flash ADC
-%entry deltasigma Delta-Sigma ADC
-%entry hfadc Half-Flash (Subranging) ADC
-%entry dac Binary-Weighted DAC
-%entry r2rladder R-2R Ladder DAC
-%entry swtreedac Switch-Tree DAC
-%entry digsine Digital Sine Wave
-%endgroup
-%group Phase-Locked Loops
-%entry xorphasedet XOR Phase Detector
-%entry pll Type I PLL
-%entry phasecomp Phase Comparator (Type II)
-%entry phasecompint Phase Comparator Internals
-%entry pll2 Type II PLL
-%entry pll2a Type II PLL (fast)
-%entry freqdouble Frequency Doubler
 %endgroup
 %entry blank Blank Circuit

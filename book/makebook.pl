@@ -86,7 +86,7 @@ writeFile("${prefix}index.html", $index);
 
 sub esc {
     my $s = shift;
-    $s =~ s/&/&amp;/g;
+    $s =~ s/&(?!#?\w+;)/&amp;/g;	# leave entities alone
     $s =~ s/</&lt;/g;
     $s =~ s/"/&quot;/g;
     return $s;

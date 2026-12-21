@@ -363,8 +363,8 @@ conv-cuk.txt Ćuk Converter
 conv-sepic.txt SEPIC Converter
 -
 +Phase-Locked Loops
-xorphasedet.txt XOR Phase Detector
 pll.txt Type I PLL
+xorphasedet.txt XOR Phase Detector
 phasecomp.txt Phase Comparator (Type II)
 phasecompint.txt Phase Comparator Internals
 pll2.txt Type II PLL
