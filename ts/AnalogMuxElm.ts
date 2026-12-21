@@ -108,7 +108,10 @@ export class AnalogMuxElm extends ChipElm {
     // stamp r_on between output and selected input.  For the others, if
     // the pulldown flag is set, pull them to ground with r_off instead of
     // connecting them to the output with r_off (better conditioned, and
-    // avoids leaving unselected inputs floating).
+    // avoids leaving unselected inputs floating).  The selected input is
+    // pulled down too: hasGroundConnection() tells the analyzer every input
+    // is grounded, so otherwise a floating selected input and the output
+    // would have no path to ground (singular matrix).
     doStep(): void {
         let selectedInput = 0;
         for (let i = 0; i !== this.selectBitCount; i++)
@@ -117,10 +120,10 @@ export class AnalogMuxElm extends ChipElm {
         for (let i = 0; i !== this.inputCount; i++) {
             if (i === selectedInput)
                 CircuitElm.sim.stampResistor(this.nodes[i], this.nodes[this.outputPin], this.r_on);
-            else if (this.needsPulldown())
-                CircuitElm.sim.stampResistor(this.nodes[i], CircuitNode.ground, this.r_off);
-            else
+            else if (!this.needsPulldown())
                 CircuitElm.sim.stampResistor(this.nodes[i], this.nodes[this.outputPin], this.r_off);
+            if (this.needsPulldown())
+                CircuitElm.sim.stampResistor(this.nodes[i], CircuitNode.ground, this.r_off);
         }
     }
 
@@ -131,17 +134,15 @@ export class AnalogMuxElm extends ChipElm {
                 selectedInput |= 1 << i;
         let outputCurrent = 0;
         for (let i = 0; i !== this.inputCount; i++) {
-            if (i === selectedInput) {
-                const c = (this.nodes[i].v - this.nodes[this.outputPin].v) / this.r_on;
-                this.pins[i].current = -c;
-                outputCurrent += c;
-            } else if (this.needsPulldown()) {
-                this.pins[i].current = -this.nodes[i].v / this.r_off;
-            } else {
-                const c = (this.nodes[i].v - this.nodes[this.outputPin].v) / this.r_off;
-                this.pins[i].current = -c;
-                outputCurrent += c;
-            }
+            let c = 0;
+            if (i === selectedInput)
+                c = (this.nodes[i].v - this.nodes[this.outputPin].v) / this.r_on;
+            else if (!this.needsPulldown())
+                c = (this.nodes[i].v - this.nodes[this.outputPin].v) / this.r_off;
+            outputCurrent += c;
+            if (this.needsPulldown())
+                c += this.nodes[i].v / this.r_off;
+            this.pins[i].current = -c;
         }
         this.pins[this.outputPin].current = outputCurrent;
         for (let i = 0; i !== this.selectBitCount; i++)
