@@ -52,6 +52,9 @@ def checkString(bstr, str, astr, line):
     return
   if re.search("circuitjs-", str):
     return
+  # menu ids for subcircuit models, e.g. "SubcircuitElm:~TL431"
+  if str.startswith("SubcircuitElm:"):
+    return
   if ".html" in str:
     return
   if re.search('item *===? *$', bstr):
