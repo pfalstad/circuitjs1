@@ -180,6 +180,7 @@ multivib-bi.txt Bistable Multivib (Flip-Flop)
 multivib-mono.txt Monostable Multivib (One-Shot)
 -
 ceamp.txt Common-Emitter Amplifier
+cascode.txt Cascode Amplifier
 phasesplit.txt Unity-Gain Phase Splitter
 schmitt.txt Schmitt Trigger
 currentsrc.txt Current Source
@@ -298,6 +299,7 @@ eclnor.txt ECL NOR/OR
 -
 +Combinational Logic
 xor.txt Exclusive OR
+parity.txt Parity Generator
 halfadd.txt Half Adder
 fulladd.txt Full Adder
 decoder.txt 1-of-4 Decoder
