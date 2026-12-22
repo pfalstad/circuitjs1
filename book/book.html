@@ -4083,6 +4083,74 @@ you would not need those.
 
 %endgroup
 
+%group Operational Transconductance Amplifiers
+%entry ota-vca OTA Voltage Controlled Amplifier (VCA)
+An <a href="http://en.wikipedia.org/wiki/Operational_transconductance_amplifier">operational transconductance amplifier</a>
+(OTA) is a <a href="e-trans-diffamp.html">differential amplifier</a> whose output is a current instead of a voltage.  The
+output current is proportional to the difference between the inputs, and also to a bias current, I<sub>abc</sub>, that flows
+into the pin on the right side.  So the gain can be set by a current, which makes OTAs useful for
+<a href="http://en.wikipedia.org/wiki/Voltage-controlled_amplifier">voltage-controlled amplifiers</a> and filters.  This OTA is
+modeled on the LM13700, with &plusmn;9 V supplies.
+<p>
+Inside, the inputs drive a differential pair of transistors whose emitters share the current I<sub>abc</sub>.  A differential pair
+is only linear for a few millivolts of input, so this circuit uses the OTA's linearizing diodes, drawn at the inputs.  The 8.2k
+resistor sends 1 mA into the diodes, which flows out through the two inputs and the 470 &Omega; resistors to ground.  The input,
+a 1 V, 40 Hz sawtooth wave, sends up to 37 &micro;A through the 27k resistor into the + input, which changes how the 1 mA divides
+between the two diodes.  The diodes match the transistors of the differential pair, so the pair's current divides the same way,
+and the output current is approximately I<sub>abc</sub> times the difference in the diode currents divided by 1 mA.  The voltage
+between the inputs stays below 2 mV.
+<p>
+The output current flows through the 33k resistor.  The "Voltage for Iabc" slider sets I<sub>abc</sub> through the 1k resistor.
+The I<sub>abc</sub> pin sits about 1.1 V above the &minus;9 V supply.  With the slider at the top (&minus;6 V), where it starts,
+I<sub>abc</sub> is 1.78 mA and the output is a 1.9 V sawtooth, a gain of 1.9.  The gain is proportional to I<sub>abc</sub>: at
+&minus;7 V, I<sub>abc</sub> is 0.8 mA and the gain is 0.86, and at &minus;7.5 V, it is 362 &micro;A and the gain is 0.39.  Below
+about &minus;7.95 V, no current flows into the pin and the output is zero.  So this circuit works as a volume control, which turns
+the signal down from a little more than its full level to nothing.  Circuits like this are used in
+<a href="http://en.wikipedia.org/wiki/Analog_synthesizer">synthesizers</a>, where the control voltage comes from an envelope
+generator, to shape the loudness of each note.
+
+%entry ota-vcf-single OTA Single Stage VCF (low pass)
+This is a <a href="http://en.wikipedia.org/wiki/Voltage-controlled_filter">voltage-controlled</a>
+<a href="http://en.wikipedia.org/wiki/Low-pass_filter">low-pass filter</a> made with an <a href="e-ota-vca.html">OTA</a>.
+The input is a 1 V, 20 Hz sine wave plus a 0.25 V, 20 kHz sine wave.
+<p>
+The OTA's output current charges the 2.2 nF capacitor.  A <a href="e-darlington.html">Darlington pair</a> follows the capacitor
+voltage without drawing current from it, and the output is fed back to the &minus; input.  The 10k and 220 &Omega; resistors
+divide both the input and the feedback by 46, to keep the voltage between the OTA's inputs within the few millivolts that its
+differential pair handles linearly (it stays below 6 mV).  This circuit doesn't use the linearizing diodes.
+<p>
+The output current is the OTA's transconductance g<sub>m</sub> times the difference between the divided input and the divided
+output.  So the capacitor charges toward the input at a rate set by g<sub>m</sub>, as in an <a href="e-filt-lopass.html">RC
+low-pass filter</a> with R = 46/g<sub>m</sub>.  The cutoff frequency is g<sub>m</sub>/(2&pi; &times; 46 &times; 2.2 nF), and
+g<sub>m</sub> is approximately I<sub>abc</sub>/52 mV, so the cutoff frequency is proportional to I<sub>abc</sub>.  Since the
+feedback is divided the same way as the input, the gain at low frequencies is 1, and the feedback also cancels the Darlington pair's
+1.1 V drop.
+<p>
+The "Control Voltage" switch sets I<sub>abc</sub> through the 20k resistor.  At 30 V, I<sub>abc</sub> is 1.89 mA, the cutoff is
+about 57 kHz, and both signals pass almost unchanged (the 20 kHz signal is reduced to 93%).  Click the switch to change to
+&minus;6.5 V.  Now I<sub>abc</sub> is only 72 &micro;A, the cutoff is about 2.2 kHz, and the 20 kHz signal is reduced to 10%,
+leaving mostly the 20 Hz sine wave.
+
+%entry ota-ringmod OTA Ring Modulator
+This circuit uses an <a href="e-ota-vca.html">OTA</a> as a <a href="e-ringmod.html">ring modulator</a>, which multiplies two
+signals.  The carrier is a 1 V, 40 Hz sawtooth wave.  The modulating signal is a 5 Hz triangle wave that swings from &minus;7.2 V to
+12.8 V, and sets I<sub>abc</sub> through the 20k resistor, from 31 &micro;A to 1.03 mA.
+<p>
+The carrier goes to the OTA's &minus; input through the 18k resistor, and also to its output through the 33k resistor.  The output
+is buffered by a <a href="e-darlington.html">Darlington</a> follower, which draws almost no current.  If I<sub>abc</sub> were zero,
+the OTA would supply no current, and the output would follow the carrier through the 33k resistor.  The OTA's output current is
+proportional to the carrier times I<sub>abc</sub>, with the opposite sign (since the carrier goes to the &minus; input), and it
+flows through the 33k resistor, pulling the output the other way.  When I<sub>abc</sub> is about 525 &micro;A, the two cancel and
+the output is zero.  So the output is the carrier times (1 &minus; I<sub>abc</sub>/525 &micro;A).  The gain is 0.94 when
+I<sub>abc</sub> is smallest and &minus;0.94 when it is largest.
+<p>
+The triangle wave's 2.8 V offset puts its center at this null point, so the output is the carrier multiplied by the triangle wave,
+positive or negative.  An OTA by itself can only multiply by a positive I<sub>abc</sub>; the 33k resistor is what allows the output
+to change sign.  The output's amplitude goes to zero twice in each 5 Hz cycle, and the carrier is inverted while
+I<sub>abc</sub> is above the null point.  The scopes show the carrier, the triangle wave, and the output.
+
+%endgroup
+
 %group Light Bulbs
 %entry lightbulb Light Bulb
 This is a 100 W, 120 V <a href="http://en.wikipedia.org/wiki/Incandescent_light_bulb">incandescent light bulb</a>
@@ -4181,7 +4249,64 @@ in less than 1 ms.  The frequency is 11.9 Hz.
 
 %endgroup
 
+%group Misc Devices
+%entry triacdimmer DIAC/TRIAC Dimmer
+This is a <a href="http://en.wikipedia.org/wiki/Dimmer">light dimmer</a>, like the ones in wall switches, controlling a 100 W,
+120 V <a href="e-lightbulb.html">light bulb</a>.  It uses <a href="e-scractrig.html">phase control</a>: a
+<a href="http://en.wikipedia.org/wiki/TRIAC">TRIAC</a>, which works like two <a href="e-scr.html">SCRs</a> connected in opposite
+directions, turns on partway through each half cycle of the 60 Hz line, and stays on until the current drops to zero at the end
+of the half cycle.  The later it turns on, the less power reaches the bulb.  The scope shows the line voltage and the current.
+<p>
+The TRIAC is triggered by a <a href="http://en.wikipedia.org/wiki/DIAC">DIAC</a>, which doesn't conduct in either direction until
+the voltage across it reaches 30 V.  The resistor and the 1 &micro;F capacitor delay the voltage: the capacitor's voltage lags behind
+the line.  When it reaches 30 V, positive or negative, the DIAC fires and dumps part of the capacitor's charge into the TRIAC's gate,
+turning it on.  The "Phase Control" slider sets the resistor, from 100 &Omega; to 22k.  At the starting value of 16.1k, the TRIAC
+fires 113&deg; into each half cycle, and the bulb gets about 35 W.  At 10k it fires at 82&deg; (66 W), and at 2k at 36&deg; (96 W).
+<p>
+Turn the slider all the way up, and the capacitor never reaches 30 V, so the bulb goes out.  Now turn it back down: the bulb stays
+off until the resistor is below about 15k, and then it comes on suddenly at about 48 W, instead of starting from zero.  This
+<a href="http://en.wikipedia.org/wiki/Hysteresis">hysteresis</a> is a common problem with simple dimmers.  While the TRIAC is off,
+the capacitor's voltage lags far behind the line, and its peak is only 169.7 V/&radic;(1+(2&pi; &times; 60 Hz &times; RC)<sup>2</sup>),
+which is 30 V when R is 14.8k.  Also, at the start of each half cycle, its voltage is near its peak of the opposite polarity.  But once
+the TRIAC is firing, the DIAC drains the capacitor to about 6 V each time it fires, and the TRIAC takes the voltage off the resistor
+for the rest of the half cycle, so the capacitor starts each half cycle near zero and reaches 30 V more easily.  With the bulb on,
+the slider can go up to about 21k before it goes out.
+
+%entry ujtosc Unijunction Oscillator
+A <a href="http://en.wikipedia.org/wiki/Unijunction_transistor">unijunction transistor</a> (UJT) is a bar of silicon with a
+connection at each end (the bases, B1 and B2) and a junction partway along it (the emitter).  The bar acts like a voltage divider,
+so the emitter junction is reverse biased, and draws almost no current, until the emitter voltage rises above a fraction of the
+voltage across the bar plus a diode drop.  Then the emitter injects carriers into the lower part of the bar, which lowers its
+resistance, so the emitter voltage drops while its current increases.  This makes the UJT useful for
+<a href="http://en.wikipedia.org/wiki/Relaxation_oscillator">relaxation oscillators</a> like this one.
+<p>
+The 10 nF capacitor charges through the 100k resistor from 10 V.  When it reaches 5.96 V, the UJT fires, and the capacitor discharges
+through the emitter and the 47 &Omega; resistor, with a peak current of 48 mA.  When the capacitor has dropped to 1.74 V, the current
+is too small to keep the UJT on, so it turns off and the capacitor charges again.  Charging from 1.74 V to 5.96 V takes
+RC &times; ln((10&minus;1.74)/(10&minus;5.96)) = 0.72 ms, which is almost the whole period of 0.723 ms (1.38 kHz), since the discharge
+takes only about a microsecond.  Each discharge makes a short 2.3 V pulse across the 47 &Omega; resistor.  Pulses like this are often
+used to trigger <a href="e-scr.html">SCRs</a> and TRIACs.  The scopes show the capacitor voltage and the emitter current.
+
+%endgroup
+
 %end
+
+# Left out: the author doesn't want this one (draft text kept here).
+%entry ota-gain LM13700 Gain Oddity
+This circuit is the same as the <a href="e-ota-vca.html">OTA voltage-controlled amplifier</a>, with a 1 V, 40 Hz sine wave as
+the input, but the two switches (which move together) change how the inputs are connected.  In the upper position, where it starts,
+each input has a 470 &Omega; resistor to ground, and the gain is 0.068.  Click a switch to move them to the lower position.  Now the
+&minus; input is grounded, and a 0.5 mA current source pulls current out of the + input.  The gain is 0.146, more than twice as large.
+<p>
+The difference is in how the input current changes the current in the linearizing diodes, about 1 mA in all, which sets the
+output current.  In the upper position, the two inputs are at almost the same voltage, so their 470 &Omega; resistors carry almost
+the same current.  When the input sends 37 &micro;A into the + input, the current from the + diode drops by about half of that, and
+the current from the &minus; diode rises by half, a difference of 37 &micro;A.  In the lower position, the current source takes a fixed
+0.5 mA, so the current from the + diode drops by the full 37 &micro;A, and the current from the &minus; diode rises by 37 &micro;A,
+a difference of 74 &micro;A.  So the output current is twice as large.
+<p>
+In the lower position, the output also has an offset: it is centered at 56 mV instead of 0.  The bias pin is at a lower voltage
+(0.58 V instead of 0.81 V), so the diode current is 1.03 mA, and the current source doesn't take exactly half of it.
 
 # left out because the circuit has issues
 %group Active Filters
