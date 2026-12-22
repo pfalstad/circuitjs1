@@ -297,7 +297,7 @@
 "- Voltage"="- 電圧"
 "1-of-4 Decoder"="1-of-4デコーダ"
 "2-Bit Comparator"="2ビットコンパレータ"
-"2-to-1 Mux"="2to1マルチプレクサ"
+"2-to-1 Mux (tri-state)"="2to1マルチプレクサ（トライステート）"
 "3- and 4-Way Light Switches"="3ウェイと4ウェイライトスイッチ"
 "3-Way Light Switches"="3ウェイライトスイッチ"
 "4-Bit Ripple Counter"="4bitリップルカウンタ"

@@ -31,7 +31,7 @@
 "1N5711 (Schottky)"="1N5711 (Schottky)"
 "1N5712 (Schottky)"="1N5712 (Schottky)"
 "2-Bit Comparator"="2 bitin vertailija"
-"2-to-1 Mux"="2->1 multiplekseri"
+"2-to-1 Mux (tri-state)"="2->1 multiplekseri (kolmitila)"
 "3- and 4-Way Light Switches"="3-/4-tie käytäväkytkin"
 "3-Phase Motor"="3-Vaihemoottori"
 "3-Way Light Switches"="3-tie käytäväkytkin"

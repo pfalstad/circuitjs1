@@ -164,7 +164,7 @@
 "1-of-4 Decoder"="Dekodér 1 ze 4"
 "2 bad connections"="2 špatná připojení"
 "2-Bit Comparator"="2bitový komparátor"
-"2-to-1 Mux"="Mux 2: 1"
+"2-to-1 Mux (tri-state)"="Mux 2: 1 (trojstavový)"
 "3- and 4-Way Light Switches"="3 a 4pásmové spínače světla"
 "3 bad connections"="3 špatná připojení"
 "3-Way Light Switches"="3pásmové spínače světla"

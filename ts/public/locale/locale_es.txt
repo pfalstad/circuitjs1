@@ -99,7 +99,7 @@
 "14 Segment"="14 segmentos"
 "16 Segment"="16 segmentos"
 "2-Bit Comparator"="Comparador de 2 bits"
-"2-to-1 Mux"="Multiplexor 2:1"
+"2-to-1 Mux (tri-state)"="Multiplexor 2:1 (tri-state)"
 "3- and 4-Way Light Switches"="Interruptor 3 y 4 vías"
 "3-Way Light Switches"="Interruptor de luz 3 vías"
 "4-Bit Ripple Counter"="Contador de pulsos de 4 bits"

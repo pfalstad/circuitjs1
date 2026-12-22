@@ -100,6 +100,7 @@ diodecurve.txt Diode I/V Curve
 rectify.txt Half-Wave Rectifier
 fullrect.txt Full-Wave Rectifier
 fullrectf.txt Full-Wave Rectifier w/ Filter
+rectifier-3phase.txt Three-Phase Rectifier
 diodelimit.txt Diode Limiter
 +Zener Diodes
 zeneriv.txt I/V Curve
@@ -301,7 +302,8 @@ halfadd.txt Half Adder
 fulladd.txt Full Adder
 decoder.txt 1-of-4 Decoder
 priencoder.txt Priority Encoder
-mux3state.txt 2-to-1 Mux
+mux8.txt 8-to-1 Mux (logic)
+mux3state.txt 2-to-1 Mux (tri-state)
 majority.txt Majority Logic
 digcompare.txt 2-Bit Comparator
 7segdecoder.txt 7-Segment LED Decoder
@@ -339,6 +341,7 @@ ledflasher.txt LED Flasher
 traffic.txt Traffic Light
 sram.txt Static RAM
 dram.txt Dynamic RAM
+7seg-mux.txt Multiplexed 7-Segment Display
 +TD4 CPU
 td4.txt TD4 LED Strobe
 td4-ctr.txt TD4 Counter
@@ -365,6 +368,7 @@ conv-buck.txt Buck Converter
 conv-buckboost.txt Buck-Boost Converter
 conv-cuk.txt Ćuk Converter
 conv-sepic.txt SEPIC Converter
+inverter-sine.txt Sine-Wave Inverter
 -
 +Phase-Locked Loops
 pll.txt Type I PLL

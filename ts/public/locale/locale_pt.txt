@@ -298,7 +298,7 @@
 "- Voltage"="Tensão -"
 "1-of-4 Decoder"="Decodificador 1:4"
 "2-Bit Comparator"="Comparador de 2 bits"
-"2-to-1 Mux"="Multiplexador 2:1"
+"2-to-1 Mux (tri-state)"="Multiplexador 2:1 (tri-state)"
 "3- and 4-Way Light Switches"="Chaves 3-Way e 4-Way"
 "3-Way Light Switches"="Interruptor de Luz 3-Way"
 "4-Bit Ripple Counter"="Contador de Pulsos de 4 Bits"

@@ -300,7 +300,7 @@
 "- Voltage"="-电压"
 "1-of-4 Decoder"="1到4译码器"
 "2-Bit Comparator"="2比特比较器"
-"2-to-1 Mux"="2到1多路复用器"
+"2-to-1 Mux (tri-state)"="2到1多路复用器（三态）"
 "3- and 4-Way Light Switches"="3路和4路光开关"
 "3-Way Light Switches"="三向灯开关"
 "4-Bit Ripple Counter"="4比特纹波计数器"

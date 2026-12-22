@@ -298,7 +298,7 @@
 "- Voltage"="- Spenning"
 "1-of-4 Decoder"="Dekoder (1-av-4)"
 "2-Bit Comparator"="2-bits komparator"
-"2-to-1 Mux"="Multiplekser (2-til-1)"
+"2-to-1 Mux (tri-state)"="Multiplekser 2-til-1 (tre tilstander)"
 "3- and 4-Way Light Switches"="3- og 4-veis brytere"
 "3-Way Light Switches"="3-veis bryter"
 "4-Bit Ripple Counter"="4-bits rippelteller"

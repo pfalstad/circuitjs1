@@ -21,7 +21,7 @@
 "(space or Shift-drag)"="(Leer, Shift+Ziehen)"
 "1-of-4 Decoder"="1-aus-4-Dekodierer"
 "2-Bit Comparator"="2-Bit-Vergleicher"
-"2-to-1 Mux"="2-zu-1-Multiplexer"
+"2-to-1 Mux (tri-state)"="2-zu-1-Multiplexer (Tri-State)"
 "3- and 4-Way Light Switches"="Kreuzschaltung"
 "3-Way Light Switches"="Wechselschaltung"
 "4-Bit Ripple Counter"="4-Bit-Asynchronzähler"

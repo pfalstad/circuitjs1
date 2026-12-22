@@ -329,7 +329,7 @@
 "- Voltage"="Napięcie (odwracające)"
 "1-of-4 Decoder"="Dekoder kodu 1 z 4"
 "2-Bit Comparator"="Komparator 2-bitowy"
-"2-to-1 Mux"="Multiplekser 2-wejściowy"
+"2-to-1 Mux (tri-state)"="Multiplekser 2-wejściowy (trójstanowy)"
 "3- and 4-Way Light Switches"="Łączniki 3- i 4-drożne"
 "3-Way Light Switches"="Łączniki 3-drożne"
 "4-Bit Ripple Counter"="Licznik asynchroniczny 4-bitowy"
