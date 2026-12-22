@@ -1376,13 +1376,14 @@ export class UIManager {
             content.style.top  = clampedY + 'px';
         }
 
-        // Clamping above places the panel by its top edge only, but opening a submenu inside
-        // it makes it grow again -- and on a short touch viewport that growth ran past the
-        // bottom edge, leaving the last entries cut off. Cap the height to the room below the
-        // (possibly clamped) top and let the panel scroll instead. 6px: leave room for the
-        // panel's own border/padding, which max-height does not cover.
+        // In the touch layout, submenus expand inside the panel, so it grows after being placed
+        // above, and on a short viewport that ran past the bottom edge. Cap the height to the room
+        // below the (possibly clamped) top and let the panel scroll instead. 6px: leave room for
+        // the panel's own border/padding, which max-height does not cover.
+        // Elsewhere submenus open beside the panel, and scrolling would clip them, so only do
+        // it if the panel is taller than the window.
         const room = window.innerHeight - clampedY - 6;
-        if (h > room) {
+        if (h > (UIManager.isDrawerLayout() ? room : window.innerHeight)) {
             content.style.maxHeight = Math.max(60, room) + 'px';
             content.style.overflowY = 'auto';
         }

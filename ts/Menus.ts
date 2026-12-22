@@ -167,15 +167,21 @@ function dismissesMenus(e: Event): boolean {
     return true;
 }
 
-// Keep a dropdown panel inside the viewport horizontally. A panel opens to the right of
+// Keep a dropdown panel inside the viewport. Horizontally: a panel opens to the right of
 // its anchor by default; with many top-level menus (or a narrow landscape window) the
 // right-most ones would hang off the screen, where their items cannot be tapped. Align
-// such a panel to the anchor's right edge instead (opens leftwards). Only absolute
+// such a panel to the anchor's right edge instead (opens leftwards). Vertically: a submenu
+// starts level with its entry; if it would run off the bottom, move it up. Only absolute
 // positioning is adjusted: the small-screen layout pins panels with position: fixed.
 function fitDropdown(ul: HTMLUListElement): void {
+    // this runs on every hover inside the panel, so don't lose the user's place in a scrolled one
+    const scrollTop = ul.scrollTop;
     ul.style.left = '';
     ul.style.right = '';
+    ul.style.top = '';
     ul.style.maxHeight = '';
+    ul.style.overflowY = '';
+    ul.style.boxSizing = '';
     if (getComputedStyle(ul).position !== 'absolute') return;
     // Horizontal: the panel is laid out where the stylesheet puts it (left: 0 below a
     // top-level menu, left: 100% below a submenu entry). If that hangs off the right side of
@@ -185,6 +191,25 @@ function fitDropdown(ul: HTMLUListElement): void {
     if (ul.getBoundingClientRect().right > window.innerWidth) {
         ul.style.left = 'auto';
         ul.style.right = '0';
+    }
+    // Vertical: only submenus are moved up; a top-level dropdown would cover the menu bar.
+    const margin = 4;
+    const rect = ul.getBoundingClientRect();
+    const overflow = rect.bottom - (window.innerHeight - margin);
+    if (overflow <= 0) return;
+    let top = rect.top;
+    if (ul.parentElement?.classList.contains('hasSubmenu')) {
+        const shift = Math.max(0, Math.min(overflow, rect.top - margin));
+        ul.style.top = -shift + 'px';
+        top -= shift;
+    }
+    // Still too tall: scroll. Not if it has submenus of its own, which scrolling would clip.
+    const room = window.innerHeight - margin - top;
+    if (rect.height > room && !ul.querySelector(':scope > .hasSubmenu')) {
+        ul.style.boxSizing = 'border-box';
+        ul.style.maxHeight = room + 'px';
+        ul.style.overflowY = 'auto';
+        ul.scrollTop = scrollTop;
     }
 }
 

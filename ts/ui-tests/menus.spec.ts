@@ -85,3 +85,62 @@ test("picking a tool leaves the desktop sidebar alone", async ({ sim, page }) =>
     const width = await page.locator(".verticalPanel").evaluate(el => el.getBoundingClientRect().width);
     expect(width).toBeGreaterThan(100);
 });
+
+for (const height of [500, 250]) {
+    test.describe(`in a window ${height}px high`, () => {
+        test.use({ viewport: { width: 1400, height } });
+
+        test("submenus stay on the screen", async ({ sim, page }) => {
+            await sim.menu("Draw");
+            const entries = page.locator("td.gwt-MenuItem.open > .menuDropdown > .hasSubmenu");
+            let checked = 0;
+            for (const entry of await entries.all()) {
+                // entries of the Draw menu itself can be off the bottom of a very short window
+                const e = (await entry.boundingBox())!;
+                if (e.y + e.height > height) continue;
+                await page.mouse.move(e.x + 20, e.y + e.height / 2);
+                const sub = entry.locator(":scope > .menuDropdown");
+                await expect(sub).toBeVisible();
+                const b = (await sub.boundingBox())!;
+                expect(b.y).toBeGreaterThanOrEqual(0);
+                expect(b.y + b.height).toBeLessThanOrEqual(height);
+                // the last item can be reached, scrolling if need be, and hovering it doesn't
+                // scroll the panel back
+                const last = sub.locator(":scope > .menuItem").last();
+                if (await last.count()) {
+                    await last.hover();
+                    await expect(last).toBeInViewport({ ratio: 0.9 });
+                }
+                checked++;
+            }
+            expect(checked).toBeGreaterThan(2);
+        });
+    });
+}
+
+test.describe("Add to Existing Scope", () => {
+    test.use({ circuit: "$ 1 5.0E-6 10 50 5.0\nr 256 176 256 304 0 100.0\nw 256 304 256 336 1\n" });
+
+    for (const y of [200, 800]) {
+        test(`opens its submenu when the context menu is opened at y=${y}`, async ({ sim, page }) => {
+            for (let i = 0; i < 2; i++)
+                await sim.contextMenu(256, 240, "View in New Undocked Scope");
+            await page.evaluate(y => {
+                const app = (window as any).__app;
+                app.mouse.mouseElm = app.elmList.find((e: any) => e.getClassName() === "ResistorElm");
+                app.scopeManager.scopeSelected = -1;
+                app.mouse.menuClientX = 300;
+                app.mouse.menuClientY = y;
+                app.mouse.doPopupMenu();
+            }, y);
+            const entry = page.locator(".elmContextMenu > .hasSubmenu");
+            await entry.hover();
+            // is the item really there, not clipped?  (hover() would scroll it into view first)
+            const item = entry.locator(":scope > .menuDropdown > .menuItem").first();
+            expect(await item.evaluate(el => {
+                const r = el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+            })).toBe(true);
+        });
+    }
+});
