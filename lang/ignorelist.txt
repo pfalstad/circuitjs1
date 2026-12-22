@@ -262,3 +262,16 @@ SelectPosts
 SimStoppedError
 Suomi
 null
+jfet
+jfetmodel
+mosfet
+mosfetmodel
+nortonamp
+old-relay
+relaymodel
+seg
+transistormodel
+in+
+in-
+unconnected nodes:
+test
