@@ -3714,6 +3714,135 @@ to flip a switch.
 
 %endgroup
 
+%group JFETs
+%entry jfetcurrentsrc JFET Current Source
+This is a <a href="http://en.wikipedia.org/wiki/Current_source">current source</a> made from a
+<a href="http://en.wikipedia.org/wiki/JFET">JFET</a>.  It draws a constant 2.15 mA from the
+10 V supply, whether the switch is open or closed.
+<p>
+A JFET conducts when its gate is at the same voltage as its source.  Making the gate more negative
+than the source reduces the current, and at the
+<a href="http://en.wikipedia.org/wiki/Pinch-off_voltage">pinch-off voltage</a> (&minus;4 V for the
+JFETs in this simulator) it stops conducting.  Here the gate is grounded, and the drain current flows
+through the 1k resistor below the source, raising the source to 2.15 V.  So the gate is 2.15 V below the
+source, which holds the current at 2.15 mA.  If the current increased, the source voltage would rise,
+making the gate more negative and reducing the current again.
+<p>
+Unlike the <a href="e-moscurrentsrc.html">MOSFET current source</a>, this circuit needs no separate
+gate voltage, since the JFET conducts with its gate at 0 V.  As long as the JFET is in saturation,
+its current depends only on the gate-source voltage, not on the drain voltage.  That requires at least
+1.85 V across the JFET, so the current stays constant for any load up to about 2.8k.  With a larger
+load, the JFET leaves saturation and the current drops.
+
+%entry jfetfollower JFET Follower
+This is a <a href="http://en.wikipedia.org/wiki/Common_drain">source follower</a> made from a
+<a href="http://en.wikipedia.org/wiki/JFET">JFET</a>, similar to the
+<a href="e-mosfollower.html">MOSFET source follower</a>.  The output at the source follows the
+input at the gate, but it is about 3.3 V higher.
+<p>
+The current through the JFET is the output voltage divided by the 10k resistor, about 0.33 mA.
+To limit the current to that amount, the gate must be about 3.3 V below the source.  So the output
+is above the input, unlike the MOSFET follower or the <a href="e-follower.html">emitter follower</a>,
+whose outputs are below their inputs.
+<p>
+The input swings from &minus;2 V to 2 V and the output swings from 1.51 V to 5.10 V, so the gain is
+0.90 rather than 1.  As the output rises, more current flows through the 10k resistor, which requires a
+less negative gate-source voltage, so the output doesn't rise quite as much as the input.  The
+<a href="e-jfetfollower-nooff.html">next example</a> fixes both the offset and the gain.  The gate
+junction is reverse-biased, so the input draws almost no current.
+
+%entry jfetfollower-nooff JFET Follower w/zero offset
+This <a href="e-jfetfollower.html">JFET follower</a> has an output equal to its input, with no
+offset.
+<p>
+The lower JFET is a <a href="e-jfetcurrentsrc.html">current source</a>.  Its gate is tied to the
+bottom of its 1.1k source resistor, so it sets the current to 2.01 mA, which puts 2.21 V across the
+resistor.  The same current flows through the upper JFET.  The two JFETs are identical and carry the
+same current, so they have the same gate-source voltage, &minus;2.21 V.  The upper JFET's source is
+therefore 2.21 V above the input, and the upper 1.1k resistor, carrying the same current, drops 2.21 V,
+bringing the output back down to the input voltage.
+<p>
+Since the current source keeps the current constant regardless of the output voltage, the upper
+JFET's gate-source voltage doesn't change either, so the gain is 1, unlike the previous example.
+The output matches the input to within 0.3 mV.
+
+%entry jfetamp Common-Source Amplifier
+This is a <a href="http://en.wikipedia.org/wiki/Common_source">common-source</a> amplifier using a
+<a href="http://en.wikipedia.org/wiki/JFET">JFET</a>, similar to the
+<a href="e-mosfetamp.html">MOSFET common-source amplifier</a>.  It amplifies the input about 3.1 times
+and inverts it.
+<p>
+The JFET is self-biased, like the <a href="e-jfetcurrentsrc.html">JFET current source</a>.  The gate
+is at 0 V, and the 1675 ohm source resistor raises the source to 2.47 V, so the drain current is 1.47 mA.
+This puts the drain at 7.53 V, leaving room for the output to swing.  At this bias point the
+<a href="http://en.wikipedia.org/wiki/Transconductance">transconductance</a> of the JFET is
+1.92 mA/V.
+<p>
+The 100&micro;F capacitor bypasses the source resistor at the input frequency, so the source stays
+near 2.47 V (it moves by only 15 mV).  The drain current then changes by 1.92 mA/V times the input
+voltage, and this current flows through the 1675 ohm drain resistor in parallel with the 50k load,
+or 1.62k.  So the gain is 1.92 mA/V &times; 1.62k, or 3.1, and the 0.2 V peak-to-peak input gives a
+0.62 V peak-to-peak output.  The 1&micro;F capacitor removes the 7.53 V DC level from the output.
+Without the bypass capacitor, the source would follow the gate, and the gain would be only 0.74.
+<p>
+The gain is much lower than that of the MOSFET amplifier, because the JFET's transconductance is lower
+and the drain resistor is smaller.
+
+%entry volume Volume Control
+This circuit uses a <a href="http://en.wikipedia.org/wiki/JFET">JFET</a> as a
+<a href="http://en.wikipedia.org/wiki/Voltage-controlled_resistor">voltage-controlled resistor</a>
+to make an electronic volume control.  The 200 Hz input passes through the 6k resistor to the output,
+and the JFET forms the bottom half of a <a href="e-voltdivide.html">voltage divider</a>.  The control
+voltage, a 10 Hz triangle wave from &minus;11 V to &minus;5 V, sets the JFET's resistance, so the
+output amplitude rises and falls with it.
+<p>
+When the drain-source voltage is small, the JFET acts like a resistor whose value depends on the
+gate-source voltage.  But its current also depends on the square of the drain-source voltage, which
+would distort the signal.  The two 100k resistors put the gate halfway between the control voltage and
+the output.  Adding half the drain voltage to the gate cancels that nonlinear part of the current,
+so the JFET acts like a linear resistor.
+<p>
+When the control voltage is at &minus;5 V, the JFET's resistance is about 540 ohms, and the 5 V input
+is reduced to about 0.42 V at the output.  As the control voltage goes down, the gate gets closer to
+pinch-off and the resistance increases, so the output increases.  At &minus;11 V the JFET is nearly
+pinched off and the output reaches about 3.8 V.
+
+%entry lambda-diode Lambda Diode
+A <a href="http://en.wikipedia.org/wiki/Lambda_diode">lambda diode</a> is a pair of
+<a href="http://en.wikipedia.org/wiki/JFET">JFETs</a>, one n-channel and one p-channel, connected
+so that the pair has a region of
+<a href="http://en.wikipedia.org/wiki/Negative_resistance">negative resistance</a>, like a
+<a href="e-tdiode.html">tunnel diode</a>.  The applied voltage is a triangle wave from 0 to 10 V, and
+the graph at lower left shows current versus voltage.  The curve's shape resembles the Greek letter
+lambda, which gives the circuit its name.
+<p>
+The sources of the two JFETs are connected together, and each gate is connected to the other JFET's
+drain.  The two JFETs are identical except for polarity, so their sources sit at half the applied
+voltage, and each gate is half the applied voltage away from its source, in the direction that reduces
+the current.  At low voltages the JFETs act like resistors and the current increases with voltage.
+But as the voltage increases, the gates are pushed further toward pinch-off, which reduces the
+current.  The current peaks at 3.33 mA at 2.67 V, then falls as the voltage increases further.  At
+8 V both JFETs are pinched off, and no current flows at higher voltages.
+
+%entry lambda-diode-osc Lambda Diode Oscillator
+This oscillator uses the negative resistance of a <a href="e-lambda-diode.html">lambda diode</a>.
+The lambda diode is connected to the 3.28 V supply through an
+<a href="http://en.wikipedia.org/wiki/LC_circuit">LC circuit</a>: the 200 mH inductor and 158 ohm
+resistor in parallel with the 56 nF capacitor.
+<p>
+Without oscillation, the diode would sit at about 2.75 V, just past the peak of its curve, where the
+current goes down as the voltage goes up.  The LC circuit loses energy in the 158 ohm resistor, but
+the negative resistance of the diode supplies more energy than is lost, so the oscillation grows.  It
+grows until the diode voltage swings from about &minus;0.3 V to 8 V, far outside the negative
+resistance region.  The waveform is distorted, and the frequency, 900 Hz, is well below the 1.5 kHz
+resonant frequency of the LC circuit.
+<p>
+Use the slider to change the supply voltage.  At 3.2 V the diode is biased on the rising side of its
+curve, and the circuit doesn't oscillate.  Raising the voltage increases the amplitude and frequency;
+at 4 V the frequency is 1.1 kHz.
+
+%endgroup
+
 %group Memristors
 %entry mr Memristor
 This example shows a <a href="http://en.wikipedia.org/wiki/Memristor">memristor</a>, a
