@@ -962,7 +962,7 @@
 "Ctrl-X"="Strg+X"
 "Ctrl-Y"="Strg+Y"
 "Ctrl-Z"="Strg+Z"
-"LM137000 Gain Oddity"="LM137000 Verstärkungseigenheit"
+"LM13700 Gain Oddity"="LM13700 Verstärkungseigenheit"
 "OTA Ring Modulator"="OTA Ringmodulator"
 "OTA Single Stage VCF (low pass)"="OTA einstufiger, spannungsgesteuerter Tiefpass"
 "OTA Voltage Controlled Amplifier (VCA)"="OTA spannungsgesteuerter Verstärker"

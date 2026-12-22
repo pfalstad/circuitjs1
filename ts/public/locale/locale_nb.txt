@@ -1174,7 +1174,7 @@
 "Ctrl-X"="Ctrl+X"
 "Ctrl-Y"="Ctrl+Y"
 "Ctrl-Z"="Ctrl+Z"
-"LM137000 Gain Oddity"="LM137000 forsterkningsgrad"
+"LM13700 Gain Oddity"="LM13700 forsterkningsgrad"
 "OTA Ring Modulator"="OTA Ringmodulator"
 "OTA Single Stage VCF (low pass)"="OTA ettrins VCF (lavpass)"
 "OTA Voltage Controlled Amplifier (VCA)"="OTA Spenningsstyrt forsterker"

@@ -1183,7 +1183,7 @@
 "Ctrl-X"="Ctrl+X"
 "Ctrl-Y"="Ctrl+Y"
 "Ctrl-Z"="Ctrl+Z"
-"LM137000 Gain Oddity"="Różnica we wzmocnieniu"
+"LM13700 Gain Oddity"="Różnica we wzmocnieniu"
 "OTA Ring Modulator"="Modulator pierścieniowy"
 "OTA Single Stage VCF (low pass)"="Dolnoprzepustowy filtr przestrajany napięciem"
 "OTA Voltage Controlled Amplifier (VCA)"="Wzmacniacz sterowany napięciem"

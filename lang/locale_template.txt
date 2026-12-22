@@ -551,7 +551,7 @@
 "LED Array"="LED Array"
 "LED Flasher"="LED Flasher"
 "LED array"="LED array"
-"LM137000 Gain Oddity"="LM137000 Gain Oddity"
+"LM13700 Gain Oddity"="LM13700 Gain Oddity"
 "LM324"="LM324"
 "LM324 v1"="LM324 v1"
 "LM324 v2"="LM324 v2"

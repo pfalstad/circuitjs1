@@ -795,7 +795,7 @@
 "Light Switch"="Vypínač"
 "linear"="lineární"
 "Lissajous Figures"="Lissajousovy postavy"
-"LM137000 Gain Oddity"="Zisk LM137000"
+"LM13700 Gain Oddity"="Zisk LM13700"
 "load"="zatížení"
 "Load Current"="Zatěžovací proud"
 "load data"="načíst data"

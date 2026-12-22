@@ -1156,7 +1156,7 @@
 "Ctrl-X"="Ctrl+X"
 "Ctrl-Y"="Ctrl+Y"
 "Ctrl-Z"="Ctrl+Z"
-"LM137000 Gain Oddity"="Разница в усилении"
+"LM13700 Gain Oddity"="Разница в усилении"
 "OTA Ring Modulator"="Кольцевой модулятор"
 "OTA Single Stage VCF (low pass)"="ФНЧ управляемый напряжением"
 "OTA Voltage Controlled Amplifier (VCA)"="Усилитель, управляемый напряжением"

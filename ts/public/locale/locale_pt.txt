@@ -1162,7 +1162,7 @@
 "Ctrl-X"="Ctrl+X"
 "Ctrl-Y"="Ctrl+Y"
 "Ctrl-Z"="Ctrl+Z"
-"LM137000 Gain Oddity"="Dupla Configuração LM137000"
+"LM13700 Gain Oddity"="Dupla Configuração LM13700"
 "OTA Ring Modulator"="Modulador em Anel c/ OTA"
 "OTA Single Stage VCF (low pass)"="VCF de Único Estágio c/ OTA (Passa-Baixo)"
 "OTA Voltage Controlled Amplifier (VCA)"="Oscilador Controlado por Tensão c/ OTA"

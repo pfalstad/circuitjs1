@@ -1145,7 +1145,7 @@
 "LED"="LED"
 "LED Array"="LED array"
 "LED array"="LED array"
-"LM137000 Gain Oddity"="LM137000 gain mærkværdighed"
+"LM13700 Gain Oddity"="LM13700 gain mærkværdighed"
 "LM324"="LM324"
 "LM324, fixed"="LM324, fast"
 "LM324, old"="LM324, gammel"

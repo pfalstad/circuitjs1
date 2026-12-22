@@ -1165,7 +1165,7 @@
 "Ctrl-X"="Ctrl-X"
 "Ctrl-Y"="Ctrl-Y"
 "Ctrl-Z"="Ctrl-Z"
-"LM137000 Gain Oddity"="LM137000增益异常"
+"LM13700 Gain Oddity"="LM13700增益异常"
 "OTA Ring Modulator"="OTA环调制器"
 "OTA Single Stage VCF (low pass)"="OTA单级VCF(低通)"
 "OTA Voltage Controlled Amplifier (VCA)"="OTA压控放大器(VCA)"

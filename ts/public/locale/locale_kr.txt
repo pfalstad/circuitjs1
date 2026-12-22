@@ -749,7 +749,7 @@
 "LED Array"="LED 어레이"
 "LED Flasher"="LED 점멸 회로"
 "LED array"="LED 어레이"
-"LM137000 Gain Oddity"="LM137000 이득 이상 현상"
+"LM13700 Gain Oddity"="LM13700 이득 이상 현상"
 "LM324"="LM324"
 "LM324, fixed"="LM324, 수정됨"
 "LM324, old"="LM324, 구형"

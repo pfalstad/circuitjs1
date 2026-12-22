@@ -1172,7 +1172,7 @@
 "Ctrl-X"="Ctrl-X"
 "Ctrl-Y"="Ctrl-Y"
 "Ctrl-Z"="Ctrl-Z"
-"LM137000 Gain Oddity"="LM137000ゲイン異常"
+"LM13700 Gain Oddity"="LM13700ゲイン異常"
 "OTA Ring Modulator"="OTAリング変調器"
 "OTA Single Stage VCF (low pass)"="OTA シングルステージ VCF(ローパス)"
 "OTA Voltage Controlled Amplifier (VCA)"="OTA電圧制御アンプ(VCA)"

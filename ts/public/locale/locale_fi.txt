@@ -1326,7 +1326,7 @@
 "Ctrl-X"="Ctrl+X"
 "Ctrl-Y"="Ctrl+Y"
 "Ctrl-Z"="Ctrl+Z"
-"LM137000 Gain Oddity"="LM137000 vahvistusominaisuus"
+"LM13700 Gain Oddity"="LM13700 vahvistusominaisuus"
 "OTA Ring Modulator"="OTA rengasmodulaattori"
 "OTA Single Stage VCF (low pass)"="OTA yksivaiheinen jänniteohjattu alipäästösuodatin"
 "OTA Voltage Controlled Amplifier (VCA)"="OTA Jänniteohjattu vahvistin (VCA)"

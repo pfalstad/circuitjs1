@@ -781,7 +781,7 @@
 "LED Flasher"
 "LED Model"
 "LED array"
-"LM137000 Gain Oddity"
+"LM13700 Gain Oddity"
 "LM324"
 "LM324, fixed"
 "LM324, old"
