@@ -526,7 +526,9 @@ bool EditDialog::apply() {
             elm->setEditValue(i, ei);
         if (ei.error) {
             std::string field = ei.errorFieldName.value_or(ei.name);
-            std::string msg = !field.empty() ? Locale::LS(field) + ": " + *ei.error : *ei.error;
+            // setError() takes untranslated text (or text already run through LSF())
+            std::string err = Locale::LS(*ei.error);
+            std::string msg = !field.empty() ? Locale::LS(field) + ": " + err : err;
             errorLabel->setText(QString::fromStdString(msg));
             errorLabel->show();
             return false;

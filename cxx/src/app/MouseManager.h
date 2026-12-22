@@ -161,8 +161,18 @@ private:
     // has the mouse moved more than a few pixels from mouseDownScreenX/Y at any point
     // during this press?  (a drag that returns to its start point is still not a click)
     bool movedSinceMouseDown = false;
+    // whether mouseElm was selected at mousedown (the post-drag grab clears the selection)
+    bool mouseElmWasSelected = false;
+    // set by a shift-click (which is a selection gesture, not a net query) and cleared when
+    // shift is released, so shift-clicking through a selection doesn't keep lighting up nets
+    bool netHighlightSuppressed = false;
     double mouseDownTime = 0;
     double zoomTime = 0;
+    double wheelHintTime = 0;
+    static constexpr double ZOOM_MIN = 0.2;
+    double getMinZoom();
+    static bool isWheelEditable(CircuitElm *ce);
+    void showWheelEditHint();
     // value/type popup opened by the wheel (ScrollValuePopup, TypeScrollPopup)
     QPointer<WheelPopup> wheelPopup;
     std::vector<CircuitElm *> dragRowColElms;

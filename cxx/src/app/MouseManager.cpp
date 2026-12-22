@@ -18,6 +18,7 @@
 */
 
 #include "MouseManager.h"
+#include "elements/LinkElm.h"
 
 #include "elements/ShapeElm.h"
 
@@ -30,6 +31,8 @@
 #include <algorithm>
 #include <set>
 #include <cmath>
+
+#include "core/Locale.h"
 
 #include "CirSim.h"
 #include "EditDialog.h"
@@ -161,7 +164,9 @@ void MouseManager::mouseSelect(double sx, double sy, bool shift) {
     sim->repaint();
     setMouseElm(newMouseElm);
     // highlight all elements on the same net when Shift+hovering over a wire
-    if (newMouseElm != nullptr && newMouseElm->isRemovableWire() && shift)
+    if (!shift)
+        netHighlightSuppressed = false;
+    if (newMouseElm != nullptr && newMouseElm->isRemovableWire() && shift && !netHighlightSuppressed)
         sim->highlightedNode = newMouseElm->getNode(0).get();
     else
         sim->highlightedNode = nullptr;
@@ -266,7 +271,14 @@ void MouseManager::onMouseDown(QMouseEvent *e) {
         return;
     }
 
+    mouseElmWasSelected = mouseElm != nullptr && mouseElm->isSelected();
+    if (e->button() == Qt::LeftButton && shift && !alt && tempMouseMode != SimApp::MODE_SELECT_POSTS) {
+        netHighlightSuppressed = true;
+        sim->highlightedNode = nullptr;
+    }
+
     // IES - Grab resize handles in select mode if they are far enough apart and you are on top of them
+    // (a shift-click here without dragging still toggles the selection; see onMouseUp)
     if (tempMouseMode == SimApp::MODE_SELECT && mouseElm != nullptr && !sim->isReadOnly() &&
         mouseElm->getHandleGrabbedClose(gx, gy, POSTGRABSQ, MINPOSTGRABSIZE) >= 0 && !anySelectedButMouse())
         tempMouseMode = SimApp::MODE_DRAG_POST;
@@ -336,6 +348,8 @@ void MouseManager::onMouseMove(QMouseEvent *e) {
         return;
     }
     mouseSelect(mouseCursorX, mouseCursorY, e->modifiers() & Qt::ShiftModifier);
+    sim->canvasWidget()->setCursor((mouseElm != nullptr && mouseElm->isLinkElm() && sim->mouseMode != SimApp::MODE_ADD_ELM)
+                                       ? Qt::PointingHandCursor : Qt::ArrowCursor);
 }
 
 void MouseManager::shiftChanged(bool shift) {
@@ -900,15 +914,24 @@ bool MouseManager::mouseIsOverSplitter(double x, double y) {
 }
 
 void MouseManager::onMouseUp(QMouseEvent *e) {
-    // click to clear selection (but not on a right-click)
-    if (tempMouseMode == SimApp::MODE_SELECT && !selectedArea && e->button() == Qt::LeftButton)
+    // shift-click (no drag) on an element toggles it in or out of the selection.  this also
+    // covers a shift-click on a lone element's end, which mousedown turned into a post drag
+    // (so that shift-drag there still moves all the posts at that point)
+    bool shiftToggle = e->button() == Qt::LeftButton && (e->modifiers() & Qt::ShiftModifier) &&
+                       mouseElm != nullptr && !movedSinceMouseDown && !didSwitch && !selectedArea &&
+                       (tempMouseMode == SimApp::MODE_SELECT || tempMouseMode == SimApp::MODE_DRAG_POST);
+    if (shiftToggle) {
+        mouseElm->setSelected(!mouseElmWasSelected);
+        sim->enableDisableMenuItems();
+    } else if (tempMouseMode == SimApp::MODE_SELECT && !selectedArea && e->button() == Qt::LeftButton)
+        // click to clear selection (but not on a right-click)
         clearSelection();
     // click on empty space (not on the selection) clears the post selection
     if (tempMouseMode == SimApp::MODE_SELECT_POSTS && !postDragActive && !selectedArea &&
         e->button() == Qt::LeftButton && !(e->modifiers() & Qt::ShiftModifier))
         clearPostSelection();
     // cmd-click = split wire
-    if (tempMouseMode == SimApp::MODE_DRAG_POST && draggingPost == -1)
+    if (tempMouseMode == SimApp::MODE_DRAG_POST && draggingPost == -1 && !shiftToggle)
         doSplit(mouseElm);
 
     // figure out, before endDrag() clears drag state, whether this mouseup is a plain
@@ -921,20 +944,25 @@ void MouseManager::onMouseUp(QMouseEvent *e) {
         tempMouseMode != SimApp::MODE_DRAG_SPLITTER && tempMouseMode != SimApp::MODE_SELECT_POSTS &&
         !(mods & (Qt::ShiftModifier | Qt::AltModifier | Qt::ControlModifier | Qt::MetaModifier));
     CircuitElm *clickedElm = nullptr;
+    LinkElm *clickedLink = nullptr;  // a link is followed, not edited (also read-only)
     bool clickedEmpty = false;
     if (wasPlainClick) {
         // (clicking a scope at the bottom is ignored here; it shouldn't bring up the
         // editor for the scope's element, or close the editor)
         if (!movedSinceMouseDown && sim->scopeManager->scopeSelected == -1) {
             // never moved (much) since mousedown, so it's a click, not a drag
-            if (mouseElm != nullptr && !mouseElm->isSwitchElm())
+            if (mouseElm != nullptr && mouseElm->isLinkElm())
+                clickedLink = static_cast<LinkElm *>(mouseElm);
+            else if (mouseElm != nullptr && !mouseElm->isSwitchElm())
                 clickedElm = mouseElm;
             else if (mouseElm == nullptr)
                 clickedEmpty = true;
         }
     }
     CircuitElm *createdElm = endDrag();
-    if (createdElm != nullptr) {
+    if (clickedLink != nullptr) {
+        clickedLink->followLink();
+    } else if (createdElm != nullptr) {
         editCreatedElm(createdElm);
     } else if (clickedElm != nullptr && sim->canEditProperties(clickedElm) && sim->showPropsOnClick) {
         // (clicking the element whose properties are already showing dismisses them)
@@ -1048,7 +1076,8 @@ void MouseManager::onDoubleClick(QMouseEvent *e) {
             sim->doEdit(mouseElm);
         return;
     }
-    if (!mouseElm->isSwitchElm() && mouseElm->hasProperties() && sim->canEditProperties(mouseElm))
+    // (a link isn't edited by double-click: the clicks already followed it; edit from the right-click menu)
+    if (!mouseElm->isSwitchElm() && !mouseElm->isLinkElm() && mouseElm->hasProperties() && sim->canEditProperties(mouseElm))
         sim->doEdit(mouseElm);
 }
 
@@ -1140,20 +1169,53 @@ void MouseManager::onMouseWheel(QWheelEvent *e) {
         bool zooming = sim->currentTimeMillis() < zoomTime + 1000;
         bool zoomOnly = zooming || sim->isReadOnly() || !sim->options.mouseWheelEdit;
         bool handled = (!zoomOnly && wheelEditElm()) || wheelScope(!zooming);
-        if (!handled)
+        if (!handled) {
+            // if they look like they're trying to change a value, tell them how
+            if (!zooming && !sim->isReadOnly() && !sim->options.mouseWheelEdit && isWheelEditable(mouseElm))
+                showWheelEditHint();
             wheelZoom();
+        }
     }
     sim->repaint();
 }
 
+bool MouseManager::isWheelEditable(CircuitElm *ce) {
+    return ce != nullptr && (ce->isResistorElm() || ce->isCapacitorElm() || ce->isInductorElm() ||
+                             ce->isMosfetElm() || ce->isTransistorElm() || ce->isGateElm() || ce->isPotElm() ||
+                             ce->isVarRailElm() || ce->getClassName() == "LDRElm" ||
+                             ce->getClassName() == "ThermistorNTCElm");
+}
+
+void MouseManager::showWheelEditHint() {
+    double now = sim->currentTimeMillis();
+    if (now < wheelHintTime + 10000)
+        return;
+    wheelHintTime = now;
+    sim->showToast(QString::fromStdString(Locale::LS("Use Alt-wheel to change values (or see Options dialog)")));
+}
+
 void MouseManager::zoomCircuit(double dy, bool fromKeyboard) {
     double oldScale = sim->transform[0];
+    // multiplicative, so each step is the same relative change at any zoom level (about the same
+    // as the old additive steps at scale 1)
     double val = dy * 0.01;
-    double newScale = std::max(oldScale + val, 0.2);
+    // never push the scale up when zooming out (e.g. if already below the limit after centering)
+    double newScale = std::max(oldScale * std::exp(val), std::min(getMinZoom(), oldScale));
     newScale = std::min(newScale, 2.5);
     if (newScale == oldScale)
         return;
     setCircuitScale(newScale, fromKeyboard);
+}
+
+// smallest allowed zoom: normally ZOOM_MIN, but a big circuit can zoom out until it takes up
+// about half the screen
+double MouseManager::getMinZoom() {
+    std::optional<Rectangle> bounds = sim->getCircuitBounds();
+    if (!bounds)
+        return ZOOM_MIN;
+    const Rectangle &area = sim->circuitArea;
+    double fit = std::min(area.width / (bounds->width + 140), area.height / (bounds->height + 100));
+    return std::min(ZOOM_MIN, fit * 0.5);
 }
 
 void MouseManager::setCircuitScale(double newScale, bool fromKeyboard) {

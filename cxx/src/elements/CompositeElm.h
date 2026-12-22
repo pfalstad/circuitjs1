@@ -56,6 +56,16 @@ public:
     // external node IDs, stored for deferred node list building
     std::vector<int> extNodeIds;
 
+    // posts can be connected to each other inside (two pins on the same node of the model).
+    // sharedPost[p] is the first post on p's node; sharedFollowers[p], for such a first post,
+    // lists the others.  to the outside, each follower is joined to its first post by a wire
+    // segment (see getInternalWireSegments()), whose current is in virtualCurrents.
+    std::vector<int> sharedPost;
+    std::vector<std::vector<int>> sharedFollowers;
+    std::vector<double> virtualCurrents;
+    void setExtNodeIds(const std::vector<int> &ids);
+    bool hasSharedPosts() const;
+
     CompositeElm(int xx, int yy) : CircuitElm(xx, yy) {}
     CompositeElm(int xa, int ya, int xb, int yb, int f) : CircuitElm(xa, ya, xb, yb, f) {}
     ~CompositeElm() override;
@@ -85,6 +95,9 @@ public:
     bool canViewInScope() override { return false; }
     void deleteElm() override;
     double getCurrentIntoNode(int n) override;
+    void getInternalWireSegments(std::vector<std::unique_ptr<WireSegment>> &list) override;
+    const std::vector<int> *getPostWireSegmentDeps(int n) override;
+    void setWireCurrent(int bit, double c) override { virtualCurrents[bit] = c; }
 
 protected:
     // drop the current children (adding them to the free list; see SimApp::addToFreeList())

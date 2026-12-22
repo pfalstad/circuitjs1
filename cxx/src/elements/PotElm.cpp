@@ -58,7 +58,9 @@ PotElm::~PotElm() {
 void PotElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitElm::dumpXml(doc, elem);
     CircuitXMLSerializer::dumpAttr(elem, "ma", maxResistance);
-    CircuitXMLSerializer::dumpAttr(elem, "po", position);
+    // (moving the slider doesn't count as modifying the circuit)
+    if (!CircuitXMLSerializer::comparing)
+        CircuitXMLSerializer::dumpAttr(elem, "po", position);
     CircuitXMLSerializer::dumpAttr(elem, "sl", sliderText);
     if (link != 0)
         CircuitXMLSerializer::dumpAttr(elem, "li", link);
@@ -129,7 +131,7 @@ void PotElm::createSlider() {
         }
     }
     int value = calcSliderValue();
-    slider = std::make_shared<Scrollbar>(Scrollbar::HORIZONTAL, value, 1, 0, 101);
+    slider = std::make_shared<Scrollbar>(Scrollbar::HORIZONTAL, value, 1, 0, 101, nullptr, this);
     slider->label = sliderText;
     slider->addChangeHandler([this] { sliderChanged(); });
     app->addSlider(slider.get());

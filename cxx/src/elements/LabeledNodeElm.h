@@ -77,6 +77,7 @@ public:
     static std::optional<std::string> getLabelForNode(const NodeRef &cn);
 
     std::optional<Rectangle> textRect;  // the label text, as of the last draw
+    void updateBbox();
     Rectangle drawLabeledNode(Graphics &g, std::string str, const Point &pt1, const Point &pt2) override;
     Rectangle drawRotatedLabeledNode(Graphics &g, std::string str, const Point &pt1, const Point &pt2);
     void addRoutingObstacle(WireRouter &router) override;

@@ -98,6 +98,10 @@
 #include "../elements/TimerElm.h"
 #include "../elements/PisoShiftElm.h"
 #include "../elements/SipoShiftElm.h"
+#include "../elements/LinkElm.h"
+#include "../elements/UniversalShiftElm.h"
+#include "../elements/AddressableLatchElm.h"
+#include "../elements/DigitalComparatorElm.h"
 #include "../elements/LatchElm.h"
 #include "../elements/RingCounterElm.h"
 #include "../elements/Counter2Elm.h"
@@ -246,6 +250,10 @@ void registerElements() {
     reg<TimerElm>("TimerElm");
     reg<PisoShiftElm>("PisoShiftElm");
     reg<SipoShiftElm>("SipoShiftElm");
+    reg<LinkElm>("LinkElm");
+    reg<UniversalShiftElm>("UniversalShiftElm");
+    reg<AddressableLatchElm>("AddressableLatchElm");
+    reg<DigitalComparatorElm>("DigitalComparatorElm");
     reg<LatchElm>("LatchElm");
     reg<RingCounterElm>("RingCounterElm");
     reg<Counter2Elm>("Counter2Elm");

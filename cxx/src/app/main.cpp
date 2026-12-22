@@ -39,6 +39,12 @@ int main(int argc, char **argv) {
 
     QStringList args = QCoreApplication::arguments();
     args.removeFirst();
+    // --theme light|dark: use that UI theme this time, without saving it (?theme= on the web)
+    int ti = args.indexOf("--theme");
+    if (ti >= 0 && ti + 1 < args.size()) {
+        CirSim::themeOverride = args[ti + 1];
+        args.remove(ti, 2);
+    }
     // --lang xx: use that language instead of the saved or system one
     int li = args.indexOf("--lang");
     if (li >= 0 && li + 1 < args.size()) {

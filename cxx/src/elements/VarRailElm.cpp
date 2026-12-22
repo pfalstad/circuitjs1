@@ -23,6 +23,7 @@
 #include <regex>
 
 #include "../core/CircuitXMLDeserializer.h"
+#include "../core/XmlDoc.h"
 #include "../core/CircuitXMLSerializer.h"
 #include "../core/SimApp.h"
 #include "../core/StringTokenizer.h"
@@ -49,6 +50,9 @@ VarRailElm::~VarRailElm() {
 
 void VarRailElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     RailElm::dumpXml(doc, elem);
+    // the slider sets the voltage; moving it doesn't count as modifying the circuit
+    if (CircuitXMLSerializer::comparing)
+        elem->removeAttribute("fr");
     CircuitXMLSerializer::dumpAttr(elem, "st", sliderText);
 }
 
@@ -67,7 +71,7 @@ void VarRailElm::createSlider() {
     double denom = maxVoltage - bias;
     int value = denom != 0 ? (int) std::trunc((frequency - bias) * 100 / denom) : 0;
 
-    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, value, 1, 0, 101);
+    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, value, 1, 0, 101, nullptr, this);
     slider->label = sliderText;
     app->addSlider(slider.get());
 }

@@ -34,6 +34,7 @@
 #include "CirSim.h"
 #include "CommandPaletteHistory.h"
 #include "CommandPaletteRegistry.h"
+#include "SearchScope.h"
 #include "core/Locale.h"
 
 static QString LSq(const QString &s) { return QString::fromStdString(Locale::LS(s.toStdString())); }
@@ -69,7 +70,7 @@ public:
         if (selected)
             p->fillRect(opt.rect, QColor("#007bff"));
         else if (opt.state & QStyle::State_MouseOver)
-            p->fillRect(opt.rect, QColor("#f0f0f0"));
+            p->fillRect(opt.rect, opt.palette.color(QPalette::AlternateBase));
 
         QString hint = index.data(ROLE_HINT).toString();
         int hintWidth = 0;
@@ -89,7 +90,7 @@ public:
         doc.setDocumentMargin(0);
         doc.setHtml(index.data(ROLE_HTML).toString());
         QAbstractTextDocumentLayout::PaintContext ctx;
-        ctx.palette.setColor(QPalette::Text, selected ? QColor(Qt::white) : QColor("#333"));
+        ctx.palette.setColor(QPalette::Text, selected ? QColor(Qt::white) : opt.palette.color(QPalette::Text));
         QRect labelRect = r.adjusted(0, 0, -hintWidth, 0);
         p->setClipRect(labelRect);
         p->translate(labelRect.left(), labelRect.top() + (labelRect.height() - doc.size().height()) / 2);
@@ -109,10 +110,10 @@ QStyledItemDelegate *createPaletteItemDelegate(QObject *parent, int width) {
 CommandPalette::CommandPalette(CirSim *s) : QFrame(s, Qt::Popup | Qt::FramelessWindowHint), sim(s) {
     setAttribute(Qt::WA_DeleteOnClose);
     setObjectName("commandPalette");
-    setStyleSheet("QFrame#commandPalette { background: #fff; border: 1px solid #ccc; }"
-                  "QLineEdit { border: none; border-bottom: 1px solid #e0e0e0; padding: 12px 14px;"
-                  "  font-size: 14px; background: #fff; color: #000; }"
-                  "QListWidget { border: none; background: #fff; outline: none; }");
+    setStyleSheet("QFrame#commandPalette { background: palette(base); border: 1px solid palette(mid); }"
+                  "QLineEdit { border: none; border-bottom: 1px solid palette(midlight); padding: 12px 14px;"
+                  "  font-size: 14px; background: palette(base); color: palette(text); }"
+                  "QListWidget { border: none; background: palette(base); outline: none; }");
     setFixedWidth(WIDTH);
 
     QVBoxLayout *layout = new QVBoxLayout(this);
@@ -120,7 +121,17 @@ CommandPalette::CommandPalette(CirSim *s) : QFrame(s, Qt::Popup | Qt::FramelessW
     layout->setSpacing(0);
 
     filterBox = new QLineEdit();
-    filterBox->setPlaceholderText(LSq("Type a command..."));
+    // the funnel narrows the search to components, menu actions or example circuits; that
+    // setting is shared with the toolbar search field (see SearchScope)
+    SearchScopeSetting::addFilterButton(filterBox, [this] { refreshList(); });
+    auto applyPlaceholder = [this](SearchScopeSetting::Scope scope) {
+        filterBox->setPlaceholderText(scope == SearchScopeSetting::ALL ? LSq("Type a command...")
+                                                                       : LSq(SearchScopeSetting::placeholder(scope)));
+    };
+    applyPlaceholder(SearchScopeSetting::get());
+    // also follows changes made from the toolbar field's funnel
+    int listener = SearchScopeSetting::subscribe(applyPlaceholder);
+    connect(filterBox, &QObject::destroyed, [listener] { SearchScopeSetting::unsubscribe(listener); });
     filterBox->setAttribute(Qt::WA_MacShowFocusRect, false);
     filterBox->installEventFilter(this);
     layout->addWidget(filterBox);
@@ -194,15 +205,26 @@ void CommandPalette::refreshList() {
     commandRows.clear();
     selectedIndex = 0;
 
+    SearchScopeSetting::Scope scope = SearchScopeSetting::get();
     if (query.trimmed().isEmpty()) {
-        std::vector<PaletteCommand *> recent = CommandPaletteRegistry::recentCommands();
+        std::vector<PaletteCommand *> recent;
+        for (PaletteCommand *c : CommandPaletteRegistry::recentCommands())
+            if (SearchScopeSetting::matches(scope, c))
+                recent.push_back(c);
         if (!recent.empty()) {
             addSectionLabel(LSq("Recent"));
             for (PaletteCommand *cmd : recent)
                 addCommandRow(cmd, query);
         }
     } else {
-        for (PaletteCommand *cmd : CommandPaletteRegistry::search(query, MAX_RESULTS))
+        std::vector<PaletteCommand *> results;
+        switch (scope) {
+        case SearchScopeSetting::COMPONENTS: results = CommandPaletteRegistry::searchComponents(query, MAX_RESULTS); break;
+        case SearchScopeSetting::MENU: results = CommandPaletteRegistry::searchMenu(query, MAX_RESULTS); break;
+        case SearchScopeSetting::CIRCUITS: results = CommandPaletteRegistry::searchCircuits(query, MAX_RESULTS); break;
+        default: results = CommandPaletteRegistry::search(query, MAX_RESULTS); break;
+        }
+        for (PaletteCommand *cmd : results)
             addCommandRow(cmd, query);
     }
     updateSelectionHighlight();

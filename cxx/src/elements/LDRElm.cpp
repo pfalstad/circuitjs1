@@ -43,7 +43,9 @@ LDRElm::~LDRElm() {
 
 void LDRElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitElm::dumpXml(doc, elem);
-    CircuitXMLSerializer::dumpAttr(elem, "ps", position);
+    // (moving the slider doesn't count as modifying the circuit)
+    if (!CircuitXMLSerializer::comparing)
+        CircuitXMLSerializer::dumpAttr(elem, "ps", position);
     CircuitXMLSerializer::dumpAttr(elem, "st", sliderText);
 }
 
@@ -63,7 +65,7 @@ void LDRElm::undumpXml(CircuitXMLDeserializer &xml) {
 }
 
 void LDRElm::createSlider() {
-    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, (int) std::trunc(position * 100), 1, 0, 101);
+    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, (int) std::trunc(position * 100), 1, 0, 101, nullptr, this);
     slider->label = sliderText;
     slider->addChangeHandler([this] {
         app->analyzeFlag = true;

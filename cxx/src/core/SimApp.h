@@ -125,6 +125,10 @@ public:
     virtual void removeSlider(Scrollbar *) {}
     virtual void updateSlider(Scrollbar *) {}
     virtual void repaint() {}
+    // follow a LinkElm's (already checked) url; opens is LinkElm::OPEN_*
+    virtual void followLink(const std::string &url, int opens, const std::string &title) {}
+    // a Graphics that draws nowhere, for measuring text outside of drawing (null if none)
+    virtual class Graphics *measureGraphics() { return nullptr; }
 
     // circuit-to-screen transform, like canvas setTransform(a,b,c,d,e,f); set by the UI
     double transform[6] = {1, 0, 0, 1, 0, 0};
@@ -282,7 +286,10 @@ public:
     // analyze the circuit before the next time step
     virtual void needAnalyze() { analyzeFlag = true; }
     // the circuit as saved XML (false: without state or scopes; see CircuitXMLSerializer)
-    virtual std::string dumpCircuit(bool saveState = true);
+    virtual std::string dumpCircuit();
+    // for isModified(): leaves out state, scopes, sliders, switch positions and so on
+    // (see CircuitXMLSerializer::comparing)
+    std::string dumpCircuitForCompare();
     // shown under "Current Circuit:"
     virtual void setCircuitTitle(const std::string &) {}
     // the circuit is about to be replaced (a post selection refers to the old elements)

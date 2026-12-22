@@ -21,6 +21,7 @@
 
 #include "../core/StringTokenizer.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../core/CircuitXMLDeserializer.h"
@@ -154,15 +155,29 @@ void DeMultiplexerElm::setupPins() {
         inputPin = outputCount + selectBitCount;
         pins[inputPin] = Pin(this, 0, SIDE_W, "Q");
     }
+
+    if (hasEnables()) {
+        // west side, under the data input
+        enablePin = getPostCount() - ENABLE_COUNT;
+        sizeY = std::max(sizeY, 1 + ENABLE_COUNT);
+        static const char *names[] = {"G1", "/G2A", "/G2B"};
+        for (int k = 0; k < ENABLE_COUNT; k++) {
+            pins[enablePin + k] = Pin(this, 1 + k, SIDE_W, names[k]);
+            pins[enablePin + k].fixName();
+        }
+    } else
+        enablePin = -1;
+
     allocNodes();
 }
 
 int DeMultiplexerElm::getPostCount() {
     if (!dataBusWidth || !selectBitCount || !outputCount)
         return 0;
+    int enables = hasEnables() ? ENABLE_COUNT : 0;
     if (outputMode == OUTPUT_MODE_BUS_BUS)
-        return dataBusWidth + selectBitCount + outputCount * dataBusWidth;
-    return 1 + selectBitCount + outputCount;
+        return dataBusWidth + selectBitCount + outputCount * dataBusWidth + enables;
+    return 1 + selectBitCount + outputCount + enables;
 }
 
 int DeMultiplexerElm::getVoltageSourceCount() {
@@ -186,6 +201,8 @@ void DeMultiplexerElm::execute() {
     bool idle = invertOutputs();
     for (int i = 0; i < outputCount * width; i++)
         pins[outputPin + i].value = idle;
+    if (enablePin >= 0 && !(pins[enablePin].value && !pins[enablePin + 1].value && !pins[enablePin + 2].value))
+        return;
     for (int i = 0; i < width; i++)
         pins[outputPin + selectedValue * width + i].value = pins[inputPin + i].value;
 }
@@ -206,7 +223,10 @@ std::optional<EditInfo> DeMultiplexerElm::getChipEditInfo(int n) {
         return EditInfo::createCheckbox("Bus Select", busSelect()).setStructural();
     if (n == 3)
         return EditInfo::createCheckbox("Keep Inactive Outputs High (74139)", invertOutputs());
-    if (n == 4 && outputMode == OUTPUT_MODE_BUS_BUS)
+    if (n == 4)
+        return EditInfo::createCheckbox("Enable Pins (74138)", hasEnables()).setStructural();
+    // must come last: it's absent in the other output modes, and null ends the list
+    if (n == 5 && outputMode == OUTPUT_MODE_BUS_BUS)
         return EditInfo("Data Bus Width", dataBusWidth, 2, 32).setDimensionless().setStructural();
     return std::nullopt;
 }
@@ -224,6 +244,7 @@ void DeMultiplexerElm::setChipEditValue(int n, EditInfo &ei) {
         outputMode = ei.choice->getSelectedIndex();
         setupPins();
         setPoints();
+        ei.newDialog = true;
     }
     if (n == 2) {
         flags = ei.changeFlag(flags, FLAG_BUS_SELECT);
@@ -232,12 +253,17 @@ void DeMultiplexerElm::setChipEditValue(int n, EditInfo &ei) {
     }
     if (n == 3)
         flags = ei.changeFlag(flags, FLAG_INVERT_OUTPUTS);
-    if (n == 4) {
+    if (n == 5) {
         if (ei.value >= 2) {
             dataBusWidth = (int) std::trunc(ei.value);
             setupPins();
             setPoints();
         } else
             ei.setError("must be >= 2");
+    }
+    if (n == 4) {
+        flags = ei.changeFlag(flags, FLAG_ENABLES);
+        setupPins();
+        setPoints();
     }
 }

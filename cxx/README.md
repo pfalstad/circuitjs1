@@ -31,6 +31,8 @@ and `aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O %USERPROFILE%\Qt`
 `--screenshot out.png [--frames n]` renders n frames, saves the canvas and quits.
 `--lang xx` picks a language (as `?lang=xx` does on the web page); otherwise the one
 chosen in Other Options, or the system language, is used.
+`--theme light|dark` uses that UI theme for this run without saving it (as `?theme=`
+does); Options > UI Theme picks it for good.
 
 Mouse: hover shows info, click toggles switches and logic inputs, drag moves
 elements, Cmd-drag moves posts, Shift-drag selects, Option-drag or right-drag

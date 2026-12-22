@@ -202,9 +202,44 @@ void SimulationManager::calculateWireClosureForList(std::vector<CircuitElm *> &l
     std::optional<Point> uiFirstGround;
     wireInfoList.clear();
     wireInfoElmSet = std::unordered_set<CircuitElm *>(list.begin(), list.end());
+
+    // put the points with keys k0 and k1 on the same node
+    auto join = [&nm](const std::string &k0, const std::string &k1) {
+        std::shared_ptr<NodeMapEntry> cn, cn2;
+        auto it0 = nm.find(k0);
+        if (it0 != nm.end())
+            cn = it0->second;
+        auto it1 = nm.find(k1);
+        if (it1 != nm.end())
+            cn2 = it1->second;
+        if (cn && cn2) {
+            if (cn == cn2)
+                return;
+            // merge nodes; go through map and change all keys pointing to cn2 to point to cn
+            for (auto &kv : nm)
+                if (kv.second == cn2)
+                    kv.second = cn;
+        } else if (cn) {
+            nm[k1] = cn;
+        } else if (cn2) {
+            nm[k0] = cn2;
+        } else {
+            // new entry
+            cn = std::make_shared<NodeMapEntry>();
+            nm[k0] = cn;
+            nm[k1] = cn;
+        }
+    };
+
     for (CircuitElm *ce : list) {
-        if (!ce->isRemovableWire())
+        if (!ce->isRemovableWire()) {
+            // posts connected inside an element (a subcircuit's pins on one node) act like wires
+            size_t n0 = wireInfoList.size();
+            ce->getInternalWireSegments(wireInfoList);
+            for (size_t j = n0; j < wireInfoList.size(); j++)
+                join(wireInfoList[j]->endpoint0, *wireInfoList[j]->endpoint1);
             continue;
+        }
         ce->getWireSegments(wireInfoList);
 
         // for bus wires/labels, merge each bit's endpoints; for others, just one pair
@@ -239,26 +274,7 @@ void SimulationManager::calculateWireClosureForList(std::vector<CircuitElm *> &l
                     nm[k0] = std::make_shared<NodeMapEntry>();
                 continue;
             }
-            std::string k1 = pointKey(*p1);
-            std::shared_ptr<NodeMapEntry> cn2;
-            auto it1 = nm.find(k1);
-            if (it1 != nm.end())
-                cn2 = it1->second;
-            if (cn && cn2) {
-                // merge nodes; go through map and change all keys pointing to cn2 to point to cn
-                for (auto &kv : nm)
-                    if (kv.second == cn2)
-                        kv.second = cn;
-            } else if (cn) {
-                nm[k1] = cn;
-            } else if (cn2) {
-                nm[k0] = cn2;
-            } else {
-                // new entry
-                cn = std::make_shared<NodeMapEntry>();
-                nm[k0] = cn;
-                nm[k1] = cn;
-            }
+            join(k0, pointKey(*p1));
         }
     }
 
@@ -321,6 +337,27 @@ void SimulationManager::assignUiWireNodes() {
             // get updated, even if the post isn't at a wire endpoint
             if (cn)
                 cn->links.push_back({j, ce});
+        }
+    }
+
+    // labels for the viewed subcircuit's pins are on its posts' nodes.  this matters when nothing
+    // else inside is on the node (pins joined only by wires), which would leave it without one
+    CircuitElm *viewed = app->viewedSubcircuit();
+    if (viewed != nullptr && static_cast<SubcircuitElm *>(viewed)->model) {
+        const auto &extList = static_cast<SubcircuitElm *>(viewed)->model->extList;
+        std::unordered_map<std::string, int> pins;
+        for (int k = 0; k != (int) extList.size(); k++)
+            pins[extList[k].name + ":" + std::to_string(extList[k].busZ)] = k;
+        for (CircuitElm *ce : uiList) {
+            if (!ce->isLabeledNodeElm())
+                continue;
+            for (int j = 0; j != ce->getBusWidth(); j++) {
+                auto it = pins.find(static_cast<LabeledNodeElm *>(ce)->text + ":" + std::to_string(j));
+                NodeMapEntry *nme = getFromPointMap(uiNodeMap, ce->getPost(j));
+                if (it != pins.end() && nme != nullptr && !nme->node && it->second < (int) viewed->nodes.size() &&
+                    viewed->getNode(it->second))
+                    nme->node = viewed->getNode(it->second);
+            }
         }
     }
 
@@ -460,7 +497,20 @@ static bool startsWith(const std::string &s, const char *prefix) {
     return s.rfind(prefix, 0) == 0;
 }
 
-bool SimulationManager::calcWireInfo() {
+// whether the current into post n of ce (a neighbor of a wire segment) is known yet: for a wire,
+// once its segment is resolved; for an element with internal wire segments at that post, once
+// those are
+bool SimulationManager::isNeighborCurrentKnown(CircuitElm *ce, int n) {
+    if (ce->isRemovableWire())
+        return isWireInfoResolved(ce, n % ce->getBusWidth());
+    if (const std::vector<int> *deps = ce->getPostWireSegmentDeps(n))
+        for (int b : *deps)
+            if (!isWireInfoResolved(ce, b))
+                return false;
+    return true;
+}
+
+bool SimulationManager::calcWireInfo(CircuitElm *viewed) {
     int moved = 0;
     wireInfoResolved.clear();
 
@@ -474,16 +524,20 @@ bool SimulationManager::calcWireInfo() {
             labelMap[*ws->endpoint1].push_back(ws.get());
     }
 
-    // when viewing a subcircuit, the labels for its external pins carry current in from outside, so
-    // (like grounds) they can't be resolved from their label end, only from their post
-    std::unordered_set<std::string> extLabels;
-    CircuitElm *viewed = app->viewedSubcircuit();
-    if (app->uiElmList != &app->elmList && viewed != nullptr) {
-        SubcircuitElm *sce = static_cast<SubcircuitElm *>(viewed);
-        if (sce->model)
-            for (const ExtListEntry &ext : sce->model->extList)
-                extLabels.insert(ext.busWidth > 1 ? "label:" + ext.name + ":" + std::to_string(ext.busZ)
-                                                  : "label:" + ext.name);
+    // when viewing a subcircuit, the labels for its external pins carry current in from outside.
+    // we know it (it's the current into the subcircuit's post), so they can be resolved from their
+    // label end like other labels, adding that current to their peers'
+    std::unordered_map<std::string, int> extLabels;
+    std::unordered_set<std::string> extLabelKeys;
+    if (viewed != nullptr && static_cast<SubcircuitElm *>(viewed)->model) {
+        const auto &extList = static_cast<SubcircuitElm *>(viewed)->model->extList;
+        for (int k = 0; k != (int) extList.size(); k++) {
+            const ExtListEntry &ext = extList[k];
+            std::string key = ext.busWidth > 1 ? "label:" + ext.name + ":" + std::to_string(ext.busZ)
+                                               : "label:" + ext.name;
+            extLabels[key] = k;
+            extLabelKeys.insert(key);
+        }
     }
 
     for (int i = 0; i != (int) wireInfoList.size(); i++) {
@@ -501,7 +555,12 @@ bool SimulationManager::calcWireInfo() {
         std::vector<CircuitElm *> neighbors0;
         std::vector<CircuitElm *> neighbors1;
         std::vector<WireSegment *> labelNeighbors;
-        bool isReady0 = true, isReady1 = !wire->isGroundElm() && !(ws->endpoint1 && extLabels.count(*ws->endpoint1));
+        // an element's internal wire segment (see CircuitElm::getInternalWireSegments()) can only be
+        // resolved from its own end: the element takes current at the other end too
+        bool isReady0 = true, isReady1 = wire->isRemovableWire() && !wire->isGroundElm();
+        auto pinIt = ws->endpoint1 ? extLabels.find(*ws->endpoint1) : extLabels.end();
+        ws->pinElm = pinIt != extLabels.end() ? viewed : nullptr;
+        ws->pinPost = pinIt != extLabels.end() ? pinIt->second : 0;
 
         // position-based matching via cn.links.  (the links are grouped by location once per
         // node, since a node with many wire segments would otherwise have all its links scanned
@@ -538,7 +597,7 @@ bool SimulationManager::calcWireInfo() {
                 if (ce == wire)
                     continue;
                 neighbors0.push_back(ce);
-                if (ce->isRemovableWire() && !isWireInfoResolved(ce, cnl->num % ce->getBusWidth()))
+                if (!isNeighborCurrentKnown(ce, cnl->num))
                     isReady0 = false;
             }
         if (at1)
@@ -547,7 +606,7 @@ bool SimulationManager::calcWireInfo() {
                 if (ce == wire)
                     continue;
                 neighbors1.push_back(ce);
-                if (ce->isRemovableWire() && !isWireInfoResolved(ce, cnl->num % ce->getBusWidth()))
+                if (!isNeighborCurrentKnown(ce, cnl->num))
                     isReady1 = false;
             }
 
@@ -583,14 +642,80 @@ bool SimulationManager::calcWireInfo() {
             wireInfoList.push_back(std::move(p));
             i--;
             moved++;
-            if (moved > (int) wireInfoList.size() * 2) {
-                console("wire loop detected, " + std::to_string(wireInfoList.size()) + " wires total");
-                stop("wire loop detected", wire);
-                return false;
+            // every unresolved segment (those from i+1 on) has failed since the last one we
+            // resolved, so we're stuck on a loop of wires.  the current circulating around a loop
+            // of ideal wires is arbitrary (it doesn't affect the simulation, since the wires were
+            // collapsed into one node), so choose zero: cut one segment of the loop by resolving
+            // it with no neighbors, and carry on.
+            if (moved >= (int) wireInfoList.size() - (i + 1)) {
+                int cut = findWireLoopSegment(i + 1, extLabelKeys);
+                std::unique_ptr<WireSegment> c = std::move(wireInfoList[cut]);
+                wireInfoList.erase(wireInfoList.begin() + cut);
+                ++i;
+                wireInfoList.insert(wireInfoList.begin() + i, std::move(c));
+                WireSegment *cs = wireInfoList[i].get();
+                cs->neighbors.clear();
+                cs->labelNeighbors.clear();
+                cs->post = 0;
+                setWireInfoResolved(cs->wire, cs->bit);
+                moved = 0;
             }
         }
     }
     return true;
+}
+
+// find a segment, among the unresolved ones in wireInfoList from index start on, that lies on a
+// loop, so calcWireInfo() can cut it.  cutting a segment that isn't on a loop (a wire between two
+// loops, say) would break KCL in the displayed currents, so we treat the segments as edges of a
+// graph and use union-find: the first edge joining two endpoints that are already connected closes
+// a loop.  grounds all connect to one "ground" vertex, and labels for a viewed subcircuit's pins to
+// one "outside" vertex, since the circuit outside connects them.  those go first, so the edge that
+// closes a loop (and gets cut) is a wire if possible.
+int SimulationManager::findWireLoopSegment(int start, const std::unordered_set<std::string> &extLabels) {
+    std::unordered_map<std::string, std::string> parent;
+    auto find = [&parent](const std::string &k) {
+        std::string r = k;
+        for (;;) {
+            auto it = parent.find(r);
+            if (it == parent.end() || it->second == r)
+                break;
+            r = it->second;
+        }
+        parent[k] = r;
+        return r;
+    };
+    auto far = [&extLabels](const WireSegment *ws) -> std::optional<std::string> {
+        if (ws->wire->isGroundElm())
+            return std::string("ground");
+        if (ws->endpoint1 && extLabels.count(*ws->endpoint1))
+            return std::string("outside");
+        return ws->endpoint1;
+    };
+    auto special = [&](int k) {
+        std::optional<std::string> f = far(wireInfoList[k].get());
+        return f && (*f == "ground" || *f == "outside");
+    };
+    std::vector<int> order;
+    for (int k = start; k < (int) wireInfoList.size(); k++)
+        if (special(k))
+            order.push_back(k);
+    for (int k = start; k < (int) wireInfoList.size(); k++)
+        if (!special(k))
+            order.push_back(k);
+    for (int k : order) {
+        const WireSegment *ws = wireInfoList[k].get();
+        std::optional<std::string> e1 = far(ws);
+        if (!e1)
+            continue;
+        std::string r0 = find(ws->endpoint0), r1 = find(*e1);
+        if (r0 == r1)
+            return k;
+        parent[r0] = r1;
+    }
+    // shouldn't happen: everything stuck should be on, or waiting on, a loop
+    console("calcWireInfo: stuck with no wire loop found");
+    return start;
 }
 
 // find or allocate ground node
@@ -746,8 +871,11 @@ void SimulationManager::addChildElms(std::vector<CircuitElm *> &list) {
         for (int i = 0; i != nodeCount; i++) {
             const NodeRef &cn = ce->getNode(i);
             cn->links.push_back({i, ce});
-            // this is needed so findUnconnectedNodes() works
-            cn->internal = false;
+            // the composite's internal nodes are this child's posts, so they must be
+            // non-internal for findUnconnectedNodes() to check them.  but leave the
+            // child's own internal nodes alone, or they all get reported as unconnected
+            if (i < ce->getPostCount())
+                cn->internal = false;
         }
     }
 }
@@ -947,13 +1075,20 @@ bool SimulationManager::preStampCircuit(bool subcircuit) {
 
     // if UI is showing composite internals, run wire closure on UI list to assign
     // nodes to display-only wires and build wireInfoList for current display
+    outerWireInfoList.clear();
+    CircuitElm *viewed = nullptr;
     if (app->uiElmList != &app->elmList) {
+        viewed = app->viewedSubcircuit();
+        if (!calcWireInfo(nullptr))
+            return false;
+        outerWireInfoList = std::move(wireInfoList);
+        wireInfoList.clear();
         detectBusWidthsForList(*app->uiElmList);
         calculateWireClosureForList(*app->uiElmList, true);
         assignUiWireNodes();
     }
 
-    if (!calcWireInfo())
+    if (!calcWireInfo(viewed))
         return false;
 
     nodeMap.clear();  // done with this
@@ -1585,7 +1720,12 @@ void SimulationManager::setNodeVoltages(CircuitMatrix &m, const std::vector<doub
 // we removed wires from the matrix to speed things up.  in order to display wire currents,
 // we need to calculate them now.
 void SimulationManager::calcWireCurrents() {
-    for (auto &wsp : wireInfoList) {
+    calcWireCurrentsForList(outerWireInfoList);
+    calcWireCurrentsForList(wireInfoList);
+}
+
+void SimulationManager::calcWireCurrentsForList(std::vector<std::unique_ptr<WireSegment>> &list) {
+    for (auto &wsp : list) {
         WireSegment &ws = *wsp;
         double cur = 0;
 
@@ -1599,6 +1739,9 @@ void SimulationManager::calcWireCurrents() {
                 // label neighbors: use their already-computed current
                 for (WireSegment *ln : ws.labelNeighbors)
                     cur += ln->current;
+                // a pin of the viewed subcircuit: plus the current coming in from outside
+                if (ws.pinElm != nullptr)
+                    cur -= ws.pinElm->getCurrentIntoNode(ws.pinPost);
             } else {
                 // position-based neighbors at endpoint1
                 Point p = *ws.wire->getConnectedPost(ws.bit);

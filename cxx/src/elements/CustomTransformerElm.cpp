@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "../core/Locale.h"
 #include "CustomTransformerElm.h"
 
 #include <algorithm>
@@ -155,7 +156,7 @@ bool CustomTransformerElm::parseDescription(const std::string &desc, EditInfo *e
             n = parseFloatStrict(tok);
         } catch (...) {
             if (ei)
-                ei->setError("expected number, got '" + tok + "'");
+                ei->setError(Locale::LSF("expected number, got '%1'", tok));
             return false;
         }
         if (n == 0) {
@@ -195,7 +196,7 @@ bool CustomTransformerElm::parseDescription(const std::string &desc, EditInfo *e
             continue;
         }
         if (ei)
-            ei->setError("unexpected '" + sep + "'");
+            ei->setError(Locale::LSF("unexpected '%1'", sep));
         return false;
     }
     allocNodes();

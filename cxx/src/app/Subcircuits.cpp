@@ -41,6 +41,7 @@ void CirSim::pushSubcircuit(CircuitElm *cce, const std::vector<CircuitElm *> &al
     needAnalyze();
     stampViewedList = true;
     needCenter = true;
+    repaint();
 }
 
 void CirSim::popSubcircuit() {
@@ -59,6 +60,7 @@ void CirSim::popSubcircuit() {
     needAnalyze();
     stampViewedList = true;
     needCenter = true;
+    repaint();
 }
 
 // (CircuitLoader.clearCircuit() in the TS version)

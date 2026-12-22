@@ -28,6 +28,7 @@
 #include "CircuitXMLDeserializer.h"
 #include "CircuitXMLSerializer.h"
 #include "FindPathInfo.h"
+#include "Graphics.h"
 #include "JsNumber.h"
 #include "ScopeConstants.h"
 #include "SimApp.h"
@@ -466,6 +467,10 @@ void CircuitElm::sortBoxes(std::vector<CircuitElm *> &list) {
 double CircuitElm::lineDistanceSq(double xa, double ya, double xb, double yb, double gx, double gy) {
     double dtop = (yb - ya) * gx - (xb - xa) * gy + xb * ya - yb * xa;
     double dbot = (yb - ya) * (yb - ya) + (xb - xa) * (xb - xa);
+    // zero-length element (e.g. a chip saved with x2,y2 == x,y): 0/0 would give NaN, which never
+    // compares less than bestDist, making the element impossible to hover
+    if (dbot == 0)
+        return Graphics::distanceSq(gx, gy, xa, ya);
     return dtop * dtop / dbot;
 }
 

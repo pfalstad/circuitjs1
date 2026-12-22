@@ -23,6 +23,10 @@
 #include "SubcircuitModel.h"
 
 #include <stdexcept>
+#include <iostream>
+#include <set>
+#include "CircuitXMLDeserializer.h"
+#include "ElementFactory.h"
 
 #include "CircuitElm.h"
 #include "CustomLogicModel.h"
@@ -112,7 +116,22 @@ std::string CircuitXMLSerializer::prettyPrint(const XmlElement *root) {
     return sb;
 }
 
-std::string CircuitXMLSerializer::dumpCircuit() {
+bool CircuitXMLSerializer::comparing = false;
+
+std::string CircuitXMLSerializer::dumpCircuit(bool cmp) {
+    bool prev = comparing;
+    comparing = cmp;
+    try {
+        std::string s = dumpCircuitInner();
+        comparing = prev;
+        return s;
+    } catch (...) {
+        comparing = prev;
+        throw;
+    }
+}
+
+std::string CircuitXMLSerializer::dumpCircuitInner() {
     ModelRegistryBase::clearAllDumpedFlags();
 
     XmlElement root("cir");
@@ -127,9 +146,11 @@ std::string CircuitXMLSerializer::dumpCircuit() {
     f |= app->autoDCOnReset ? 128 : 0;
     dumpAttr(&root, "f", f);
     dumpAttr(&root, "ts", sim->maxTimeStep);
-    dumpAttr(&root, "ic", app->getIterCount());
-    dumpAttr(&root, "cb", app->currentBarValue);
-    dumpAttr(&root, "pb", app->powerBarValue);
+    if (!comparing) {
+        dumpAttr(&root, "ic", app->getIterCount());
+        dumpAttr(&root, "cb", app->currentBarValue);
+        dumpAttr(&root, "pb", app->powerBarValue);
+    }
     dumpAttr(&root, "vr", CircuitElm::voltageRange);
     dumpAttr(&root, "mts", sim->minTimeStep);
     if (sim->solverType != 0)
@@ -139,11 +160,13 @@ std::string CircuitXMLSerializer::dumpCircuit() {
         // dumpXml() may add a model to the root first, so append the element afterwards
         auto elem = std::make_unique<XmlElement>(ce->getXmlDumpType());
         ce->dumpXml(&root, elem.get());
-        if (saveState)
+        if (!comparing)
             ce->dumpXmlState(&root, elem.get());
+        else
+            removeSliderControlledAttrs(ce, elem.get(), &root);
         root.appendChild(std::move(elem));
     }
-    if (app->scopeManager != nullptr && saveState) {
+    if (app->scopeManager != nullptr && !comparing) {
         ScopeManager *sm = app->scopeManager;
         for (int i = 0; i != sm->scopeCount; i++)
             sm->scopes[i]->dumpXml(&root);
@@ -157,4 +180,65 @@ std::string CircuitXMLSerializer::dumpCircuit() {
         dumpAttr(h, "i2", app->hintItem2);
     }
     return prettyPrint(&root);
+}
+
+// for a comparison dump: leave out the values that sliders (see Adjustable) control, so moving a
+// slider doesn't count as a change.  we don't know which attributes an edit item is saved in, so
+// find out by moving the value on a copy of the element and seeing which attributes change.  (if
+// that fails, the attributes stay, and moving the slider counts.)  this can't tell a slider move
+// from other edits, so typing a new value for something that has a slider (in the edit dialog,
+// say) doesn't count as a change either.
+void CircuitXMLSerializer::removeSliderControlledAttrs(CircuitElm *ce, XmlElement *elem, XmlElement *root) {
+    std::vector<Adjustable *> adjs;
+    for (Adjustable *a : app->adjustables)
+        if (a->elm == ce)
+            adjs.push_back(a);
+    if (adjs.empty())
+        return;
+    std::unique_ptr<XmlElement> orig = elem->clone();
+    std::set<std::string> remove;
+    for (Adjustable *adj : adjs) {
+        CircuitElm *copy = nullptr;
+        try {
+            const std::string *className = ElementFactory::xmlClassName(orig->tagName);
+            copy = className != nullptr ? ElementFactory::constructElement(*className, 0, 0) : nullptr;
+            if (copy != nullptr) {
+                CircuitXMLDeserializer xml(app);
+                xml.currentXmlElement = orig.get();
+                xml.currentElm = copy;
+                copy->undumpXml(xml);
+                copy->allocNodes();
+                copy->setPositionFromXml(orig.get());
+                std::optional<EditInfo> ei = copy->getEditInfo(adj->editItem);
+                if (ei && !ei->text) {
+                    ei->value = (ei->value != adj->maxValue) ? adj->maxValue : adj->minValue;
+                    if (ei->value == adj->maxValue && ei->value == adj->minValue)
+                        ei->value = ei->value * 2 + 1;
+                    ei->continuous = true;
+                    copy->setEditValue(adj->editItem, *ei);
+                    XmlElement moved(orig->tagName);
+                    // (a scratch root, so a model the copy dumps doesn't land in the real one)
+                    XmlElement scratch("cir");
+                    copy->dumpXml(&scratch, &moved);
+                    for (const auto &a : orig->attrs) {
+                        const std::string *v = moved.getAttribute(a.first);
+                        if (v == nullptr || *v != a.second)
+                            remove.insert(a.first);
+                    }
+                    for (const auto &a : moved.attrs)
+                        if (orig->getAttribute(a.first) == nullptr)
+                            remove.insert(a.first);
+                }
+            }
+        } catch (std::exception &e) {
+            std::cerr << "can't find slider attribute: " << e.what() << "\n";
+        }
+        if (copy != nullptr) {
+            try { copy->deleteElm(); } catch (...) {}
+            delete copy;
+        }
+    }
+    (void) root;
+    for (const std::string &name : remove)
+        elem->removeAttribute(name);
 }

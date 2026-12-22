@@ -21,6 +21,16 @@
 // (CommandManager.ts and MouseManager.enableDisableMenuItems() in the TS version)
 
 #include <QAction>
+#include <QCheckBox>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QVBoxLayout>
+#include <cctype>
 #include <algorithm>
 #include <optional>
 
@@ -36,6 +46,8 @@
 #include "core/SubcircuitModel.h"
 #include "core/TransistorModel.h"
 #include "core/XmlDoc.h"
+#include "core/Locale.h"
+#include "elements/LabeledNodeElm.h"
 
 CircuitElm *CirSim::keyMenuElm() {
     // if the mouse is hovering over an element when a shortcut key is pressed, operate on
@@ -310,4 +322,123 @@ void CirSim::enableDisableMenuItems() {
     rotateCWItem->setEnabled(canFlipXY && canFlipY);
     mirrorXItem->setEnabled(canFlipX);
     mirrorYItem->setEnabled(canFlipY);
+    if (duplicateMultipleItem)
+        duplicateMultipleItem->setEnabled(selCount > 0);
+}
+
+// add n to the last number in a label, keeping its zero padding (foo_009 -> foo_010)
+std::string CirSim::incrementLabel(const std::string &s, int n) {
+    size_t end = s.size();
+    while (end > 0 && !std::isdigit((unsigned char) s[end - 1]))
+        end--;
+    if (end == 0)
+        return s;
+    size_t start = end;
+    while (start > 0 && std::isdigit((unsigned char) s[start - 1]))
+        start--;
+    // decimal addition on the digit string, so long numbers don't overflow
+    std::string digits = s.substr(start, end - start);
+    std::string sum;
+    long long carry = n;
+    for (int i = (int) digits.size() - 1; i >= 0 || carry > 0; i--) {
+        long long d = carry + (i >= 0 ? digits[i] - '0' : 0);
+        sum.insert(sum.begin(), (char) ('0' + d % 10));
+        carry = d / 10;
+    }
+    // (leading zeros of the original are kept by the per-digit addition above, so strip any
+    // extra ones only down to the original width)
+    size_t nz = sum.find_first_not_of('0');
+    std::string v = nz == std::string::npos ? "0" : sum.substr(nz);
+    if (v.size() < digits.size())
+        v.insert(0, digits.size() - v.size(), '0');
+    return s.substr(0, start) + v + s.substr(end);
+}
+
+// make count copies of the selection, copy i offset by (i*dx, i*dy) grid squares
+void CirSim::doDuplicateMultiple(int count, int dx, int dy, bool incLabels) {
+    if (countSelected() == 0)
+        return;
+    std::string s = copyOfSelectedElms();
+    pushUndo();
+    mouse.clearSelection();
+    ResolvedPaste pasted = resolvePastedModels(this, s);
+    int g = gridSize;
+    for (int i = 1; i <= count; i++) {
+        int oldsz = (int) elmList.size();
+        loader->readCircuit(pasted.text, CircuitLoader::RC_RETAIN | CircuitLoader::RC_NO_CENTER);
+        if (i == 1)
+            for (const std::string &name : finishPastedModels(this, pasted.replaced))
+                refreshModels(name);
+        for (int j = oldsz; j < (int) elmList.size(); j++) {
+            CircuitElm *ce = elmList[j];
+            if (incLabels && ce->isLabeledNodeElm()) {
+                LabeledNodeElm *ln = static_cast<LabeledNodeElm *>(ce);
+                ln->text = incrementLabel(ln->text, i);
+            }
+            ce->move(i * dx * g, i * dy * g);
+            ce->setSelected(true);
+        }
+    }
+    for (CircuitElm *ce : elmList)
+        if (ce->isBoxElm()) {
+            CircuitElm::sortBoxes(elmList);
+            break;
+        }
+    enableDisableMenuItems();
+    needAnalyze();
+    writeRecoveryToStorage();
+}
+
+// Tools > Duplicate Multiple...: ask for the number of copies, the offset between them in grid
+// squares, and whether to increment the labeled nodes' numbers
+void CirSim::showDuplicateMultipleDialog() {
+    if (countSelected() == 0)
+        return;
+    auto LSq = [](const char *s) { return QString::fromStdString(Locale::LS(s)); };
+    QDialog d(this);
+    d.setWindowTitle(LSq("Duplicate Multiple"));
+    auto *layout = new QVBoxLayout(&d);
+    auto *form = new QFormLayout();
+    auto *countField = new QLineEdit("1");
+    auto *xField = new QLineEdit("0");
+    auto *yField = new QLineEdit("1");
+    form->addRow(LSq("Number of Copies"), countField);
+    form->addRow(LSq("X Offset"), xField);
+    form->addRow(LSq("Y Offset"), yField);
+    layout->addLayout(form);
+    auto *incCheck = new QCheckBox(LSq("Increment labels"));
+    incCheck->setChecked(true);
+    layout->addWidget(incCheck);
+    auto *errorLabel = new QLabel();
+    errorLabel->setStyleSheet("color: red;");
+    errorLabel->hide();
+    layout->addWidget(errorLabel);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText(LSq("OK"));
+    buttons->button(QDialogButtonBox::Cancel)->setText(LSq("Cancel"));
+    layout->addWidget(buttons);
+    countField->selectAll();
+    countField->setFocus();
+
+    int count = 0, dx = 0, dy = 0;
+    auto error = [&](const char *msg) {
+        errorLabel->setText(LSq(msg));
+        errorLabel->show();
+    };
+    connect(buttons, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    connect(buttons, &QDialogButtonBox::accepted, &d, [&] {
+        static const QRegularExpression isInt("^\\s*[-+]?\\d+\\s*$");
+        if (!isInt.match(countField->text()).hasMatch() || countField->text().trimmed().toInt() < 1)
+            return error("Number of copies must be a positive integer.");
+        if (!isInt.match(xField->text()).hasMatch() || !isInt.match(yField->text()).hasMatch())
+            return error("Offsets must be integers.");
+        count = countField->text().trimmed().toInt();
+        dx = xField->text().trimmed().toInt();
+        dy = yField->text().trimmed().toInt();
+        if (count > 1000)
+            return error("Too many copies.");
+        d.accept();
+    });
+    if (d.exec() == QDialog::Accepted)
+        doDuplicateMultiple(count, dx, dy, incCheck->isChecked());
 }

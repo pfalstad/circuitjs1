@@ -64,6 +64,22 @@ void LabeledNodeElm::undumpXml(CircuitXMLDeserializer &xml) {
 void LabeledNodeElm::setPoints() {
     CircuitElm::setPoints();
     lead1 = interpPoint(point1, point2, 1 - circleSize / dn);
+    updateBbox();
+}
+
+// Compute the bounding box including the label text, the same way draw() does.  Without this the
+// bbox doesn't include the text until the first draw, so centerCircuit() right after loading a
+// circuit can cut off labels at the edge.
+void LabeledNodeElm::updateBbox() {
+    Graphics *g = app ? app->measureGraphics() : nullptr;
+    if (g == nullptr)
+        return;
+    g->save();
+    g->setFont(CircuitElm::unitsFont);
+    interpPoint(point1, point2, ps2, 1 + 11 / dn);
+    setBbox(point1, ps2, circleSize);
+    drawLabeledNode(*g, text, point1, lead1);
+    g->restore();
 }
 
 // get post we're connected to

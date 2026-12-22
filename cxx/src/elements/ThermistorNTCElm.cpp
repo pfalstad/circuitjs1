@@ -56,7 +56,9 @@ void ThermistorNTCElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitXMLSerializer::dumpAttr(elem, "r50", r50);
     CircuitXMLSerializer::dumpAttr(elem, "mnt", minTempr);
     CircuitXMLSerializer::dumpAttr(elem, "mxt", maxTempr);
-    CircuitXMLSerializer::dumpAttr(elem, "ps", position);
+    // (moving the slider doesn't count as modifying the circuit)
+    if (!CircuitXMLSerializer::comparing)
+        CircuitXMLSerializer::dumpAttr(elem, "ps", position);
     CircuitXMLSerializer::dumpAttr(elem, "st", sliderText);
 }
 
@@ -82,7 +84,7 @@ void ThermistorNTCElm::undumpXml(CircuitXMLDeserializer &xml) {
 }
 
 void ThermistorNTCElm::createSlider() {
-    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, (int) std::trunc(position * 100), 1, 0, 101);
+    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, (int) std::trunc(position * 100), 1, 0, 101, nullptr, this);
     slider->label = sliderText;
     slider->addChangeHandler([this] {
         app->analyzeFlag = true;

@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "Locale.h"
 #include "Expr.h"
 
 #include <cmath>
@@ -304,7 +305,7 @@ void ExprParser::setError(const std::string &s) {
 
 void ExprParser::skipOrError(const std::string &s) {
     if (!skip(s))
-        setError("expected " + s + ", got " + token);
+        setError(Locale::LSF("expected %1, got %2", s, token));
 }
 
 std::unique_ptr<Expr> ExprParser::parseExpression() {
@@ -312,7 +313,7 @@ std::unique_ptr<Expr> ExprParser::parseExpression() {
         return std::make_unique<Expr>(Expr::E_VAL, 0.0);
     std::unique_ptr<Expr> e = parse();
     if (!token.empty())
-        setError("unexpected token: " + token);
+        setError(Locale::LSF("unexpected token: %1", token));
     return e;
 }
 
@@ -441,7 +442,7 @@ std::unique_ptr<Expr> ExprParser::parseFuncMulti(int t, int minArgs, int maxArgs
     }
     skipOrError(")");
     if (args < minArgs || args > maxArgs)
-        setError("bad number of function args: " + std::to_string(args));
+        setError(Locale::LSF("bad number of function args: %1", args));
     return e;
 }
 
@@ -459,7 +460,7 @@ bool ExprParser::nextCharIsOpenParen() {
 std::unique_ptr<Expr> ExprParser::parseNodeRefFunc(bool current, bool deriv) {
     std::string fn = std::string(deriv ? "d" : "") + (current ? "i" : "v") + (deriv ? "dt" : "");
     if (token != "(") {
-        setError("expected ( after " + fn + ", got " + token);
+        setError(Locale::LSF("expected ( after %1, got %2", fn, token));
         return std::make_unique<Expr>(Expr::E_VAL, 0.0);
     }
     std::unique_ptr<Expr> e = makeNodeRef(scanNodeName(), current, deriv);
@@ -467,14 +468,14 @@ std::unique_ptr<Expr> ExprParser::parseNodeRefFunc(bool current, bool deriv) {
         pos++;
         std::unique_ptr<Expr> e2 = makeNodeRef(scanNodeName(), current, deriv);
         if (current)
-            setError(fn + "() takes one name");
+            setError(Locale::LSF("%1() takes one name", fn));
         else
             e = std::make_unique<Expr>(std::move(e), std::move(e2), Expr::E_SUB);
     }
     if (pos < tlen && origText[pos] == ')')
         pos++;
     else
-        setError("expected ) in " + fn + "()");
+        setError(Locale::LSF("expected ) in %1()", fn));
     getToken();
     return e;
 }
@@ -506,7 +507,7 @@ std::string ExprParser::scanNodeName() {
         s = trim(origText.substr(start, pos - start));
     }
     if (s.empty())
-        setError("missing name in a v()/i() reference");
+        setError(Locale::LS("missing name in a v()/i() reference"));
     return s;
 }
 
@@ -608,8 +609,8 @@ std::unique_ptr<Expr> ExprParser::parseTerm() {
         return std::make_unique<Expr>(Expr::E_VAL, v);
     }
     if (token.empty())
-        setError("unexpected end of input");
+        setError(Locale::LS("unexpected end of input"));
     else
-        setError("unrecognized token: " + token);
+        setError(Locale::LSF("unrecognized token: %1", token));
     return std::make_unique<Expr>(Expr::E_VAL, 0.0);
 }

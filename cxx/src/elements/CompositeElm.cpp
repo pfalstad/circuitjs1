@@ -18,6 +18,9 @@
 */
 
 #include "CompositeElm.h"
+#include "../core/SimulationManager.h"
+#include <algorithm>
+#include <map>
 
 #include <iostream>
 #include <stdexcept>
@@ -91,7 +94,7 @@ void CompositeElm::loadComposite(StringTokenizer *stIn, const std::string &model
 
     compNodeInfo = nodeInfoList;
     compRefNodeInfo.clear();  // the old text format has no expression references
-    extNodeIds = externalNodes;
+    setExtNodeIds(externalNodes);
     numPosts = numNodes = (int) externalNodes.size();
     posts.assign(numPosts, Point());
     allocNodes();
@@ -147,7 +150,7 @@ void CompositeElm::loadCompositeXml(const std::vector<const XmlElement *> &elmEn
 
     compNodeInfo = nodeInfoList;
     compRefNodeInfo = refNodeInfoList;
-    extNodeIds = externalNodes;
+    setExtNodeIds(externalNodes);
 
     // we set numNodes here so allocNodes() will work when creating.
     // the real node count will be filled in during preStamp
@@ -206,17 +209,13 @@ void CompositeElm::buildCompNodeList() {
         }
     }
 
-    // Flatten compNodeHash in to compNodeList: external nodes first
-    for (int id : extNodeIds) {
-        auto it = compNodeHash.find(id);
-        if (it == compNodeHash.end()) {
-            // missing external node
-            compNodeList.reset();
-            return;
-        }
-        compNodeList->push_back(it->second);
-        compNodeHash.erase(it);
-    }
+    // Flatten compNodeHash in to compNodeList: external nodes first.  posts connected inside
+    // share an entry (each of them gets the same links).  a node no element inside is on still
+    // connects the pins on it (a model made only of pins joined by wires), so give it no links
+    for (int id : extNodeIds)
+        compNodeList->push_back(compNodeHash[id]);
+    for (int id : extNodeIds)
+        compNodeHash.erase(id);
     for (int id : order) {
         auto it = compNodeHash.find(id);
         if (it != compNodeHash.end())
@@ -288,6 +287,56 @@ void CompositeElm::undumpChildState(CircuitXMLDeserializer &xml, bool lenient) {
 void CompositeElm::reset() {
     for (CircuitElm *ce : compElmList)
         ce->reset();
+    std::fill(virtualCurrents.begin(), virtualCurrents.end(), 0);
+}
+
+void CompositeElm::setExtNodeIds(const std::vector<int> &ids) {
+    extNodeIds = ids;
+    sharedPost.assign(ids.size(), 0);
+    sharedFollowers.assign(ids.size(), {});
+    virtualCurrents.assign(ids.size(), 0);
+    std::map<int, int> first;
+    for (int i = 0; i < (int) ids.size(); i++) {
+        auto it = first.find(ids[i]);
+        if (it == first.end()) {
+            first[ids[i]] = i;
+            sharedPost[i] = i;
+        } else {
+            sharedPost[i] = it->second;
+            sharedFollowers[it->second].push_back(i);
+        }
+    }
+}
+
+bool CompositeElm::hasSharedPosts() const {
+    for (const auto &f : sharedFollowers)
+        if (!f.empty())
+            return true;
+    return false;
+}
+
+// a wire segment from each follower of a shared post to its first post, so the outer posts get
+// merged into one node by wire closure, and the current through each pin can be shown
+void CompositeElm::getInternalWireSegments(std::vector<std::unique_ptr<WireSegment>> &list) {
+    for (int i = 0; i < numPosts && i < (int) sharedPost.size(); i++) {
+        int f = sharedPost[i];
+        if (f == i)
+            continue;
+        list.push_back(std::make_unique<WireSegment>(this, i, SimulationManager::pointKey(posts[i]),
+                                                     SimulationManager::pointKey(posts[f])));
+    }
+}
+
+// the wire segments (by bit) that must be resolved before the current into post n is known
+const std::vector<int> *CompositeElm::getPostWireSegmentDeps(int n) {
+    if (n >= numPosts || n >= (int) sharedPost.size())
+        return nullptr;
+    if (sharedPost[n] != n) {
+        static thread_local std::vector<int> self(1);
+        self[0] = n;
+        return &self;
+    }
+    return sharedFollowers[n].empty() ? nullptr : &sharedFollowers[n];
 }
 
 double CompositeElm::getPower() {
@@ -320,7 +369,14 @@ double CompositeElm::getCurrentIntoNode(int n) {
     double c = 0;
     if (!compNodeList)
         return 0;
+    // a follower of a shared post: current enters here and flows through its wire segment to the
+    // first post, which takes the internal current for the whole node
+    if (n < numPosts && n < (int) sharedPost.size() && sharedPost[n] != n)
+        return -virtualCurrents[n];
     for (const CircuitNodeLink &link : (*compNodeList)[n])
         c += link.elm->getCurrentIntoNode(link.num);
+    if (n < numPosts && n < (int) sharedFollowers.size())
+        for (int f : sharedFollowers[n])
+            c += virtualCurrents[f];
     return c;
 }

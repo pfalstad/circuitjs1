@@ -191,7 +191,8 @@ void CommandPaletteRegistry::buildStatic(CirSim *app) {
 
     add(app, "tools:convertWires", "Convert Wires to Routed Wires", "Tools", "convert wires routed");
     // (the TS version calls this "Model Manager"; here the label must match the menu's)
-    add(app, "tools:modelmanager", "Subcircuit/Model Manager", "Tools", "model manager subcircuit diode transistor");
+    add(app, "tools:modelmanager", "Subcircuit/Model Manager...", "Tools", "model manager subcircuit diode transistor");
+    add(app, "tools:duplicateMultiple", "Duplicate Multiple...", "Tools", "duplicate multiple copies array repeat");
     add(app, "tools:console", "Console", "Tools", "console log debug messages");
 
     // the TS version has one Run/Stop command; here the Simulation menu's Run is a check item
@@ -311,46 +312,51 @@ std::vector<PaletteCommand *> CommandPaletteRegistry::search(const QString &quer
     return result;
 }
 
-std::vector<PaletteCommand *> CommandPaletteRegistry::searchComponents(const QString &query, int maxResults) {
+int CommandPaletteRegistry::scoreMatch(const QString &q, const PaletteCommand *cmd) {
+    // Keywords first: for components they hold the English source label, so an English
+    // query outranks a localized label that merely contains the word (e.g. "resistor"
+    // vs. German "Fotoresistor hinzufügen").
+    QString target = (cmd->keywords + " " + cmd->label).toLower();
+    int idx = target.indexOf(q);
+    if (idx >= 0) {
+        int score = 1000 - idx + (q.size() * 10);
+        // A standalone word should beat a longer word that merely starts with the query
+        // ("gnd" vs. "GND output", "vcc" vs. the VCCS class name).
+        auto isWord = [&](int i) {
+            if (i < 0 || i >= target.size())
+                return true;
+            QChar c = target[i];
+            return !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == QChar(0xe4) ||
+                     c == QChar(0xf6) || c == QChar(0xfc) || c == QChar(0xdf));
+        };
+        if (isWord(idx - 1) && isWord(idx + q.size()))
+            score += 200;
+        return score;
+    }
+    int qi = 0, s = 0, lastMatch = -2;
+    for (int ti = 0; ti < target.size() && qi < q.size(); ti++) {
+        if (target[ti] == q[qi]) {
+            s += (lastMatch == ti - 1) ? 10 : 1;
+            lastMatch = ti;
+            qi++;
+        }
+    }
+    // Require a dense subsequence; scattered letters across a long keyword string are
+    // noise, not a match.
+    if (qi == q.size() && s >= q.size() * 4)
+        return s;
+    return 0;
+}
+
+std::vector<PaletteCommand *> CommandPaletteRegistry::searchList(const QString &query,
+                                                                 const std::vector<PaletteCommand *> &list,
+                                                                 int maxResults) {
     QString q = query.toLower().trimmed();
-    if (q.isEmpty())
+    if (q.isEmpty() || maxResults <= 0)
         return {};
     std::vector<std::pair<PaletteCommand *, int>> scored;
-    for (PaletteCommand *cmd : componentCommands) {
-        // Keywords first: they hold the English source label, so an English
-        // query outranks a localized label that merely contains the word
-        // (e.g. "resistor" vs. German "Fotoresistor hinzufügen").
-        QString target = (cmd->keywords + " " + cmd->label).toLower();
-        int idx = target.indexOf(q);
-        int score = 0;
-        if (idx >= 0) {
-            score = 1000 - idx + (q.size() * 10);
-            // A standalone word should beat a longer word that merely
-            // starts with the query ("gnd" vs. "GND output", "vcc" vs.
-            // the VCCS class name).
-            auto isWord = [&](int i) {
-                if (i < 0 || i >= target.size())
-                    return true;
-                QChar c = target[i];
-                return !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == QChar(0xe4) ||
-                         c == QChar(0xf6) || c == QChar(0xfc) || c == QChar(0xdf));
-            };
-            if (isWord(idx - 1) && isWord(idx + q.size()))
-                score += 200;
-        } else {
-            int qi = 0, s = 0, lastMatch = -2;
-            for (int ti = 0; ti < target.size() && qi < q.size(); ti++) {
-                if (target[ti] == q[qi]) {
-                    s += (lastMatch == ti - 1) ? 10 : 1;
-                    lastMatch = ti;
-                    qi++;
-                }
-            }
-            // Require a dense subsequence; scattered letters across a long
-            // keyword string are noise, not a match.
-            if (qi == q.size() && s >= q.size() * 4)
-                score = s;
-        }
+    for (PaletteCommand *cmd : list) {
+        int score = scoreMatch(q, cmd);
         if (score > 0)
             scored.push_back({cmd, score});
     }
@@ -359,6 +365,25 @@ std::vector<PaletteCommand *> CommandPaletteRegistry::searchComponents(const QSt
     for (size_t i = 0; i < scored.size() && (int) i < maxResults; i++)
         result.push_back(scored[i].first);
     return result;
+}
+
+std::vector<PaletteCommand *> CommandPaletteRegistry::searchComponents(const QString &query, int maxResults) {
+    return searchList(query, componentCommands, maxResults);
+}
+
+// Menu actions: everything in the palette that isn't a component placement mode
+// (File/Edit/Options entries, plus tools like Select and Drag).
+std::vector<PaletteCommand *> CommandPaletteRegistry::searchMenu(const QString &query, int maxResults) {
+    std::vector<PaletteCommand *> list;
+    for (PaletteCommand *c : commands)
+        if (std::find(componentCommands.begin(), componentCommands.end(), c) == componentCommands.end())
+            list.push_back(c);
+    return searchList(query, list, maxResults);
+}
+
+// Example circuits from the Circuits menu.
+std::vector<PaletteCommand *> CommandPaletteRegistry::searchCircuits(const QString &query, int maxResults) {
+    return searchList(query, circuitCommands, maxResults);
 }
 
 // Resolves ids from CommandPaletteHistory; skips entries removed from the registry.

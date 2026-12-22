@@ -18,6 +18,7 @@
 */
 
 #include "ScopeOverlays.h"
+#include "FrequencyMeter.h"
 
 #include <algorithm>
 #include <cmath>
@@ -180,7 +181,7 @@ void ScopeOverlays::drawAverage(Graphics &g) {
         [&] { avg += (sdi.getMax() + sdi.getMin()) * .5; },
         [&] { endAvg = avg; });
     if (span > 0)
-        drawMeasurement(g, plot.getUnitText(endAvg / span) + Locale::LS(" average"));
+        drawMeasurement(g, Locale::LSF("%1 average", plot.getUnitText(endAvg / span)));
 }
 
 void ScopeOverlays::drawDutyCycle(Graphics &g) {
@@ -193,48 +194,20 @@ void ScopeOverlays::drawDutyCycle(Graphics &g) {
         [&] { if (sdi.getMax() > mid) dutyLen++; },
         [&] { prevDuty = dutyLen; });
     if (span > 0)
-        drawMeasurement(g, Locale::LS("Duty cycle ") + std::to_string((int) std::trunc(100.0 * prevDuty / span)) + "%");
+        drawMeasurement(g, Locale::LSF("Duty cycle %1%", (int) std::trunc(100.0 * prevDuty / span)));
 }
 
 void ScopeOverlays::drawFrequency(Graphics &g) {
-    ScopePlot &plot = *this->plot;
-    ScopeDataIterator sdi = makeSdi(scope, plot);
-    double avg = 0;
+    // measure on the middle of each column's min/max range, one column per speed * maxTimeStep
+    // seconds; hide the readout if the periods are irregular
+    ScopeDataIterator sdi = makeSdi(scope, *plot);
+    std::vector<double> values;
     for (int i = sdi.begin(); sdi.more(i); i++)
-        avg += sdi.getMin() + sdi.getMax();
-    avg /= sdi.validCount * 2;
-    int state = 0;
-    double thresh = avg * .05;
-    int oi = 0;
-    double avperiod = 0;
-    int periodct = -1;
-    double avperiod2 = 0;
-    for (int i = sdi.begin(); sdi.more(i); i++) {
-        double q = sdi.getMax() - avg;
-        int os = state;
-        if (q < thresh)
-            state = 1;
-        else if (q > -thresh)
-            state = 2;
-        if (state == 2 && os == 1) {
-            int pd = i - oi;
-            oi = i;
-            if (pd < 12)
-                continue;
-            if (periodct >= 0) {
-                avperiod += pd;
-                avperiod2 += (double) pd * pd;
-            }
-            periodct++;
-        }
-    }
-    avperiod /= periodct;
-    avperiod2 /= periodct;
-    double periodstd = std::sqrt(avperiod2 - avperiod * avperiod);
-    double freq = 1 / (avperiod * scope->sim->maxTimeStep * scope->speed);
-    if (periodct < 1 || periodstd > 2 || !std::isfinite(freq))
+        values.push_back((sdi.getMin() + sdi.getMax()) * .5);
+    std::optional<FrequencyMeasurement> m = measureFrequency(values, scope->sim->maxTimeStep * scope->speed);
+    if (!m || m->jitter > .05 || !std::isfinite(m->frequency))
         return;
-    drawMeasurement(g, CircuitElm::getUnitText(freq, "Hz"));
+    drawMeasurement(g, CircuitElm::getUnitText(m->frequency, "Hz"));
 }
 
 void ScopeOverlays::drawElmInfo(Graphics &g) {

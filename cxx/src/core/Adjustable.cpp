@@ -95,7 +95,7 @@ bool Adjustable::createSlider(SimApp *sim) {
 
 void Adjustable::createSliderWithValue(SimApp *sim, double value) {
     int intValue = (int) valueToSliderPosition(value);
-    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, intValue, 1, 0, 100);
+    slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, intValue, 1, 0, 100, nullptr, elm);
     slider->label = sliderText;
     if (sliderStep > 0 && maxValue != minValue)
         slider->setStepSize(sliderStep * 100 / (maxValue - minValue));

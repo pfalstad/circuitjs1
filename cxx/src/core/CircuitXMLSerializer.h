@@ -24,20 +24,23 @@
 class SimApp;
 class SimulationManager;
 class XmlElement;
+class CircuitElm;
 
 class CircuitXMLSerializer {
 public:
     CircuitXMLSerializer(SimApp *app, SimulationManager *sim) : app(app), sim(sim) {}
 
-    // the whole circuit as XML text, in the same layout the TS version writes
-    std::string dumpCircuit();
+    // the whole circuit as XML text, in the same layout the TS version writes.  comparing: see
+    // below
+    std::string dumpCircuit(bool comparing = false);
 
     static std::string prettyPrint(const XmlElement *root);
 
-    // false leaves out the simulation state (voltages, currents) and the scopes, whose
-    // settings drift as they run (auto scale, plot speed), for checking whether the
-    // circuit itself has changed since it was saved
-    bool saveState = true;
+    // true while making a comparison dump, for checking whether the circuit has changed since
+    // it was loaded or saved.  that leaves out simulation state and scopes (whose settings drift
+    // as they run: auto scale, plot speed), the sidebar sliders, and anything else that is just
+    // operating the circuit rather than changing it (elements check this, e.g. switch positions)
+    static bool comparing;
 
     // throws if the attribute is already set, to catch two fields using the same name
     static void checkAttr(XmlElement *elem, const std::string &name);
@@ -53,6 +56,8 @@ public:
     static void dumpAttr(XmlElement *elem, const std::string &name, bool value);
 
 private:
+    std::string dumpCircuitInner();
+    void removeSliderControlledAttrs(CircuitElm *ce, XmlElement *elem, XmlElement *root);
     static void prettyPrintNode(const XmlElement *node, int indent, std::string &sb);
 
     SimApp *app;

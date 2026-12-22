@@ -41,11 +41,15 @@ public:
     void highlightButton(const QString &key);
     // show the European or US resistor icon
     void setEuroResistors(bool euro);
+    // the UI theme changed: redraw the icons in its colors and restyle
+    void refreshTheme();
 
     // render one of the SVG icon strings from Toolbar.ts
     static QPixmap svgPixmap(const char *svg, int size, const QColor &color, qreal dpr);
 
 private:
+    void setSvgIcon(QToolButton *b, const char *svg, int size);
+    void applyStyle();
     QToolButton *createIconButtonForClass(const char *icon, const QString &cls);
     QToolButton *createFontButton(int glyph, const QString &tooltip, std::function<void()> action);
     QToolButton *undoButton = nullptr;
@@ -68,7 +72,7 @@ private:
     bool handleToolbarDrag(QObject *obj, QEvent *e);
 
     CirSim *app;
-    QLabel *modeLabel;
+    QLabel *modeLabel = nullptr;
     // mode name -> button that selects it (variant buttons move as variants are chosen)
     QMap<QString, QToolButton *> highlightableButtons;
     QToolButton *activeButton = nullptr;

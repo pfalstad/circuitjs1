@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "../core/Locale.h"
 #include "InstructionDisplayElm.h"
 
 #include <cmath>
@@ -217,7 +218,7 @@ void InstructionDisplayElm::parseEntries(EditInfo *ei) {
             size_t eq = line.find('=');
             if (eq == std::string::npos) {
                 if (ei)
-                    ei->setError("missing =: " + line);
+                    ei->setError(Locale::LSF("missing =: %1", line));
             } else {
                 std::string key = jsTrim(line.substr(0, eq));
                 std::string val = line.substr(eq + 1);

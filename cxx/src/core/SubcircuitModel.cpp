@@ -240,7 +240,7 @@ bool SubcircuitModel::busNodesConsecutive() {
     return true;
 }
 
-void SubcircuitModel::buildXmlElement(XmlElement *elem) {
+void SubcircuitModel::buildXmlElement(XmlElement *elem, bool skipDumped) {
     CircuitXMLSerializer::dumpAttr(elem, "nm", name);
     CircuitXMLSerializer::dumpAttr(elem, "f", flags);
     CircuitXMLSerializer::dumpAttr(elem, "sx", sizeX);
@@ -264,15 +264,22 @@ void SubcircuitModel::buildXmlElement(XmlElement *elem) {
     }
     // copy child elements from elmDoc into output
     if (elmDoc)
-        for (const auto &c : elmDoc->children)
+        for (const auto &c : elmDoc->children) {
+            if (skipDumped && c->tagName == "ccm") {
+                const std::string *nm = c->getAttribute("nm");
+                SubcircuitModelRef m = getModelWithName(nm ? *nm : "");
+                if (m && m->dumped)
+                    continue;
+            }
             elem->appendChild(c->clone());
+        }
 }
 
 void SubcircuitModel::dumpXml(XmlElement *root) {
     if (internal)
         return;
     dumped = true;
-    buildXmlElement(root->createChild("ccm"));
+    buildXmlElement(root->createChild("ccm"), true);
 }
 
 SubcircuitModelRef SubcircuitModel::undumpModelXml(CircuitXMLDeserializer &xml) {

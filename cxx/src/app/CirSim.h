@@ -111,6 +111,7 @@ public:
     static QString menuTitle(const char *s, const QString &withMnemonic);
     // the --lang command-line option, which overrides the saved language (?lang= in the web version)
     static inline QString langOverride;
+    static inline QString themeOverride;
     // the --pos x,y command-line option: top-left of the window, so New Window can
     // cascade from the window that opened it instead of stacking in the center
     static inline QPoint posOverride;
@@ -127,7 +128,7 @@ public:
     std::unique_ptr<UndoManager> undoManager;
     bool unsavedChanges = false;
     QString filePath;  // where Save writes; empty for new circuits and the examples
-    std::string dumpCircuit(bool saveState = true) override;  // false: without state or scopes (see CircuitXMLSerializer)
+    std::string dumpCircuit() override;
     // the dump without the sidebar slider settings (simulation speed, current speed, power
     // brightness), so moving a slider doesn't count as a change to the circuit
     static std::string withoutSliders(const std::string &dump);
@@ -143,6 +144,8 @@ public:
     void resizeEvent(QResizeEvent *e) override;
     void needAnalyze() override;
     void repaint() override;
+    Graphics *measureGraphics() override;
+    void followLink(const std::string &url, int opens, const std::string &title) override;
     bool sliderItemEnabled(CircuitElm *elm);
     void doSliders(CircuitElm *ce);
     void showScopeProperties(Scope *s);
@@ -216,6 +219,13 @@ public:
     QAction *searchItem = nullptr;
     void setPaletteShortcut(const QKeySequence &k);
     void openCommandPalette();
+    bool slashOpensPalette();
+    // a short message over the bottom of the canvas that fades away after a few seconds
+    void showToast(const QString &msg);
+    // UI theme: "system", "light" or "dark" (Options > UI Theme)
+    void setTheme(const std::string &theme);
+    void applyTheme();
+    static bool isDarkTheme();
     // shortcuts saved in storage from Options > Shortcuts...
     void saveShortcuts();
     void loadShortcuts();
@@ -372,11 +382,17 @@ private:
     void setMenuSelection(CircuitElm *menuElm);
     int countSelected();
     std::string copyOfSelectedElms();
+    static std::string incrementLabel(const std::string &s, int n);
+    void doDuplicateMultiple(int count, int dx, int dy, bool incLabels);
+    void showDuplicateMultipleDialog();
     void writeClipboardToStorage();
     void readClipboardFromStorage();
     std::string clipboard;
 
     CircuitCanvas *canvas;
+    class QLabel *toastLabel = nullptr;
+    class SidebarSplitter *sidebarSplitter = nullptr;
+    QTimer *toastTimer = nullptr;
     Sidebar *sidebar = nullptr;
     std::unique_ptr<class AudioPlayer> audioPlayer;
     Toolbar *toolbar = nullptr;
@@ -392,6 +408,7 @@ private:
     QAction *pasteItem = nullptr;
     QAction *mirrorXItem = nullptr;
     QAction *mirrorYItem = nullptr;
+    QAction *duplicateMultipleItem = nullptr;
     QAction *rotateCCWItem = nullptr;
     QAction *rotateCWItem = nullptr;
     std::string savedDump;      // the circuit (without state) as of the last load or save

@@ -27,6 +27,22 @@ namespace Locale {
 
 std::unordered_map<std::string, std::string> localizationMap;
 
+std::string LSFv(const std::string &s, const std::vector<std::string> &args) {
+    std::string t = LS(s), out;
+    for (size_t i = 0; i < t.size(); i++) {
+        if (t[i] == '%' && i + 1 < t.size() && t[i + 1] >= '0' && t[i + 1] <= '9') {
+            int n = t[i + 1] - '1';
+            if (n >= 0 && n < (int) args.size()) {
+                out += args[n];
+                i++;
+                continue;
+            }
+        }
+        out += t[i];
+    }
+    return out;
+}
+
 std::string LS(const std::string &s) {
     if (s.empty())
         return s;

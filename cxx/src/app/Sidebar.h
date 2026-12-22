@@ -20,6 +20,8 @@
 #pragma once
 
 #include <QBoxLayout>
+#include <algorithm>
+#include <vector>
 
 #include <QWidget>
 
@@ -34,7 +36,14 @@ class Scrollbar;
 // (the verticalPanel in UIManager.ts)
 class Sidebar : public QWidget {
 public:
+    // default width; the user can drag the sidebar's left edge to resize it between
+    // MIN_WIDTH and MAX_WIDTH (never beyond half the window), or past COLLAPSE_WIDTH to hide it
     static constexpr int WIDTH = 166;
+    static constexpr int MIN_WIDTH = 128;
+    static constexpr int MAX_WIDTH = 400;
+    static constexpr int COLLAPSE_WIDTH = 64;
+    // a fifth of the window, 128 to 166px
+    static int defaultWidth(int windowWidth) { return std::max(MIN_WIDTH, std::min(WIDTH, windowWidth / 5)); }
 
     explicit Sidebar(CirSim *app);
 
@@ -56,6 +65,13 @@ public:
     void addButton(struct PanelButton *b);
     void removeButton(struct PanelButton *b);
     void updateButton(struct PanelButton *b);
+    // the UI theme changed
+    void refreshTheme();
+
+protected:
+    void resizeEvent(QResizeEvent *e) override;
+    // hovering a slider highlights its element
+    bool eventFilter(QObject *obj, QEvent *e) override;
 
 private:
     CirSim *app;
@@ -68,4 +84,7 @@ private:
     QLabel *powerLabel;
     QLabel *titleLabel;
     QVBoxLayout *layout;
+    std::vector<QLabel *> mutedLabels;  // small, dimmed section labels
+    void styleLabel(QLabel *l);
+    void updateRunButtonsDirection();
 };

@@ -105,7 +105,9 @@ if(Qt6_FOUND)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${TS_PUBLIC}/circuitjs/font/fontello.ttf ${TS_PUBLIC}/circuitjs/font/LICENSE.txt ${RESOURCE_DIR}/font/
         # help pages that edit dialogs link to (EditInfo.makeLink)
         COMMAND ${CMAKE_COMMAND} -E make_directory ${RESOURCE_DIR}/help
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/../war/customfunction.html ${CMAKE_SOURCE_DIR}/../war/customlogic.html ${CMAKE_SOURCE_DIR}/../war/customtransformer.html ${CMAKE_SOURCE_DIR}/../war/about.html ${RESOURCE_DIR}/help/
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/../ts/customfunction.html ${CMAKE_SOURCE_DIR}/../ts/customlogic.html ${CMAKE_SOURCE_DIR}/../ts/customtransformer.html ${CMAKE_SOURCE_DIR}/../ts/diodecalc.html ${CMAKE_SOURCE_DIR}/../ts/subcircuits.html ${CMAKE_SOURCE_DIR}/../war/about.html ${RESOURCE_DIR}/help/
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${RESOURCE_DIR}/help/doc
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_SOURCE_DIR}/../ts/doc/subcircuit-pins1.png ${CMAKE_SOURCE_DIR}/../ts/doc/subcircuit-pins2.png ${RESOURCE_DIR}/help/doc/
         COMMENT "Copying example circuits")
     if(WIN32)
         # copy the Qt DLLs and plugins next to the exe so it runs outside the build environment

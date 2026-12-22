@@ -88,7 +88,7 @@ EditPinLayoutDialog::EditPinLayoutDialog(CirSim *a, ChipElm *c, PinLayoutModel *
     QHBoxLayout *nameRow = new QHBoxLayout();
     nameRow->addWidget(new QLabel(LS("Model Name")));
     nameInput = new QLineEdit(QString::fromStdString(
-        model != nullptr ? model->name : reg.uniqueName(chip->getChipName() + " " + Locale::LS("layout"))));
+        model != nullptr ? model->name : reg.uniqueName(Locale::LSF("%1 layout", chip->getChipName()))));
     nameRow->addWidget(nameInput);
     v->addLayout(nameRow);
 

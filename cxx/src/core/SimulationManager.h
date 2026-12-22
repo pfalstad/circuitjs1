@@ -45,6 +45,10 @@ struct WireSegment {
     std::vector<WireSegment *> labelNeighbors;  // neighbors at shared label endpoint
     int post = 0;         // 0 or 1: which endpoint was used for current calc
     double current = 0;   // set by calcWireCurrents, for label neighbor use
+    // for a label on a pin of the subcircuit being viewed: the subcircuit and the post, whose
+    // current comes into the label's node from outside
+    CircuitElm *pinElm = nullptr;
+    int pinPost = 0;
 
     WireSegment(CircuitElm *w, int b, std::string ep0, std::optional<std::string> ep1)
         : wire(w), bit(b), endpoint0(std::move(ep0)), endpoint1(std::move(ep1)) {}
@@ -134,6 +138,10 @@ public:
 
     // info about each wire segment and its neighbors, used to calculate wire currents
     std::vector<std::unique_ptr<WireSegment>> wireInfoList;
+    // when viewing a subcircuit, wireInfoList is for its insides, and this is for the main circuit,
+    // whose wire currents we need too: they give the current in each of the viewed subcircuit's
+    // pins when some are connected inside (see CompositeElm::getInternalWireSegments())
+    std::vector<std::unique_ptr<WireSegment>> outerWireInfoList;
 
     std::vector<Point> busMismatchList;
 
@@ -151,7 +159,14 @@ public:
     void calculateWireClosure();
     void calculateWireClosureForList(std::vector<CircuitElm *> &list, bool uiList);
     void assignUiWireNodes();
-    bool calcWireInfo();
+    // viewed is the subcircuit whose insides wireInfoList is for, if any
+    bool calcWireInfo(CircuitElm *viewed);
+    // whether the current into post n of ce (a neighbor of a wire segment) is known yet
+    bool isNeighborCurrentKnown(CircuitElm *ce, int n);
+    // find a segment, among the unresolved ones in wireInfoList from index start on, that lies on
+    // a loop, so calcWireInfo() can cut it
+    int findWireLoopSegment(int start, const std::unordered_set<std::string> &extLabels);
+    void calcWireCurrentsForList(std::vector<std::unique_ptr<WireSegment>> &list);
     void setGroundNode(bool subcircuit);
     void makeNodeList();
     void addChildElms(std::vector<CircuitElm *> &list);

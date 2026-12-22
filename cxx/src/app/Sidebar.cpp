@@ -22,6 +22,9 @@
 #include <QRegularExpression>
 
 #include <QApplication>
+#include <QCursor>
+#include <QEvent>
+#include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -80,10 +83,55 @@ void Sidebar::addTestButtons() {
     layout->insertLayout(1, grid);
 }
 
+// labels small and muted, with room above them
+void Sidebar::styleLabel(QLabel *l) {
+    QFont f = l->font();
+    f.setPointSizeF(QApplication::font().pointSizeF() * 0.9);
+    l->setFont(f);
+    QPalette p = l->palette();
+    QColor text = QApplication::palette().color(QPalette::WindowText);
+    QColor bg = QApplication::palette().color(QPalette::Window);
+    // two thirds of the way from the background to the text
+    QColor muted((text.red() * 2 + bg.red()) / 3, (text.green() * 2 + bg.green()) / 3, (text.blue() * 2 + bg.blue()) / 3);
+    p.setColor(QPalette::WindowText, muted);
+    l->setPalette(p);
+}
+
+void Sidebar::refreshTheme() {
+    for (QLabel *l : mutedLabels)
+        styleLabel(l);
+}
+
+void Sidebar::resizeEvent(QResizeEvent *e) {
+    QWidget::resizeEvent(e);
+    updateRunButtonsDirection();
+}
+
+bool Sidebar::eventFilter(QObject *obj, QEvent *e) {
+    QSlider *s = qobject_cast<QSlider *>(obj);
+    Scrollbar *sb = s ? static_cast<Scrollbar *>(s->property("scrollbar").value<void *>()) : nullptr;
+    if (sb != nullptr && sb->attachedElm != nullptr && sb->isEnabled()) {
+        bool over = s->rect().contains(s->mapFromGlobal(QCursor::pos()));
+        if (e->type() == QEvent::Enter) {
+            app->mouse.setMouseElm(sb->attachedElm);
+            app->repaint();
+        } else if ((e->type() == QEvent::Leave && !s->isSliderDown()) ||
+                   (e->type() == QEvent::MouseButtonRelease && !over)) {
+            // (while dragging, keep the dragged slider's element highlighted)
+            if (app->mouse.getMouseElm() == sb->attachedElm) {
+                app->mouse.setMouseElm(nullptr);
+                app->repaint();
+            }
+        }
+    }
+    return QWidget::eventFilter(obj, e);
+}
+
 Sidebar::Sidebar(CirSim *a) : QWidget(a), app(a) {
-    setFixedWidth(WIDTH);
+    setMinimumWidth(MIN_WIDTH);
+    setMaximumWidth(MAX_WIDTH);
     QVBoxLayout *v = layout = new QVBoxLayout(this);
-    v->setContentsMargins(6, 6, 6, 6);
+    v->setContentsMargins(10, 10, 10, 10);
     v->setSpacing(4);
 
     // make buttons side by side (stacked if the translated labels don't fit)
@@ -109,6 +157,8 @@ Sidebar::Sidebar(CirSim *a) : QWidget(a), app(a) {
     auto addLabel = [&](const QString &text) {
         QLabel *l = new QLabel(text);
         l->setWordWrap(true);
+        styleLabel(l);
+        mutedLabels.push_back(l);
         v->addSpacing(8);
         v->addWidget(l);
         return l;
@@ -133,9 +183,19 @@ Sidebar::Sidebar(CirSim *a) : QWidget(a), app(a) {
         app->repaint();
     });
 
+    // a line separates the simulation controls from the current circuit's section
+    v->addSpacing(8);
+    QFrame *line = new QFrame();
+    line->setFrameShape(QFrame::HLine);
+    line->setFrameShadow(QFrame::Plain);
+    line->setStyleSheet("color: palette(mid);");
+    v->addWidget(line);
     addLabel(LS("Current Circuit:"));
     titleLabel = new QLabel();
     titleLabel->setWordWrap(true);
+    QFont tf = titleLabel->font();
+    tf.setBold(true);
+    titleLabel->setFont(tf);
     v->addWidget(titleLabel);
 
     v->addStretch(1);
@@ -160,12 +220,17 @@ void Sidebar::setSimRunning(bool running) {
         runStopButton->setStyleSheet("QPushButton { background-color: #ff0000; color: white; "
                                      "border: 1px solid #a0a0a0; border-radius: 4px; padding: 4px 6px; }");
     }
+    updateRunButtonsDirection();
+}
+
+void Sidebar::updateRunButtonsDirection() {
     // side by side if both labels fit, else stacked
     QFontMetrics fm(runStopButton->font());
     int textw = fm.horizontalAdvance(resetButton->text()) +
                 std::max(fm.horizontalAdvance(LSPlain("<strong>RUN</strong>&nbsp;/&nbsp;Stop")),
                          fm.horizontalAdvance(LSPlain("Run&nbsp;/&nbsp;<strong>STOP</strong>")));
-    runButtons->setDirection(textw + 4 * 12 + 4 > WIDTH - 12 ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+    int content = width() - layout->contentsMargins().left() - layout->contentsMargins().right();
+    runButtons->setDirection(textw + 4 * 12 + 4 > content ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
 }
 
 void Sidebar::setPowerBarEnable(bool enabled) {
@@ -191,8 +256,11 @@ void Sidebar::addSlider(Scrollbar *sb) {
     SliderWidget *w = new SliderWidget;
     w->label = new QLabel(QString::fromStdString(Locale::LS(sb->label)));
     w->label->setWordWrap(true);
-    w->label->setWordWrap(true);
+    styleLabel(w->label);
+    mutedLabels.push_back(w->label);
     w->slider = new QSlider(Qt::Horizontal);
+    w->slider->setProperty("scrollbar", QVariant::fromValue((void *) sb));
+    w->slider->installEventFilter(this);
     // before the stretch at the end
     int at = layout->count() - 1;
     layout->insertSpacing(at++, 8);
@@ -216,6 +284,9 @@ void Sidebar::removeSlider(Scrollbar *sb) {
             delete spacer;
         }
     }
+    mutedLabels.erase(std::remove(mutedLabels.begin(), mutedLabels.end(), w->label), mutedLabels.end());
+    if (sb->attachedElm != nullptr && app->mouse.getMouseElm() == sb->attachedElm && w->slider->underMouse())
+        app->mouse.setMouseElm(nullptr);
     delete w->label;
     delete w->slider;
     delete w;
