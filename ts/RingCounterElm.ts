@@ -72,6 +72,8 @@ export class RingCounterElm extends ChipElm {
     getPostCount(): number { return this.hasClockInhibit() ? this.bits + 3 : this.bits + 2; }
     getVoltageSourceCount(): number { return this.bits; }
 
+    loadClock(): void { this.lastClock = this.pins[0].value; }
+
     execute(): void {
         let i: number;
 

@@ -181,6 +181,12 @@ export class PisoShiftElm extends ChipElm {
     }
     getVoltageSourceCount(): number { return 1 + (this.hasParOut() ? this.bits - 1 : 0) + (this.hasInvOut() ? 1 : 0); }
 
+    loadClock(): void {
+        this.clockState = this.pins[1].value ||
+            (this.inhibitPinIndex >= 0 && this.pins[this.inhibitPinIndex].value);
+        this.loadState = this.pins[0].value;
+    }
+
     execute(): void {
         if (this.hasNewBhvr() && (this.syncLoad() || this.parOutPinIndex >= 0 || this.clearPinIndex >= 0 ||
                 this.invOutPinIndex >= 0 || this.inhibitPinIndex >= 0)) {

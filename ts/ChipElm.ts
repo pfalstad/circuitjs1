@@ -174,6 +174,7 @@ export abstract class ChipElm extends CircuitElm {
     flippedSizeY: number = 0;
     lastClock: boolean = false;
     justLoaded: boolean = false;
+    clockUnknown: boolean = false; // just loaded, and loadClock() hasn't been called yet
     labelX: number = 0;
     labelY: number = 0;
     // pin layout model giving the chip's size and pin positions, or null for the default layout
@@ -558,11 +559,28 @@ export abstract class ChipElm extends CircuitElm {
         // CounterElm reading an inverted reset pin as asserted and zeroing its
         // count). The java version has no such guard and always calls execute()
         // immediately, so chip state doesn't get preserved.
-        if (this.justLoaded)
-            this.justLoaded = false;
-        else
+        if (!this.skipAfterLoad())
             this.execute();
     }
+
+    // true if this is the first iteration after a load, when the inputs aren't known yet.
+    // in the next one, the clock's level is taken as it is, so that a clock that's already
+    // high isn't seen as a rising edge, which would change the state we just loaded
+    skipAfterLoad(): boolean {
+        if (this.justLoaded) {
+            this.justLoaded = false;
+            this.clockUnknown = true;
+            return true;
+        }
+        if (this.clockUnknown) {
+            this.clockUnknown = false;
+            this.loadClock();
+        }
+        return false;
+    }
+
+    // set the last clock level from the clock pin's value; for chips that look for clock edges
+    loadClock(): void {}
 
     doStep(): void {
         for (let i = 0; i !== this.getPostCount(); i++) {
@@ -579,7 +597,7 @@ export abstract class ChipElm extends CircuitElm {
             this.pins[i].curcount = 0;
         }
         this.lastClock = false;
-        this.justLoaded = false;
+        this.justLoaded = this.clockUnknown = false;
     }
 
     dumpXml(doc: Document, elem: Element): void {

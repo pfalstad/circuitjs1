@@ -118,6 +118,11 @@ export class Counter74177Elm extends ChipElm {
 
     getVoltageSourceCount(): number { return this.bits; }
 
+    loadClock(): void {
+        this.lastClk1 = this.pins[this.clk1Post].value;
+        if (this.hasRipple()) this.lastRippleClock = this.rippleClockValue();
+    }
+
     execute(): void {
         const bits = this.bits;
         const clr = !this.pins[this.clrPost].value;

@@ -66,6 +66,8 @@ export class JKFlipFlopElm extends ChipElm {
     getPostCount():        number { return 5 + (this.hasReset() ? 1 : 0); }
     getVoltageSourceCount(): number { return 2; }
 
+    loadClock(): void { this.lastClock = this.pins[1].value; }
+
     execute(): void {
         const transition = this.positiveEdgeTriggered()
             ?  this.pins[1].value && !this.lastClock

@@ -73,6 +73,8 @@ export class TFlipFlopElm extends ChipElm {
         super.reset();
         this.pins[2].value = true;
     }
+    loadClock(): void { this.lastClock = this.pins[3].value; }
+
     execute(): void {
         if (this.pins[3].value && !this.lastClock) {
             if (this.pins[0].value) // if T = 1

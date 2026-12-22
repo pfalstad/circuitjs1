@@ -164,6 +164,11 @@ export class Counter193Elm extends ChipElm {
      * levels - no separate shadow state needed, unlike a naive "carry latched at count time"
      * design (which would disagree with the true comparison whenever Q changes for a reason other
      * than counting, e.g. CLR or LD). */
+    loadClock(): void {
+        this.lastCPU = this.pins[this.cpuPost].value;
+        this.lastCPD = this.pins[this.cpdPost].value;
+    }
+
     execute(): void {
         const bits = this.bits;
         const realmod = this.isBCD() ? 10 : (1 << bits);

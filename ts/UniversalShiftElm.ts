@@ -73,6 +73,8 @@ export class UniversalShiftElm extends ChipElm {
     getPostCount(): number { return this.bits ? 2 * this.bits + 6 : 0; }
     getVoltageSourceCount(): number { return this.bits; }
 
+    loadClock(): void { this.lastClock = this.pins[this.clkPost].value; }
+
     execute(): void {
         const n = this.bits;
         const clk = this.pins[this.clkPost].value;

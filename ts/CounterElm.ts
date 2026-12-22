@@ -95,6 +95,8 @@ export class CounterElm extends ChipElm {
     hasUpDown(): boolean { return this.hasFlag(CounterElm.FLAG_UP_DOWN); }
     negativeEdgeTriggered(): boolean { return this.hasFlag(CounterElm.FLAG_NEGATIVE_EDGE); }
 
+    loadClock(): void { this.lastClock = this.pins[0].value; }
+
     execute(): void {
         const neg = this.negativeEdgeTriggered();
         if (this.pins[0].value !== neg && this.lastClock === neg) {

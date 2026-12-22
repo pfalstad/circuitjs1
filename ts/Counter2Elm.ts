@@ -121,6 +121,8 @@ export class Counter2Elm extends ChipElm {
 
     carry: boolean = false;
 
+    loadClock(): void { this.lastClock = this.pins[this.clk].value; }
+
     execute(): void {
         if (this.pins[this.clk].value && !this.lastClock) {
             if (this.pins[this.enp].value && this.pins[this.ent].value) {
