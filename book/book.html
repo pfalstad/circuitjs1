@@ -3433,6 +3433,34 @@ Today, this would usually be done with
 values and a digital-to-analog converter), or with a microcontroller.  But this is still a simple way to generate a
 sine wave with a fixed frequency.
 
+%appsize 900 600
+%entry qam-256 QAM-256 Modulator/Demodulator
+This circuit sends 8 bits at a time over one signal using
+<a href="http://en.wikipedia.org/wiki/Quadrature_amplitude_modulation">quadrature amplitude modulation</a> (QAM),
+the method used by cable modems, Wi-Fi, and digital TV.
+<p>
+The transmitter is at the left.  A 1 kHz sine wave and a 1 kHz cosine wave are the carriers.  The counter supplies the data:
+it counts up once per cycle of the carrier, so each 8-bit value (a "symbol") is sent for one cycle.  The top 4 bits go to one
+<a href="e-dac.html">DAC</a> and the bottom 4 bits to the other, giving two numbers, each with 16 levels between &minus;1
+and 1.  The block labeled "out" multiplies the first number by the sine and the second by the cosine and adds them.  The
+result is a 1 kHz wave whose amplitude and phase change with each symbol.  There are 16&times;16 = 256 combinations, so
+each symbol carries 8 bits, and the circuit sends 8000 bits per second on a 1 kHz carrier.  The top scope shows this signal.
+<p>
+The receiver is at the right.  It multiplies the incoming signal by its own sine and cosine and integrates each product over
+one cycle.  Because the sine and cosine are 90&deg; apart, the integral of (sine &times; cosine) over a cycle is zero, so the
+sine channel only sees the first number and the cosine channel only sees the second.  The integration is done by
+capacitors charged by a current; a flip-flop switches between two sets of them, so that one set can integrate the current
+symbol while the result of the previous one is held, and then they are reset.  The two
+<a href="e-flashadc.html">ADCs</a> turn the results back into 4-bit numbers, and the latches hold them.
+The outputs at the far right show the value that the counter had two symbols earlier.
+The X-Y scope plots the two recovered numbers against each other; the 256 possible points form a grid called
+the <a href="http://en.wikipedia.org/wiki/Constellation_diagram">constellation diagram</a>.
+<p>
+This receiver gets its carriers from separate sources that are exactly in step with the transmitter's.  A real receiver
+would have to recover the carrier's frequency and phase from the incoming signal, using something like
+a <a href="e-pll.html">phase-locked loop</a>.  With 256 points close together, it doesn't take much noise or phase error
+to mistake one symbol for its neighbor.
+
 %endgroup
 
 %group Power Converters
@@ -3905,6 +3933,23 @@ a <a href="http://en.wikipedia.org/wiki/Tunnel_diode">tunnel
   increased voltage will cause reduced current; this is the
   downward-sloping part of the graph.
 
+%entry tdosc Tunnel Diode LC Oscillator
+This example uses a <a href="http://en.wikipedia.org/wiki/Tunnel_diode">tunnel diode</a> to make a sine wave
+oscillator.  The 80 &Omega; and 24 &Omega; resistors bias the diode at 0.31 V, in the middle of its
+<a href="e-tdiode.html">negative resistance region</a>, where its resistance is about &minus;86 &Omega;.  (The inductor is
+a short circuit for DC, so the diode gets the whole bias voltage.)
+<p>
+The diode is in series with an <a href="http://en.wikipedia.org/wiki/LC_circuit">LC tank circuit</a>, the 40 &micro;F
+capacitor and 200 mH inductor.  The 75 &Omega; resistor represents the tank's losses.  Without the diode, an oscillation in
+the tank would die out as the resistor uses up its energy.  The diode's negative resistance more than cancels these losses,
+so instead a small oscillation grows.  It stops growing when the swing gets large enough to reach the parts of the
+diode's curve with positive resistance.  The middle scope plots the diode's current against its voltage; the voltage swings
+between 0.11 V and 0.47 V, past both ends of the negative resistance region.
+<p>
+The output is a sine wave of about 0.15 V peak at 53.5 Hz, a little below the tank's resonant frequency of 56.3 Hz.
+Compare this with the <a href="e-tdrelax.html">relaxation oscillator</a>, which has no capacitor; there the diode jumps
+from one side of its curve to the other.
+
 %entry tdrelax Tunnel Diode Relaxation Oscillator
 This example shows
 a <a href="http://en.wikipedia.org/wiki/Tunnel_diode">tunnel
@@ -3920,6 +3965,75 @@ curve.  Now the inductor has a negative voltage, so the current slows
 down and the tunnel diode traces out the right side of its curve until
 it hits the negative resistance region again, at which point the tunnel
 diode jumps over to the left side of the curve and the cycle begins again.
+
+%endgroup
+
+%group Triodes
+%entry triode Triode
+A <a href="http://en.wikipedia.org/wiki/Triode">triode</a> is the simplest amplifying
+<a href="http://en.wikipedia.org/wiki/Vacuum_tube">vacuum tube</a>.  The heated cathode (bottom) gives off electrons, which
+are attracted to the positive plate (top).  Between them is the grid, a wire mesh.  Making the grid negative repels the
+electrons and reduces the plate current.  Since the grid is negative, it draws almost no current itself, so a small voltage
+on the grid controls a large current, like the gate of a <a href="e-jfetamp.html">JFET</a>.
+<p>
+Use the sliders to change the grid voltage and the plate voltage.  With 500 V on the plate and the grid at 0 V, the plate
+current is 18.3 mA.  At &minus;2 V it drops to 9.1 mA, and at &minus;4 V to 2.4 mA.  Below about &minus;5.4 V, the tube is
+cut off and there is almost no current.  The plate voltage also matters, but much less: it takes 93 V on the plate to have the
+same effect as 1 V on the grid.  This ratio is the tube's
+<a href="http://en.wikipedia.org/wiki/Amplification_factor">amplification factor</a>.  So with 250 V on the plate, the current
+is only 6.5 mA with the grid at 0 V, and the tube is cut off below &minus;2.7 V.  The scope shows the plate voltage and current.
+
+%entry triodeamp Triode Amplifier
+This is a triode amplifier, the tube version of the <a href="e-ceamp.html">common-emitter amplifier</a>.  The input
+is a 0.5 V, 80 Hz sine wave.
+<p>
+The 10k resistor at the bottom keeps the grid at 0 V on average.  The tube current flows through the 3k cathode resistor,
+which puts the cathode at 0.88 V, so the grid is 0.88 V negative with respect to the cathode.  This bias sets the
+plate current to 0.29 mA, which puts the plate at 131 V.  When the input goes positive, the plate current increases, and the
+voltage drop across the 100k plate resistor increases, so the plate voltage drops.  The output is the plate voltage with the DC
+removed by the 5 &micro;F capacitor, so it is an inverted, amplified copy of the input.  The gain is about 26.
+<p>
+The gain is the tube's transconductance (how much the plate current changes per volt on the grid, 0.81 mA/V here) times the
+resistance the plate drives.  That is the 100k plate resistor in parallel with the 100k load, and with the tube's own plate
+resistance, about 115k.  The tube's <a href="e-triode.html">amplification factor</a> is 93, which is the most gain it could give
+with a very large plate resistor.
+<p>
+The 5 &micro;F capacitor across the cathode resistor keeps most of the signal off the cathode, so that the grid-to-cathode voltage
+changes by nearly the full input.  At 80 Hz, the cathode still moves by about 0.2 V peak-to-peak, which reduces the gain somewhat.
+The output is a bit lopsided, swinging down 13.8 V and up 12.1 V, because the tube's current doesn't change linearly with
+the grid voltage.
+
+%endgroup
+
+%group Silicon-Controlled Rectifiers
+%entry scr SCR
+A <a href="http://en.wikipedia.org/wiki/Silicon_controlled_rectifier">silicon-controlled rectifier</a> (SCR) is a
+diode that doesn't conduct until it is triggered by a current into its gate.  Once it is on, it stays on, even if the
+gate current goes away, until the current through it drops below its
+<a href="http://en.wikipedia.org/wiki/Holding_current">holding current</a>.
+<p>
+Click on the bottom switch to close it.  The SCR is off, so almost no current flows, and the whole 5 V is across it.  Now
+click on the left switch to send a current into the gate.  This SCR needs 10 mA to trigger, and it gets 33 mA, so it turns on.
+Now 43.6 mA flows through the 100 &Omega; resistor and the SCR, and the voltage across the SCR is only 0.64 V.
+Open the gate switch again, and the SCR stays on.  The only way to turn it off is to stop the current, by opening the
+bottom switch.  (The holding current is 8.2 mA.)
+
+%entry scractrig SCR AC Trigger
+This circuit uses an <a href="e-scr.html">SCR</a> to control how much of an AC waveform reaches the load, the 50 &Omega;
+resistor.  The source is 20 V at 40 Hz.  This is called <a href="http://en.wikipedia.org/wiki/Phase_control">phase control</a>.
+<p>
+During the positive half of each cycle, current flows through the potentiometer and the diode into the gate.  As the
+voltage rises, this current increases, until it reaches the SCR's trigger current of 10 mA and the SCR turns on.  The voltage
+across the SCR drops to less than 1 V, which removes the gate current, but the SCR stays on until the end of the half cycle,
+when the current drops below its holding current.  In the negative half of the cycle, the SCR doesn't conduct, and the diode keeps
+reverse voltage off the gate.  The scope shows the current; it is zero until the SCR fires, then jumps up and follows the sine
+wave down to zero.
+<p>
+The "Trigger Voltage" slider sets the potentiometer's resistance, which sets the voltage at which the SCR fires.  At the starting
+setting, it fires at 16 V, 54&deg; into the cycle.  Turn it down and it fires earlier, sending more power to the load.  At the top
+of the slider, it fires at 19.3 V, 75&deg; into the cycle.  Since the gate current follows the input voltage, this circuit can't
+delay firing past the peak of the sine wave (90&deg;); if the resistance were any higher, the gate current would never reach
+10 mA, and the SCR wouldn't fire at all.  To get a longer delay, the gate can be driven from an RC network, which shifts its phase.
 
 %endgroup
 
@@ -4020,6 +4134,52 @@ capacitors make up the rest of the Colpitts oscillator, and the output is taken 
 The "Control Voltage" slider changes the reverse bias on the varactors.  More reverse bias means
 less capacitance and a higher frequency: it runs at 1.09 GHz at 0 V, 1.36 GHz at 5 V, 1.50 GHz at 10 V, and 1.70 GHz at 20 V.
 This kind of oscillator is used to tune radios and in <a href="e-pll.html">phase-locked loops</a>.
+
+%endgroup
+
+%group Norton Amplifier
+%entry norton-invert Norton Inverting Amplifier
+A <a href="http://en.wikipedia.org/wiki/Norton_amplifier">Norton amplifier</a> is an op-amp that responds to the difference
+between the <em>currents</em> into its inputs, instead of the voltages.  A
+<a href="http://en.wikipedia.org/wiki/Current_mirror">current mirror</a> copies the current into the + input and
+pulls it out of the &minus; input.  The &minus; input stays at about 0 V, and the + input at about 0.2 V.  With negative feedback,
+the output adjusts until the two input currents are equal.  These amplifiers run from a single supply, 12 V here, and the
+inputs are usually connected through large resistors.
+<p>
+This circuit is an <a href="e-amp-invert.html">inverting amplifier</a>.  The 6 V source sends 11.6 &micro;A into the + input
+through the 500k resistor.  To balance it, the output has to send the same current into the &minus; input through the 500k
+feedback resistor, so it sits at 5.8 V, near the middle of the supply.  The input signal comes in through the 1 &micro;F
+capacitor and the 100k resistor.  Current from the input into the &minus; input has to be canceled by current through
+the feedback resistor, which is 5 times larger, so the gain is &minus;5.  The 1 V input gives an output that swings from 0.8 V
+to 10.8 V.  The capacitor at the output removes the 5.8 V DC level.
+
+%entry norton-noninvert Norton Noninverting Amplifier
+This is a <a href="e-amp-noninvert.html">noninverting amplifier</a> made with a <a href="e-norton-invert.html">Norton amplifier</a>.
+It is the same as the inverting amplifier, except that the input goes to the + input instead of the &minus; input.  The
+6 V source and the 500k resistors bias the output at 5.8 V as before.  When the input sends extra current into the + input,
+the current mirror pulls the same current out of the &minus; input, and the output has to rise to supply it through the 500k
+feedback resistor.  So the output follows the input, with a gain of 500k/100k = 5.  The measured gain is a bit less, about 4.7, because
+the voltage at the + input isn't constant; it changes a little with the current.
+
+%entry norton-saw Norton Sawtooth Oscillator
+This circuit makes a <a href="http://en.wikipedia.org/wiki/Sawtooth_wave">sawtooth wave</a> using two
+<a href="e-norton-invert.html">Norton amplifiers</a>.
+<p>
+The amplifier at the left is an <a href="e-amp-integ.html">integrator</a>.  The 1M resistor from 12 V sends a constant 12 &micro;A
+into its &minus; input.  To balance this, the output has to pull the same current through the 0.1 &micro;F capacitor, so the output
+falls steadily, at 120 V per second.
+<p>
+The amplifier at the right is a <a href="e-amp-schmitt.html">Schmitt trigger</a>.  Its &minus; input gets current from the sawtooth
+through the 100k resistor, and its + input gets current from 12 V through the 1M resistor and from its own output through
+the 120k resistor.  While its output is low, it switches high when the sawtooth falls below 1 V.  Now its + input gets much more
+current from the output, and it switches back low only when the sawtooth rises above 11 V.
+<p>
+While the Schmitt trigger's output is high, it sends about 1.15 mA through the 10k resistor into the integrator's + input.
+This overwhelms the 12 &micro;A at the &minus; input, so the integrator's output rises quickly, at about 11 V per millisecond, until it
+reaches 11 V and the Schmitt trigger switches back.  So the output falls slowly from 11 V to 1 V over 83 ms and then jumps back up
+in less than 1 ms.  The frequency is 11.9 Hz.
+
+%endgroup
 
 %end
 
