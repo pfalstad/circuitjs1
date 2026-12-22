@@ -2631,6 +2631,17 @@ produces a two-digit binary result.
 %entry decoder 1-of-4 Decoder
 This circuit inputs a two-digit binary number and uses it to bring one of four outputs high.
 
+%entry priencoder Priority Encoder
+This circuit is a <a href="http://en.wikipedia.org/wiki/Priority_encoder">priority encoder</a>.
+It has four inputs, numbered 3 (at the top) down to 0 (at the bottom).  The top two outputs
+give the number of the highest-numbered input that is high, as a two-digit binary number.  When
+several inputs are high, the lower-numbered ones are ignored.
+<p>
+The top output is high if input 3 or input 2 is high.  The middle output is high if input 3 is
+high, or if input 1 is high and input 2 is not.  The bottom output is high if any input is high;
+it is needed to tell the difference between input 0 being high (output 00) and no inputs being
+high at all.
+
 %appsize 800 500
 %entry mux3state 2-to-1 Mux
 This circuit is a 2-to-1 multiplexer.  It selects one of two inputs (based on the select input at the bottom right) and
@@ -2655,6 +2666,55 @@ This circuit inputs a 4-digit binary number and outputs a decimal digit 0 to 9 u
 a number larger than 9 is input, then the display is blank.
 <p>
 Thanks to Mateusz Baran for contributing this circuit.
+
+%appsize 900 600
+%entry brentkung Brent-Kung Adder
+This circuit is an 8-bit <a href="http://en.wikipedia.org/wiki/Brent%E2%80%93Kung_adder">Brent-Kung
+adder</a>, a kind of <a href="http://en.wikipedia.org/wiki/Carry-lookahead_adder">carry-lookahead
+adder</a>.  Click on the inputs at the upper left to set the two numbers A and B; the displays on
+the right show A, B and their sum.
+<p>
+In a <a href="e-fulladd.html">full adder</a> chain, the carry has to pass through every bit in turn
+before the top bits of the sum are correct.  This adder computes the carries with a tree instead.
+For each bit, an AND gate produces a "generate" signal (both inputs are 1, so this bit produces a carry)
+and an XOR gate produces a "propagate" signal (exactly one input is 1, so a carry coming into this bit
+will go out of it).  Each box combines the generate and propagate signals of two neighboring groups of
+bits into those of the larger group: the group generates a carry if the upper part generates one, or
+if the upper part propagates a carry that the lower part generates (Go = G1 + P1&middot;G2), and it
+propagates a carry if both parts do (Po = P1&middot;P2).  The box at the left shows
+the gates inside each one.
+<p>
+The first column of boxes combines pairs of bits, the next combines groups of four, and the next
+combines the lower six bits and all eight bits.  The boxes on the right fill in the carries for the
+remaining bits.  Each
+sum bit is the propagate signal of that bit XORed with the carry out of all the bits below it.  The
+carry into any bit passes through at most four boxes, while in a ripple-carry adder it may have to
+pass through all eight bits.
+
+%appsize 900 600
+%entry alu74181 74181 ALU
+This circuit is a gate-level model of the
+<a href="http://en.wikipedia.org/wiki/74181">74181</a>, a 4-bit
+<a href="http://en.wikipedia.org/wiki/Arithmetic_logic_unit">arithmetic logic unit</a>.  It has two
+4-bit inputs A and B and a 4-bit output F (at the bottom).  The S3-S0 inputs select one of 16 functions, and
+the M input selects between logic functions (M high) and arithmetic functions (M low).  The tables on the
+right list some of the functions, and the box below them shows the one currently selected.  It starts
+out adding A and B: 5 + 3 = 8.
+<p>
+The Cn input at the upper left is the carry input.  It is active low, so when it is high there is no
+carry in, and when it is low the result of an arithmetic function is increased by 1.  The Cn+4 output is
+the carry out, also active low.  For example, with S3-S0 set to 0110, the ALU computes A &minus; B &minus; 1,
+or A &minus; B if Cn is low.  The A=B output is high when all four bits of F are high, so when the ALU
+computes A &minus; B &minus; 1 with Cn high, it shows whether A equals B.  The X and Y outputs are used for
+<a href="http://en.wikipedia.org/wiki/Lookahead_carry_unit">carry lookahead</a> when several ALUs are
+combined to handle more bits.
+<p>
+The gates at the top combine each bit of A and B according to S3-S0, producing two signals for each bit
+that act like the generate and propagate signals of a
+<a href="e-brentkung.html">carry-lookahead adder</a>.  The carry logic in the middle computes the carry
+into each bit directly from these signals, and the XOR gates at the bottom combine them with the carries to
+produce F.  When M is high, the inverter at the left blocks all the carries, so each bit of F depends
+only on the same bit of A and B, which gives the logic functions.
 
 %endgroup
 
@@ -2750,6 +2810,19 @@ A synchronous counter solves these problems by using a single clock for all flip
 flip-flop ANDs together the previous bits to determine whether to update.
 
 %appsize 800 450
+%entry updownctr Up/Down Counter
+This circuit is a 4-bit <a href="e-synccounter.html">synchronous counter</a> that can count either up
+or down.  When the Up/Down input is high, it counts up, going from 15 back to 0; when it is low, it counts
+down, going from 0 to 15.
+<p>
+All the <a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)#JK_flip-flop">JK flip-flops</a>
+share one clock, and each one toggles when its J and K inputs are high.  The first flip-flop toggles on
+every clock.  When counting up, each of the others toggles only when all the bits below it are 1, as in
+the synchronous counter.  When counting down, it toggles only when all the bits below it are 0, which is
+why each flip-flop has a second chain of AND gates connected to its inverted output.  The Up/Down input
+enables one chain or the other, and an OR gate combines them for each flip-flop.
+
+%appsize 800 450
 %entry deccounter Decimal Counter
 This circuit is a 4-bit decimal counter.  It counts up to 9 (1001, in binary) and then
 starts again at 0.
@@ -2766,6 +2839,65 @@ used to implement a <a href="http://en.wikipedia.org/wiki/Counter#Decade_counter
 is shown on the bottom.  The Johnson counter output
 is used to generate 10 outputs; each output goes high in turn.
 
+%appsize 800 450
+%entry ringcascade Cascading Ring Counters
+This circuit connects two decade counters to make a chain of 16 outputs that go high one at a time.
+Each counter is a <a href="http://en.wikipedia.org/wiki/Ring_counter">ring counter</a> with 10 outputs,
+Q0 to Q9, which go high in turn; only outputs Q1 to Q8 of each counter are shown.
+<p>
+The left counter's clock passes through an AND gate that is enabled only while the right counter is at
+Q0.  When the left counter reaches Q9, Q9 disables its count enable input (CE), so it stays there, and
+enables the clock to the right counter.  The right counter then counts from Q1 to Q8.  When it reaches
+Q9, the inverter resets both counters to Q0.
+<p>
+Q0 and Q9 are never seen, because each lasts only for an instant.  When the left counter goes to Q9
+on a rising clock edge, the clock is still high, so the AND gate passes that same edge to the right
+counter, which goes from Q0 to Q1 right away.  In the same way, after the reset the right counter is
+at Q0 while the clock is still high, so the left counter moves on to Q1 right away.  So each of the
+16 outputs stays high for exactly one clock period.
+
+%endgroup
+%group Shift Registers
+%appsize 640 450
+%entry sipo-sr Serial-In Parallel-Out
+This circuit is a 4-bit serial-in, parallel-out
+<a href="http://en.wikipedia.org/wiki/Shift_register">shift register</a>.  It is a chain of
+<a href="e-edgedff.html">D flip-flops</a> that share a clock.  On each rising clock edge, the first
+flip-flop stores the input, and each of the others stores the output of the one before it, so the
+data moves one place to the right.  After four clock cycles, the last four input bits are available
+at the outputs, all at once.
+<p>
+Click on the input to change it, and watch the bit move along the chain.
+
+%appsize 800 450
+%entry piso-sr Parallel-In Serial-Out
+This circuit is a 4-bit parallel-in, serial-out
+<a href="http://en.wikipedia.org/wiki/Shift_register">shift register</a>.  It loads four bits at once,
+and then sends them out one at a time.
+<p>
+Each <a href="e-edgedff.html">D flip-flop</a> has a 2-to-1
+<a href="http://en.wikipedia.org/wiki/Multiplexer">multiplexer</a> in front of it.  When the load/shift
+input is low, the multiplexers select the parallel inputs at the bottom, and the next clock edge loads them
+into the flip-flops.  When load/shift is high, each multiplexer selects the output of the flip-flop to its
+left, so on each clock the bits move one place to the right, and the rightmost one appears at the output.
+Zeros move in from the left.  The scope at the bottom shows the output.
+
+%appsize 640 550
+%entry unishiftreg Universal
+This circuit is a 4-bit universal
+<a href="http://en.wikipedia.org/wiki/Shift_register">shift register</a>, which can hold its state,
+shift left, shift right, or load four bits at once, depending on the S1 and S0 inputs (see the table on the
+left).  When shifting left, the bits move up toward output 3, and the "serial in right" input goes into
+output 0.  When shifting right, the bits move down toward output 0, and the "serial in left" input goes
+into output 3.
+<p>
+Each bit is stored in a <a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)#JK_flip-flop">JK
+flip-flop</a> whose K input is the inverse of its J input, so it acts like a D flip-flop.  In front of
+each one is a 4-to-1 multiplexer made from four AND gates and an OR gate.  S1, S0 and their inverses enable
+one of the AND gates, which selects the flip-flop's own output (hold), the bit below (shift left), the
+bit above (shift right), or the parallel input (load).  The clock is inverted, so the flip-flops change
+on the rising edge of CLK.
+
 %endgroup
 %entry divideby2 Divide-by-2
 This circuit shows how a D flip-flop can be used to divide the frequency of a clock
@@ -2779,6 +2911,23 @@ signal by 3.
 %entry traffic Traffic Light
 A simple light circuit that uses a decade counter to drive two traffic lights.  The 555 timer
 chip provides the clock.
+
+%appsize 640 550
+%entry sram Static RAM
+This circuit is a very simple model of
+<a href="http://en.wikipedia.org/wiki/Static_random-access_memory">static RAM</a>, with a capacity of two
+bits.  Each bit is stored in a cell made of six MOSFETs.  Four of them form two
+<a href="e-cmosinverter.html">CMOS inverters</a>, each driving the other's input; this is a latch with two
+stable states, like the <a href="e-nandff.html">SR flip-flop</a>.  The other two are pass transistors that connect
+the two sides of the latch to a pair of bit lines when the cell's row is selected.  The row select input
+selects one cell or the other, and data out shows the left bit line.
+<p>
+To write a bit, set data in and click the write input.  This closes the two switches on the left, which
+drive one bit line with the data and the other with its inverse.  The pass transistors are much stronger
+than the transistors in the latch, so this forces the selected cell into the new state.  When write is
+released, the cell keeps its state, as long as the power is on.  (Unlike <a href="e-dram.html">dynamic
+RAM</a>, it doesn't need to be refreshed.)  To read, just select the row: the cell drives the bit lines,
+and data out shows the stored bit.
 
 %appsize 640 600
 %entry dram Dynamic RAM
@@ -2795,6 +2944,74 @@ capacitor.
 The capacitors will slowly drain over time, so each row must be refreshed periodically.
 To do this, select the row and click the "refresh" input.
 
+%group TD4 CPU
+%appsize 900 600
+%entry td4 TD4 LED Strobe
+This circuit is the TD4, a very simple 4-bit
+<a href="http://en.wikipedia.org/wiki/Central_processing_unit">CPU</a> designed for a Japanese book on how
+to build a CPU.  It runs a program stored in a 16-byte
+<a href="http://en.wikipedia.org/wiki/Read-only_memory">ROM</a> (the box labeled A/4 D/8), which in this example lights
+the four output LEDs one at a time, moving back and forth.  The display below "Current Instruction" shows the
+instruction being run.
+<p>
+The CPU has four 4-bit registers: A, B, the output register (Out), and the
+<a href="http://en.wikipedia.org/wiki/Program_counter">program counter</a> (PC).  Each is a counter chip
+that can be loaded with a new value on a clock edge.  Only the PC is enabled to count, so on each clock it
+moves to the next instruction, unless a jump instruction loads it with a new address.  The PC selects the
+current instruction in the ROM.  Each instruction is 8 bits: the upper four select the operation, and the
+lower four are an immediate value.
+<p>
+Every instruction works the same way.  A <a href="http://en.wikipedia.org/wiki/Multiplexer">multiplexer</a>
+(top middle) selects A, B, the input switches (In), or zero; an adder adds the immediate value to it; and the
+result is loaded into one of the four registers.  The command decoder chooses the multiplexer input and the
+register from the upper four bits of the instruction.  (Double-click on the command decoder to see
+the gates inside it.)  For example, "OUT 4" selects zero, adds 4, and loads
+the result into Out; "ADD A,1" selects A, adds 1, and loads the result back into A; "MOV A,B" selects B, adds
+0, and loads A; and "JMP 0" selects zero, adds 0, and loads the PC.  The D flip-flop at the upper right stores
+the adder's <a href="http://en.wikipedia.org/wiki/Carry_flag">carry</a> on each clock, for the "JNC"
+(jump if no carry) instruction, which loads the PC only if the previous instruction didn't produce a carry.
+<p>
+This program is "OUT 1", "OUT 2", "OUT 4", "OUT 8", "OUT 4", "OUT 2", the same six instructions again, and
+then "JMP 0".  Each instruction takes one clock cycle (1 ms of simulated time).  The jump takes a cycle as
+well, so once each time through the program, the LED for bit 1 stays on twice as long.
+
+%appsize 900 600
+%entry td4-ctr TD4 Counter
+This circuit is the <a href="e-td4.html">TD4 CPU</a>, running a program that counts in binary on the
+output LEDs.  The program is "ADD B,1", "OUT B", and "JMP 0".  Each time through the
+loop, B is increased by 1 and copied to the output register.  After 15, B goes back to 0, since it has only
+four bits.  Each count takes three clock cycles.
+
+%appsize 900 600
+%entry td4-ctr-dn TD4 Down Counter
+This circuit is the <a href="e-td4.html">TD4 CPU</a>, running a program that counts down in binary on the
+output LEDs.  The TD4 has no subtract instruction, so the program, "ADD B,15", "OUT B", "JMP 0", adds 15
+instead of subtracting 1.  This gives the same result, because B has only four bits: for example,
+5 + 15 = 20, which is 10100 in binary, and the lower four bits are 0100, which is 4.  (In other words,
+15 is &minus;1 in 4-bit <a href="http://en.wikipedia.org/wiki/Two%27s_complement">two's complement</a>.)
+
+%appsize 900 600
+%entry td4-ctr-up-dn TD4 Up-Down Counter
+This circuit is the <a href="e-td4.html">TD4 CPU</a>, running a program that counts up from 0 to 15 on the
+output LEDs, then back down to 0, and repeats.  It uses the "JNC" (jump if no carry) instruction to decide
+when to change direction.
+<p>
+The count-up loop starts at address 0: "ADD B,1", "OUT B", "MOV A,B", "ADD A,1", "JNC 0".  It copies B
+to A and adds 1 to A, which produces a carry only when B is 15.  So "JNC 0" jumps back to the start until
+B reaches 15, and then the program falls through to the count-down loop at address 5: "ADD B,15",
+"OUT B", "MOV A,B", "ADD A,15", "JNC 0", "JMP 5".  Adding 15 subtracts 1 (see the
+<a href="e-td4-ctr-dn.html">down counter</a>), and adding 15 to A produces a carry unless A is 0.  So
+"JNC 0" jumps back to the count-up loop only when B reaches 0; otherwise "JMP 5" repeats the count-down
+loop.
+
+%appsize 900 600
+%entry td4-add2 TD4 Add 2
+This circuit is the <a href="e-td4.html">TD4 CPU</a>, running a program that reads the input switches
+at the left, adds 2, and shows the result on the output LEDs.  The program is "IN B", "ADD B,2", "OUT B",
+"JMP 0".  Click on the switches to change the input; the output changes within four clock cycles.  If the
+input is 14 or 15, the result wraps around to 0 or 1.
+
+%endgroup
 %endgroup
 
 %group 555 Timer Chip
