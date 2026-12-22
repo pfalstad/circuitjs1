@@ -128,6 +128,7 @@ amp-invert.txt Inverting Amplifier
 amp-noninvert.txt Noninverting Amplifier
 amp-follower.txt Follower
 amp-diff.txt Differential Amplifier
+instrumentation-amp.txt Instrumentation Amplifier
 amp-sum.txt Summing Amplifier
 logconvert.txt Log Amplifier
 classd.txt Class-D Amplifier
@@ -226,6 +227,7 @@ switchfilter.txt Switchable Filter
 voltinvert.txt Voltage Inverter
 invertamp.txt Inverter Amplifier
 inv-osc.txt Inverter Oscillator
+ring-osc.txt Ring Oscillator
 crystalosc.txt CMOS Crystal Oscillator
 -
 +555 Timer Chip
@@ -332,6 +334,7 @@ unishiftreg.txt Universal
 -
 divideby2.txt Divide-by-2
 divideby3.txt Divide-by-3
+lfsr.txt Linear Feedback Shift Register (LFSR)
 ledflasher.txt LED Flasher
 traffic.txt Traffic Light
 sram.txt Static RAM
@@ -352,6 +355,7 @@ flashadc.txt Flash ADC
 deltasigma.txt Delta-Sigma ADC
 hfadc.txt Half-Flash (Subranging) ADC
 saradc.txt Successive-Approximation ADC
+dual-slope-adc.txt Dual-Slope ADC
 digsine.txt Digital Sine Wave
 qam-256.txt QAM-256 Modulator/Demodulator
 -
@@ -370,6 +374,14 @@ phasecompint.txt Phase Comparator Internals
 pll2.txt Type II PLL
 pll2a.txt Type II PLL (fast)
 freqdouble.txt Frequency Doubler
+fm-mod.txt FM Modulator
+fm-mod-pll.txt FM Modulator with Drift Correction
+fm-demod.txt FM Demodulator
+-
++Audio
+adsr.txt Envelope Generator (ADSR)
+moog-ladder.txt Moog Ladder Filter
+fuzz.txt Diode-Clipping Fuzz
 -
 +Transmission Lines
 tl.txt Simple TL
@@ -432,6 +444,7 @@ triodeamp.txt Amplifier
 +Silicon-Controlled Rectifiers
 scr.txt SCR
 scractrig.txt AC Trigger
+scr-crowbar.txt Crowbar Overvoltage Protection
 -
 +Current Conveyor
 cc2.txt CCII+
@@ -469,10 +482,13 @@ norton-invert.txt Norton Inverting Amplifier
 norton-noninvert.txt Norton Noninverting Amplifier
 norton-saw.txt Norton Sawtooth Oscillator
 -
++Motors
+h-bridge.txt H-Bridge Motor Driver
+3motor.txt 3-Phase Motor
+-
 ledarray.txt LED Array
 triacdimmer.txt DIAC/TRIAC Dimmer
 ujtosc.txt Unijunction Oscillator
-3motor.txt 3-Phase Motor
 latchingrelay.txt Latching Relay
 gyratorelm.txt Gyrator
 -
