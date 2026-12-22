@@ -219,6 +219,8 @@ export class MosfetElm extends CircuitElm {
     showBodyDiode(): boolean { return this.bodyDiodeSymbolShown; }
 
     reset(): void {
+        // start from zero, not from the voltages that were loaded
+        this.justLoaded = false;
         this.lastv1 = this.lastv2 = this.curcount = 0;
         this.curcount_body1 = this.curcount_body2 = this.curcount_gate = this.curcount_source = this.curcount_drain = 0;
         this.capVoltGS = this.capVoltGD = this.capCurGS = this.capCurGD = 0;
@@ -243,9 +245,36 @@ export class MosfetElm extends CircuitElm {
             this.model.dumpXml(doc);
     }
 
+    // the terminal voltages (gate, source, drain), so a circuit that stores its state in
+    // MOSFETs (like an SRAM cell) comes back in the same state when loaded.  until the first
+    // step after a load, they're the ones that were loaded (the nodes' voltages are still 0)
+    dumpXmlState(doc: Document, elem: Element): void {
+        const names = ["vG", "vS", "vD"];
+        for (let i = 0; i !== 3; i++) {
+            const v = this.justLoaded ? this.loadedVolts[i] : this.nodes[i].v;
+            if (v !== 0)
+                CircuitXMLSerializer.dumpAttr(elem, names[i], v);
+        }
+    }
+
+    undumpState(xml: CircuitXMLDeserializer): void {
+        const e = xml.currentXmlElement;
+        if (e.getAttribute("vG") == null && e.getAttribute("vS") == null && e.getAttribute("vD") == null)
+            return;
+        this.loadedVolts = [xml.parseDoubleAttr("vG", 0), xml.parseDoubleAttr("vS", 0), xml.parseDoubleAttr("vD", 0)];
+        this.justLoaded = true;
+    }
+
     undumpXml(xml: CircuitXMLDeserializer): void {
+        // "ix" is present when a subcircuit restores the state of a MOSFET inside it; the
+        // element already has its settings, and the state element has none
+        if (xml.parseStringAttr("ix", null) != null) {
+            this.undumpState(xml);
+            return;
+        }
         this.flags = 0;
         super.undumpXml(xml);
+        this.undumpState(xml);
         this.modelName = xml.parseStringAttr("mo", null);
         if (this.modelName == null) {
             // pre-model circuit file: vt/be were dumped directly on the element, and the
@@ -505,6 +534,8 @@ export class MosfetElm extends CircuitElm {
 
     lastv1: number = 0;
     lastv2: number = 0;
+    justLoaded: boolean = false;
+    loadedVolts: number[] = [0, 0, 0];
     ids: number = 0;
     mode: number = 0;
     gm: number = 0;
@@ -596,7 +627,11 @@ export class MosfetElm extends CircuitElm {
         let vs: number[];
         if (finished)
             vs = [this.nodes[0].v, this.nodes[1].v, this.nodes[2].v];
-        else {
+        else if (this.justLoaded) {
+            // start from the voltages that were saved, so we end up in the same state
+            vs = this.loadedVolts.slice();
+            this.justLoaded = false;
+        } else {
             // limit voltage changes to .5V
             vs = [this.nodes[0].v, this.nodes[1].v, this.nodes[2].v];
             if (vs[1] > this.lastv1 + .5)
