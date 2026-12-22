@@ -66,6 +66,7 @@ public:
     void setPoints() override;
     void draw(Graphics &g) override;
     double getCurrentIntoNode(int n) override;
+    double getCurrent() override { return ia; }
     Point getPost(int n) override { return (n == 0) ? point1 : (n == 1) ? point2 : gate[1]; }
     int getPostCount() override { return 3; }
     int getInternalNodeCount() override { return 1; }

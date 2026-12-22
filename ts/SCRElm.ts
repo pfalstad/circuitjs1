@@ -204,6 +204,8 @@ export class SCRElm extends CircuitElm {
         this.drawPosts(g);
     }
 
+    getCurrent(): number { return this.ia; }
+
     getCurrentIntoNode(n: number): number {
         if (n === this.anode)
             return -this.ia;
