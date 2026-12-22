@@ -1779,6 +1779,36 @@ the crystal.  The second inverter turns the sine wave into a clean square wave.
 
 
 %group Logic
+%entry nmosinverter NMOS Inverter
+This is an <a href="http://en.wikipedia.org/wiki/Inverter_%28logic_gate%29">inverter</a> made from an n-channel
+<a href="e-nmosfet.html">MOSFET</a> and a 5k resistor; this is the basic idea behind
+<a href="http://en.wikipedia.org/wiki/NMOS_logic">NMOS logic</a>.  Click on the input to toggle its state.
+<p>
+When the input is high, the MOSFET turns on and pulls the output down to 14 mV.  When the input is low, the MOSFET is off
+and the resistor pulls the output up to 5 V.  The gate of a MOSFET draws no current, so the input takes no current in either
+state, unlike the bipolar gates.  But when the output is low, 1 mA flows through the resistor all the time, wasting power.
+On a chip, a resistor also takes up a lot more room than a transistor, so the <a href="e-nmosinverter3.html">next example</a> replaces it with a MOSFET.
+
+%entry nmosinverter3 Depletion-load NMOS Inverter
+This is an <a href="e-nmosinverter.html">NMOS inverter</a> with a depletion-mode MOSFET as the load.  A depletion-mode
+MOSFET has a negative threshold voltage (here &minus;0.5 V), so it is on even when its gate is at the same voltage as its source.
+Click on the input to toggle its state.
+<p>
+The load transistor's gate is connected to its source (the output), so it acts like a
+<a href="e-moscurrentsrc.html">current source</a>.  When the input is high, it supplies 2.5 mA, and the bottom transistor
+pulls the output down to 36 mV.  When the input is low, the load transistor stays on all the way up, so the output goes all the
+way to 5 V.  An ordinary (enhancement-mode) MOSFET used as the load would turn off once the output got within a threshold
+voltage of the supply, so the output couldn't get all the way up.  It switches faster too, because it can
+supply a steady current while the output is rising.  Depletion-load NMOS was used in most microprocessors of the late 1970s, such as
+the 6502, Z80, and 8086, before <a href="e-cmosinverter.html">CMOS</a> took over.
+
+%entry nmosnand NMOS NAND
+This is a <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a> made from two n-channel MOSFETs in series and a
+5k pull-up resistor.  Click on the inputs to toggle their state.  The output is pulled low only when both MOSFETs are
+on, which happens only when both inputs are high.  If either input is low, there is no path to ground, and the resistor
+pulls the output up to 5 V.  Putting the MOSFETs in parallel instead would make a NOR gate, like the
+<a href="e-rtlnor.html">RTL NOR</a>.
+
 %entry cmosnand CMOS NAND
 This example shows a <a href="http://en.wikipedia.org/wiki/CMOS">CMOS</a>
 <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>.  The
@@ -2393,6 +2423,18 @@ to the saturation voltage of 9.7 mV.
 When the input is low (at ground), no current flows through the base, so the
 transistor is off, and the collector stays at 3.6 V.
 
+%entry rtlnor RTL NOR
+This is a <a href="http://en.wikipedia.org/wiki/NOR_gate">NOR gate</a> implemented using
+<a href="http://en.wikipedia.org/wiki/Resistor-transistor_logic">resistor-transistor logic</a>.  It is
+three <a href="e-rtlinverter.html">RTL inverters</a> sharing a single collector resistor.  Click on the inputs to toggle
+their state.  When any of the inputs is high, the output is low; only when all of them are low is the output high.
+<p>
+The three transistors are in parallel, so any one of them can pull the output down.  When an input is high, current flows
+through its 470 &Omega; base resistor, the transistor saturates, and the output drops to about 28 mV.  When all the inputs are
+low, all three transistors are off, and the 640 &Omega; resistor pulls the output up to 3.6 V.  The NOR gate was the basic
+building block of RTL; the Apollo Guidance Computer was built entirely from 3-input RTL NOR gates.
+
+
 %entry rtlnand RTL NAND
 This is an <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>
 implemented using <a
@@ -2411,6 +2453,20 @@ to bring the output voltage down as low as possible.
 When any of the inputs are low (at ground), no current flows through the base of the
 corresponding transistor, so it
 switches off.  With no path to ground, the output stays at 3.6 V.
+
+%entry dtlinverter DTL Inverter
+This is an <a href="http://en.wikipedia.org/wiki/Inverter_%28logic_gate%29">inverter</a> implemented using
+<a href="http://en.wikipedia.org/wiki/Diode-transistor_logic">diode-transistor logic</a>.  Click on the input to toggle its state.
+<p>
+When the input is high, the input diode is reverse biased, so the current through the 4.7k resistor flows through the
+other diode into the base of the transistor.  The transistor saturates and pulls the output down to about 55 mV.
+When the input is low, the current through the 4.7k resistor flows out through the input diode instead.  That holds the junction of the
+two diodes at one diode drop above the input, about 0.45 V.  Turning the transistor on would take two diode drops there, one
+for the second diode and one for the base-emitter junction, so almost no base current flows.  The
+transistor turns off, and the 1k resistor pulls the output up to 5 V.  The second diode raises the input voltage needed to turn the
+transistor on, which makes the gate less sensitive to noise than an <a href="e-rtlinverter.html">RTL inverter</a>.
+Adding more input diodes makes a <a href="e-dtlnand.html">DTL NAND gate</a>.
+
 
 %entry dtlnand DTL NAND
 This is an <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>
@@ -2431,6 +2487,35 @@ resistor is through the low input(s).  This brings the bottom of the 4.7k resist
 within one diode drop of ground.  At this voltage, very little base current can
 flow to the right through both the diode and the base of the transistor.
 With no base current, the transistor is off, keeping the output high.
+
+%entry dtlnor DTL NOR
+This is a <a href="http://en.wikipedia.org/wiki/NOR_gate">NOR gate</a> implemented using
+<a href="http://en.wikipedia.org/wiki/Diode-transistor_logic">diode-transistor logic</a>.  It is two
+<a href="e-dtlinverter.html">DTL inverters</a> with their outputs connected together.  Click on the inputs to toggle their
+state.  When either input is high, the output is low.
+<p>
+Each input controls its own transistor.  If either transistor is on, it pulls the shared output down near ground,
+so this works like an OR followed by an inversion.  Connecting outputs together like this is called a
+"<a href="http://en.wikipedia.org/wiki/Wired_logic_connection">wired OR</a>" (or wired AND, depending on how you look at it).  It
+only works because each gate's output can only pull down; the two 1k pull-up resistors end up in parallel.
+
+%entry ttlinverter TTL Inverter
+This is an <a href="http://en.wikipedia.org/wiki/Inverter_%28logic_gate%29">inverter</a> implemented using
+<a href="http://en.wikipedia.org/wiki/Transistor-transistor_logic">transistor-transistor logic</a>.  It is the same as the
+<a href="e-dtlinverter.html">DTL inverter</a>, except that the input diode and the second diode have been replaced by
+a transistor: the input diode is its base-emitter junction, and the second diode is its base-collector junction.
+Click on the input to toggle its state.
+<p>
+When the input is high, the input transistor is in reverse active mode.  The current through the 4.7k resistor flows through
+its base and out of its collector into the base of the output transistor, which saturates and pulls the output down to 43 mV.  When the
+input is low, the current flows out of the emitter to the input instead.  The input transistor saturates and pulls the base of the
+output transistor down to almost zero, turning it off, and the output goes up to 5 V.  Unlike the diodes in DTL, the input
+transistor actively pulls charge out of the base of the output transistor, so the gate switches off faster.
+<p>
+Real TTL gates also replace the 1k pull-up resistor with a transistor (a "totem-pole" output), which can drive the output high
+more strongly.
+
+
 
 %entry ttlnand TTL NAND
 This is an <a href="http://en.wikipedia.org/wiki/NAND_gate">NAND gate</a>
@@ -2476,6 +2561,24 @@ When one of the inputs is high, the transistor to the right of it is in reverse 
 state.  A current flows through the 4.7k resistor through the base and collector
 of these transistors, and then through the base of the transistor on the right,
 saturating it and bringing the output down near ground.
+
+%appsize 800 500
+%entry fanout Fan-Out
+<a href="http://en.wikipedia.org/wiki/Fan-out">Fan-out</a> is the number of gate inputs that a logic gate output can
+drive.  This circuit shows what happens when an output has to drive too many inputs.  It uses the simple
+<a href="e-ttlinverter.html">TTL inverter</a>.  The gate on the far left drives nothing, and its high output is 5 V.
+The second gate drives the inputs of six other gates, and its high output is only 0.7 V.
+<p>
+Each input that is high draws current: about 0.7 mA flows from the driving output into the emitter of each input
+transistor.  Six of them draw 4.3 mA through the 1k pull-up resistor, which drops 4.3 V.  The six gates still
+see this as a high input, since these simple gates switch at a low voltage, but there is almost no margin left for noise.
+Click on the input of the second gate to make its output low; all six outputs on the right go high.
+<p>
+When the output is low, the opposite happens: each input pushes about 0.9 mA into the output transistor, which has to sink
+all of it.  The transistor can easily handle that, so here the limit comes from the high output: every extra input pulls it
+lower, leaving less margin.  A gate with a stronger pull-up, or with inputs that draw less current, could drive more inputs.
+Real logic families specify the fan-out in their data sheets.
+
 
 %appsize 740 550
 %entry eclnor ECL NOR/OR
@@ -3519,6 +3622,58 @@ the circuit to work.  If you were building this circuit in real life,
 you would not need those.
 
 %endgroup
+
+%group Light Bulbs
+%entry lightbulb Light Bulb
+This is a 100 W, 120 V <a href="http://en.wikipedia.org/wiki/Incandescent_light_bulb">incandescent light bulb</a>
+connected to the AC line.  Click on the switch to turn it on.
+<p>
+The bulb's resistance depends on the temperature of its tungsten filament.  When it is hot (about 2900 K), its resistance is
+144 &Omega;, which gives 100 W at 120 V.  But when it is cold, its resistance is much lower, only about 5 &Omega; here.
+So when you turn it on, there is a large surge of current until the filament heats up.  The scopes show the voltage, the resistance,
+and the power.  In the first cycle the current peaks at 2.7 A, more than twice the normal peak of 1.2 A, and the power peaks at
+over 450 W.  The filament heats up quickly, and the resistance rises toward 144 &Omega; over about half a second.
+This surge is why bulbs usually burn out just as they are turned on.  Turn the switch off, and you can watch the filament cool down.
+
+%entry wienbridge Wien Bridge Oscillator
+This is a <a href="http://en.wikipedia.org/wiki/Wien_bridge_oscillator">Wien bridge oscillator</a>, the circuit that
+William Hewlett used to build the first product of Hewlett-Packard, an audio oscillator, in 1939.  It uses a small light bulb to control
+its amplitude.
+<p>
+The op-amp is a <a href="e-amp-noninvert.html">noninverting amplifier</a>.  The series RC and parallel RC (1k and 1 &micro;F each)
+form a filter from the output to the + input, which passes 1/3 of the output at one frequency,
+1/(2&pi;RC) = 159 Hz, with no phase shift.  So the circuit oscillates at 159 Hz if the amplifier's gain is exactly 3.  If the
+gain is less than 3, the oscillation dies out; if it is more, the oscillation grows until it clips at the supply rails, distorting
+the sine wave.
+<p>
+The gain is set by the 100 &Omega; resistor and the bulb, and it is 3 when the bulb's resistance is 50 &Omega;.  When the
+circuit starts, the bulb is cold, its resistance is only a few ohms, and the gain is high, so the oscillation grows.  As it
+grows, the bulb heats up and its resistance increases, reducing the gain.  It settles at the point where the resistance is
+50 &Omega;, with an output of about 12 V peak.  The first scope shows the bulb's resistance rising and leveling off.
+The bulb heats and cools slowly compared to the oscillation, so it reacts to the average amplitude without distorting each cycle much.
+
+%endgroup
+
+%group Varactors
+%entry varactor Varactor
+A <a href="http://en.wikipedia.org/wiki/Varicap">varactor</a> is a diode used as a voltage-controlled capacitor.  When
+a diode is reverse biased, there is a region around the junction with no charge carriers, which acts like the insulator
+in a capacitor.  The more reverse voltage there is, the wider this region gets, and the lower the capacitance.
+<p>
+Each of these circuits drives a varactor and a 100 &Omega; resistor with an 800 MHz signal of 1 V, on top of a different reverse
+bias: 1.5 V, 5 V, and 10 V.  The varactor's capacitance is 4 pF with no bias, and with these biases it is about 2.4 pF,
+1.5 pF, and 1.1 pF.  At this frequency, a smaller capacitance has a higher impedance, so the current
+gets smaller from left to right, as you can see in the scopes.
+
+%entry varactorvco VCO
+This is a <a href="e-colpitts.html">Colpitts oscillator</a> whose frequency is tuned by two
+<a href="e-varactor.html">varactors</a>.  It runs at over a gigahertz.
+<p>
+The tank circuit is the 30 nH inductor and the two varactors in series on the left.  The transistor and the 2 pF and 3 pF
+capacitors make up the rest of the Colpitts oscillator, and the output is taken through a 1.5 pF capacitor into a 50 &Omega; load.
+The "Control Voltage" slider changes the reverse bias on the varactors.  More reverse bias means
+less capacitance and a higher frequency: it runs at 1.09 GHz at 0 V, 1.36 GHz at 5 V, 1.50 GHz at 10 V, and 1.70 GHz at 20 V.
+This kind of oscillator is used to tune radios and in <a href="e-pll.html">phase-locked loops</a>.
 
 %end
 
