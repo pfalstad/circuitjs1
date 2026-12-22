@@ -325,6 +325,7 @@ jkff.txt JK Flip-Flop
 counter.txt 4-Bit Ripple Counter
 counter8.txt 8-Bit Ripple Counter
 synccounter.txt Synchronous Counter
+counter-load.txt Counter with Load
 updownctr.txt Up/Down Counter
 deccounter.txt Decimal Counter
 graycode.txt Gray Code Counter
@@ -367,6 +368,7 @@ qam-256.txt QAM-256 Modulator/Demodulator
 +Power Converters
 conv-boost.txt Boost Converter
 conv-buck.txt Buck Converter
+conv-buck-feedback.txt Buck Converter with Feedback
 conv-buckboost.txt Buck-Boost Converter
 conv-cuk.txt Ćuk Converter
 conv-sepic.txt SEPIC Converter
