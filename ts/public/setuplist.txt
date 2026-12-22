@@ -226,6 +226,8 @@ samplenhold.txt Sample-and-Hold
 delayrc.txt Delayed Buffer
 leadingedge.txt Leading-Edge Detector
 switchfilter.txt Switchable Filter
+soft-power-switch.txt Soft-Latching Power Switch
+bootstrap.txt Bootstrapped High-Side Driver
 voltinvert.txt Voltage Inverter
 invertamp.txt Inverter Amplifier
 inv-osc.txt Inverter Oscillator
@@ -317,6 +319,7 @@ multiplier4.txt Multiplier
 +Flip-Flops
 nandff.txt SR Flip-Flop
 clockedsrff.txt Clocked SR Flip-Flop
+d-latch.txt D Latch
 masterslaveff.txt Master-Slave Flip-Flop
 edgedff.txt Edge-Triggered D Flip-Flop
 jkff.txt JK Flip-Flop
@@ -340,6 +343,8 @@ unishiftreg.txt Universal
 divideby2.txt Divide-by-2
 divideby3.txt Divide-by-3
 lfsr.txt Linear Feedback Shift Register (LFSR)
+uart-tx.txt UART Transmitter
+uart-link.txt UART Transmitter and Receiver
 ledflasher.txt LED Flasher
 traffic.txt Traffic Light
 sram.txt Static RAM
@@ -372,6 +377,7 @@ conv-buck-feedback.txt Buck Converter with Feedback
 conv-buckboost.txt Buck-Boost Converter
 conv-cuk.txt Ćuk Converter
 conv-sepic.txt SEPIC Converter
+conv-flyback.txt Flyback Converter with Feedback
 inverter-sine.txt Sine-Wave Inverter
 -
 +Phase-Locked Loops
@@ -493,6 +499,7 @@ norton-saw.txt Norton Sawtooth Oscillator
 +Motors
 h-bridge.txt H-Bridge Motor Driver
 3motor.txt 3-Phase Motor
+star-delta.txt Star-Delta Motor Starter
 -
 ledarray.txt LED Array
 triacdimmer.txt DIAC/TRIAC Dimmer
