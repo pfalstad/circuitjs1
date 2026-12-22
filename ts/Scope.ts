@@ -1487,9 +1487,10 @@ export class Scope {
             return;
         const maxy = Math.max(1, Math.trunc((this.rect.height - 1) / 2));
         const dy = mouseY - this.dragPlotYMouseStart;
-        let newPos = this.dragPlotYInitialPosition - Math.round(dy * V_POSITION_STEPS / (2.0 * maxy));
-        newPos = Math.max(-V_POSITION_STEPS, Math.min(V_POSITION_STEPS, newPos));
-        this.visiblePlots[this.selectedPlot].manVPosition = newPos;
+        // not limited to the range of the position slider in the properties dialog, so signals
+        // with a large DC offset can be brought on screen
+        this.visiblePlots[this.selectedPlot].manVPosition =
+            this.dragPlotYInitialPosition - Math.round(dy * V_POSITION_STEPS / (2.0 * maxy));
     }
 
     static endDragPlotY(): void {
