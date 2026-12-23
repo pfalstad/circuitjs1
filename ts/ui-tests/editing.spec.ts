@@ -27,6 +27,39 @@ test("undo and redo", async ({ sim, page }) => {
     expect((await sim.elements()).map(e => e.type)).toEqual(["ResistorElm", "CapacitorElm"]);
 });
 
+test("one undo reverts an edit while the simulation changes a capacitor's voltage", async ({ sim, page }) => {
+    await sim.draw("r", 96, 96, 192, 96);
+    await sim.draw("c", 96, 192, 192, 192);
+    // what a running simulation does
+    await page.evaluate(() => (window as any).__app.elmList[1].voltdiff = 1.5);
+    await page.keyboard.press("Control+z");
+    expect((await sim.elements()).map(e => e.type)).toEqual(["ResistorElm"]);
+});
+
+test("undo reverts a change to memory contents", async ({ sim, page }) => {
+    const contents = () => page.evaluate(() => {
+        const e = (window as any).__app.elmList.find((e: any) => e.getClassName() === "SRAMElm");
+        return [...e.map.entries()];
+    });
+    await page.evaluate(() => (window as any).__app.constructor.preloadClass("SRAMElm"));
+    await page.waitForFunction(() => (window as any).__app.constructor.isClassLoaded("SRAMElm"));
+    await page.evaluate(() => {
+        const app = (window as any).__app;
+        const e = app.constructElement("SRAMElm", 192, 192);
+        e.x2 = 256;
+        e.setPoints();
+        app.elmList.push(e);
+        app.needAnalyze();
+        app.undoManager.pushUndo();
+        e.map.set(3, 7);
+    });
+    expect(await contents()).toEqual([[3, 7]]);
+    await page.keyboard.press("Control+z");
+    expect(await contents()).toEqual([]);
+    await page.keyboard.press("Control+y");
+    expect(await contents()).toEqual([[3, 7]]);
+});
+
 test("move an element by dragging it", async ({ sim, page }) => {
     await sim.draw("r", 96, 96, 192, 96);
     await page.keyboard.press("Escape");

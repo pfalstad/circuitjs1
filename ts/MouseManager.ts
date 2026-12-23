@@ -392,6 +392,9 @@ export class MouseManager {
 	    CirSim.editDialog.closeDialog();
     }
 
+    // set while a press should move a switch instead of toggling it (mobile/TouchController)
+    noSwitchToggle: boolean = false;
+
     private doSwitch(x: number, y: number): boolean {
 	if (this.mouseElm == null || !this.mouseElm.isSwitchElm())
 	    return false;
@@ -1505,7 +1508,7 @@ export class MouseManager {
 
 	const gx = this.inverseTransformX(ex);
 	const gy = this.inverseTransformY(ey);
-	if (this.doSwitch(gx, gy)) {
+	if (!this.noSwitchToggle && this.doSwitch(gx, gy)) {
 	    // do this BEFORE we change the mouse mode to MODE_DRAG_POST!  Or else logic inputs
 	    // will add dots to the whole circuit when we click on them!
 	    this.didSwitch = true;

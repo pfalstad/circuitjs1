@@ -1585,6 +1585,10 @@ export abstract class CircuitElm implements Editable {
 
     dumpXmlState(doc: Document, elem: Element): void {}
 
+    // the part of dumpXmlState() that the user can edit (memory contents, say), as opposed to
+    // what the simulation does by itself.  Undo uses it to tell whether there's a change.
+    dumpUserState(doc: Document, elem: Element): void {}
+
     getJsArrayString(): string[] { return []; }
 
     getInfoJS(): string[] {

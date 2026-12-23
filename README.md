@@ -18,6 +18,28 @@ For a hosted version of the application see:
 
 Thanks to: Edward Calver for 15 new components and other improvements; Rodrigo Hausen for file import/export and many other UI improvements; J. Mike Rollins for the Zener diode code; Julius Schmidt for the spark gap code and some examples; Dustin Soodak for help with the user interface improvements; Jacob Calvert for the T Flip Flop; Ben Hayden for scope spectrum; Thomas Reitinger, Krystian Sławiński, Usevalad Khatkevich, Lucio Sciamanna, Mauro Hemerly Gazzani, J. Miguel Silva, and Franck Viard for translations; Andre Adrian for improved emitter coupled oscillator; Felthry for many examples; Colin Howell for code improvements. LZString (c) 2013 pieroxy.
 
+## Mobile UI
+
+There is a touch UI for phones (iOS Safari in particular) as a separate page,
+`mobile.html`, next to the desktop `circuitjs.html`. It uses the same simulator; only the
+user interface differs:
+
+* browse the example circuits (with search), run, pause and reset them;
+* tap an element to see its live readings and change its values with sliders, E12 −/+ steps
+  or by typing (`2k2`, `47u`...); tap a switch to flip it; pinch to zoom, drag to pan;
+* show elements in scopes and change the scopes' height and settings;
+* in edit mode: add elements from a palette, draw wires with a finger, move, rotate,
+  duplicate and delete elements, undo and redo;
+* share the circuit as a link, or open it in the full (desktop) version.
+
+`npm run build` puts `mobile.html` in `ts/dist/` next to `circuitjs.html`, so it is deployed
+along with it.
+
+Locally: `cd ts && npm run dev`, then open `http://localhost:5173/mobile.html`; to try it on a
+phone on the same network, `npm run dev -- --host` and open the address it prints.
+How it's built is described in [ts/mobile/README.md](ts/mobile/README.md). Like the rest of
+CircuitJS1, it is licensed under the GNU GPL, version 2 or later.
+
 ## Building the web application
 
 The web application is written in TypeScript and built with [Vite](https://vitejs.dev/). You'll need [Node.js](https://nodejs.org/) (which includes npm) — no Java, GWT, or Eclipse required.

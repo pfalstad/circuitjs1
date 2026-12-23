@@ -131,7 +131,7 @@ export class ScopeManager {
             this.scopeColCount[this.scopes[i].position]++;
         }
         const colct = pos + 1;
-        let iw = CirSim.infoWidth;
+        let iw = ui.scopeInfoWidth();
         if (colct <= 2)
             iw = Math.trunc(iw * 3 / 2);
         let w = Math.trunc((ui.canvasWidth - iw) / colct);

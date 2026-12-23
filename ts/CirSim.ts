@@ -72,7 +72,7 @@ class CirSimTimer {
 
 // What init() needs that CirSim can't import itself: they import modules that import
 // CirSim, so importing them here would evaluate some of those before CirSim and
-// CircuitElm are ready.  main.ts, which imports everything, passes them in.
+// CircuitElm are ready.  startup.ts, which imports everything, passes them in.
 export interface StartupModules {
     SimulationManager: typeof import("./SimulationManager").SimulationManager;
     UIManager: typeof import("./UIManager").UIManager;

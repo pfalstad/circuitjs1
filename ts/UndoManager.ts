@@ -19,19 +19,52 @@
 
 import { CirSim } from "./CirSim";
 import { CircuitLoader } from "./CircuitLoader";
+import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { ModelRegistry } from "./ModelRegistry";
 
 class UndoItem {
     dump: string;
+    // the circuit without what the simulation changes by itself, to compare with
+    key: string;
     scale: number;
     transform4: number;
     transform5: number;
 
     constructor(sim: CirSim, dump: string) {
         this.dump = dump;
+        this.key = UndoItem.makeKey(sim, dump);
         this.scale = sim.transform[0];
         this.transform4 = sim.transform[4];
         this.transform5 = sim.transform[5];
+    }
+
+    // Like the dump, but with only the state the user can edit, and without the scopes' auto
+    // scale.  Unlike the dump used to check for unsaved changes, it has switch and slider
+    // positions and the scopes, since undo restores those.
+    private static makeKey(sim: CirSim, dump: string): string {
+        ModelRegistry.clearAllDumpedFlags();
+        const doc = document.implementation.createDocument(null, "cir", null);
+        const root = doc.documentElement;
+        for (const ce of sim.elmList) {
+            const elem = doc.createElement(ce.getXmlDumpType());
+            ce.dumpXml(doc, elem);
+            ce.dumpUserState(doc, elem);
+            root.appendChild(elem);
+        }
+        const elmCount = root.children.length;
+        const sm = sim.scopeManager;
+        for (let i = 0; i !== sm.scopeCount; i++)
+            sm.scopes[i].dumpXml(doc, root);
+        // auto scale changes by itself (a manual scale is in ms)
+        for (let i = elmCount; i < root.children.length; i++)
+            for (const plot of Array.from(root.children[i].children))
+                if (!plot.hasAttribute("ms"))
+                    plot.removeAttribute("sc");
+        for (const adj of sim.adjustables)
+            adj.dumpXml(doc, root, sim);
+        // the circuit's own settings are in the dump's root tag
+        const settings = UndoManager.withoutSliders(dump.substring(0, dump.indexOf(">") + 1));
+        return [settings, sim.hintType, sim.hintItem1, sim.hintItem2, CircuitXMLSerializer.prettyPrint(doc)].join("\n");
     }
 }
 
@@ -78,14 +111,14 @@ export class UndoManager {
 
     // load the top state of the from stack, pushing the current state onto the other stack
     private undoOrRedo(from: UndoItem[], to: UndoItem[]): void {
-        const dump = this.sim.dumpCircuit();
-        // skip states identical to the current one (edits push the state after the change too),
-        // so undo doesn't appear to do nothing
-        const cur = UndoManager.withoutSliders(dump);
-        while (from.length > 0 && UndoManager.withoutSliders(from[from.length - 1].dump) === cur)
+        const cur = new UndoItem(this.sim, this.sim.dumpCircuit());
+        // skip states that are the same as the current one except for simulation state like
+        // capacitor voltages (edits push the state after the change too, and it's different by
+        // now if the simulation is running), so undo doesn't appear to do nothing
+        while (from.length > 0 && from[from.length - 1].key === cur.key)
             from.pop();
         if (from.length > 0) {
-            to.push(new UndoItem(this.sim, dump));
+            to.push(cur);
             this.loadUndoItem(from.pop()!);
         }
         this.enableUndoRedo();
