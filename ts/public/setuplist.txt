@@ -352,17 +352,19 @@ divideby2.txt Divide-by-2
 divideby3.txt Divide-by-3
 lfsr.txt Linear Feedback Shift Register (LFSR)
 crc.txt CRC Generator and Checker
-uart-tx.txt UART Transmitter
-uart-link.txt UART Transmitter and Receiver
 debounce.txt Switch Debouncer
-ledflasher.txt LED Flasher
-traffic.txt Traffic Light
+quadrature.txt Quadrature Decoder
 sram.txt Static RAM
 dram.txt Dynamic RAM
 fifo.txt FIFO Buffer
 fifo-ram.txt FIFO Buffer (RAM)
 7seg-mux.txt Multiplexed 7-Segment Display
+uart-tx.txt UART Transmitter
+uart-link.txt UART Transmitter and Receiver
+i2c.txt I2C Bus
 charlieplex.txt Charlieplexed LEDs
+ledflasher.txt LED Flasher
+traffic.txt Traffic Light
 +TD4 CPU
 td4.txt TD4 LED Strobe
 td4-ctr.txt TD4 Counter
@@ -410,7 +412,10 @@ tone-decoder.txt Two-Tone Decoder
 +Audio
 adsr.txt Envelope Generator (ADSR)
 moog-ladder.txt Moog Ladder Filter
+moog-envelope.txt Moog Ladder Filter with Envelope
 fuzz.txt Diode-Clipping Fuzz
+compressor.txt Compressor
+baxandall.txt Baxandall Tone Control
 bbd.txt Bucket Brigade Delay
 -
 +Transmission Lines
@@ -524,6 +529,7 @@ ujtosc.txt Unijunction Oscillator
 latchingrelay.txt Latching Relay
 gyratorelm.txt Gyrator
 thermostat.txt Thermostat
+battery-charger.txt Battery Charger
 -
 +2-D Scope
 lissa.txt Lissajous Figures
