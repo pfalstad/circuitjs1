@@ -1873,3 +1873,7 @@
 "Source code"="Lähdekoodi"
 "Tap the circuit to place: "="Sijoita napauttamalla piiriä: "
 "Vertical"="Pysty"
+"Del"="Del"
+"Edit Time Step"="Muokkaa aika-askelta"
+"always"="aina"
+"must be positive"="täytyy olla positiivinen"

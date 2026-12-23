@@ -1816,3 +1816,7 @@
 "Source code"="Kildekode"
 "Tap the circuit to place: "="Tryk på kredsløbet for at placere: "
 "Vertical"="Lodret"
+"Del"="Del"
+"Edit Time Step"="Rediger tidstrin"
+"always"="altid"
+"must be positive"="skal være positiv"

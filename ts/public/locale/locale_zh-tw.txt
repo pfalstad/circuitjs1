@@ -2057,3 +2057,7 @@
 "Source code"="原始碼"
 "Tap the circuit to place: "="點選電路以放置："
 "Vertical"="垂直"
+"Del"="Del"
+"Edit Time Step"="編輯時間步長"
+"always"="總是"
+"must be positive"="必須為正數"

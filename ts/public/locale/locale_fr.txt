@@ -1939,3 +1939,7 @@
 "Source code"="Code source"
 "Tap the circuit to place: "="Touchez le circuit pour placer : "
 "Vertical"="Vertical"
+"Del"="Suppr"
+"Edit Time Step"="Modifier le pas de temps"
+"always"="toujours"
+"must be positive"="doit être positif"

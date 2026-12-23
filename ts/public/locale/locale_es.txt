@@ -1969,3 +1969,7 @@
 "Source code"="Código fuente"
 "Tap the circuit to place: "="Toque el circuito para colocar: "
 "Vertical"="Vertical"
+"Del"="Supr"
+"Edit Time Step"="Editar intervalo de tiempo"
+"always"="siempre"
+"must be positive"="debe ser positivo"

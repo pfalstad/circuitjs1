@@ -1943,3 +1943,7 @@
 "Source code"="Codice sorgente"
 "Tap the circuit to place: "="Tocca il circuito per posizionare: "
 "Vertical"="Verticale"
+"Del"="Canc"
+"Edit Time Step"="Modifica passo temporale"
+"always"="sempre"
+"must be positive"="deve essere positivo"

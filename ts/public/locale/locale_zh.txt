@@ -1960,3 +1960,7 @@
 "Source code"="源代码"
 "Tap the circuit to place: "="点按电路以放置："
 "Vertical"="垂直"
+"Del"="Del"
+"Edit Time Step"="编辑时间步长"
+"always"="总是"
+"must be positive"="必须为正数"

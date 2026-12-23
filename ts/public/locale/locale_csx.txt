@@ -1956,3 +1956,7 @@
 "Source code"="Zdrojový kód"
 "Tap the circuit to place: "="Klepnutím do obvodu umístíte: "
 "Vertical"="Svisle"
+"Del"="Del"
+"Edit Time Step"="Upravit časový krok"
+"always"="vždy"
+"must be positive"="musí být kladné"

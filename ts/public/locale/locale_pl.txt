@@ -1932,3 +1932,7 @@
 "turns ratio cannot be zero"="przekładnia nie może być zerowa"
 "wattmeter (old)"="watomierz (stary)"
 "◀ Back"="◀ Wstecz"
+"Del"="Del"
+"Edit Time Step"="Edytuj krok czasowy"
+"always"="zawsze"
+"must be positive"="musi być dodatnie"

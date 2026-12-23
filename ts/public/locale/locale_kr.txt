@@ -1852,3 +1852,7 @@
 "Tap the circuit to place: "="회로를 탭하여 배치: "
 "Vertical"="세로"
 "View in Scope"="스코프에서 보기"
+"Del"="Del"
+"Edit Time Step"="시간 스텝 편집"
+"always"="항상"
+"must be positive"="양수여야 합니다"

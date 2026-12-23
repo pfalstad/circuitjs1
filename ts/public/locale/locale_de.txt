@@ -1883,3 +1883,7 @@
 "Source code"="Quellcode"
 "Tap the circuit to place: "="Zum Platzieren auf die Schaltung tippen: "
 "Vertical"="Senkrecht"
+"Del"="Entf"
+"Edit Time Step"="Zeitschritt bearbeiten"
+"always"="immer"
+"must be positive"="muss positiv sein"

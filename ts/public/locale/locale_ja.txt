@@ -1976,3 +1976,7 @@
 "Source code"="ソースコード"
 "Tap the circuit to place: "="回路をタップして配置: "
 "Vertical"="縦向き"
+"Del"="Del"
+"Edit Time Step"="時間ステップを編集"
+"always"="常に"
+"must be positive"="正の値である必要があります"

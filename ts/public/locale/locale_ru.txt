@@ -1969,3 +1969,7 @@
 "Source code"="Исходный код"
 "Tap the circuit to place: "="Коснитесь схемы, чтобы разместить: "
 "Vertical"="Вертикально"
+"Del"="Del"
+"Edit Time Step"="Редактировать шаг времени"
+"always"="всегда"
+"must be positive"="должно быть положительным"

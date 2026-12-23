@@ -2004,3 +2004,7 @@
 "Source code"="Código-fonte"
 "Tap the circuit to place: "="Toque no circuito para inserir: "
 "Vertical"="Vertical"
+"Del"="Del"
+"Edit Time Step"="Editar Intervalo de Tempo"
+"always"="sempre"
+"must be positive"="deve ser positivo"
