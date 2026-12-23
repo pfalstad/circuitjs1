@@ -423,6 +423,14 @@ td.gwt-MenuItem.open > .menuDropdown {
     color: var(--accent);
 }
 
+/* Label and shortcut hint (see shortcutHtml() in Menus.ts): as wide as the item, so that the
+   hint can go all the way to the right */
+.menuItemRow {
+    display: flex;
+    align-items: center;
+    flex: 1;
+}
+
 /* Keyboard shortcut hint shown on the right side of an item */
 .shortcutHint {
     margin-left: auto;
