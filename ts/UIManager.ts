@@ -22,6 +22,7 @@ import { SimulationManager } from "./SimulationManager";
 import { ElementFactory } from "./ElementFactory";
 import { Menus, closeMenusAndOverlays } from "./Menus";
 import { MouseManager } from "./MouseManager";
+import { SpeedMeter } from "./SpeedMeter";
 import { ScopeManager } from "./ScopeManager";
 import { Scope } from "./Scope";
 import { CircuitElm } from "./CircuitElm";
@@ -269,6 +270,7 @@ export class UIManager {
     steps: number = 0;
     framerate: number = 0;
     steprate: number = 0;
+    speedMeter = new SpeedMeter();
     needsRepaint: boolean = false;
     hideInfoBox: boolean = false;
     // where the time step is shown in the info box (in canvas coordinates), or null if it isn't
@@ -981,6 +983,9 @@ export class UIManager {
             this.lastTime = 0;
         }
 
+        this.speedMeter.update(this.app.simRunning, sysTime, this.app.sim.t,
+            this.app.getIterCount() + " " + this.app.sim.maxTimeStep);
+
         if (sysTime - this.secTime >= 1000) {
             this.framerate = this.frames;
             this.steprate = this.steps;
@@ -1284,13 +1289,11 @@ export class UIManager {
                 }
             } else {
                 info[0] = "t = " + CircuitElm.getTimeText(this.app.sim.t);
-                // nominal steprate assumes we're running at full speed; if the actual
-                // measured steprate falls well short of that (e.g. we're limited by
-                // minFrameRate), the "Nx" multiplier below would be misleading, so hide it
-                const nominalSteprate = 160 * this.app.getIterCount();
-                const timerate = nominalSteprate * this.app.sim.timeStep;
-                if (timerate >= 0.1 && this.steprate >= nominalSteprate * 0.9)
-                    info[0] += " (" + CircuitElm.showFormat.format(timerate) + "x)";
+                // show the measured speed compared to real time, if it's not much slower
+                // (two digits, since it varies a little from one update to the next)
+                const speed = this.speedMeter.speed;
+                if (speed >= 0.1)
+                    info[0] += " (" + CircuitElm.showFormat.format(Number(speed.toPrecision(2))) + "x)";
                 timeStepLine = 1;
                 info[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(this.app.sim.timeStep);
             }
