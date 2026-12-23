@@ -439,6 +439,10 @@ td.gwt-MenuItem.open > .menuDropdown {
     font-size: 11px;
 }
 
+.shortcutHint:empty {
+    display: none;
+}
+
 /* Arrow indicating a submenu */
 .submenuArrow {
     margin-left: auto;

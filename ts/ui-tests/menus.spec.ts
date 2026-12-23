@@ -8,7 +8,7 @@ test("Edit > Undo from the menu bar", async ({ sim }) => {
 
 test("shortcuts in the Edit menu are right justified", async ({ sim, page }) => {
     await sim.menu("Edit");
-    const rights = await page.locator(".menuDropdown:visible .shortcutHint").evaluateAll(els =>
+    const rights = await page.locator(".menuDropdown:visible .shortcutHint:not(:empty)").evaluateAll(els =>
         els.map(el => Math.round(el.closest(".menuItem")!.getBoundingClientRect().right - el.getBoundingClientRect().right)));
     expect(rights.length).toBeGreaterThan(5);
     expect(new Set(rights)).toEqual(new Set([8]));      // the item's padding

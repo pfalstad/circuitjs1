@@ -2242,6 +2242,7 @@ export class UIManager {
     }
 
     saveShortcuts(): void {
+        this.menus.showCommandShortcuts();
         try {
             let str = "1";
             for (const [key, sh] of this.app.shortcuts)
@@ -2282,6 +2283,7 @@ export class UIManager {
                     }
                 }
             }
+            this.menus.showCommandShortcuts();
         } catch (e) {}
     }
 

@@ -91,3 +91,34 @@ test("the context menu only considers the elements the command would act on", as
     expect(await enabled(1)).toEqual([true, true, true]);
     expect(await enabled(0)).toEqual([false, true, true]);
 });
+
+test("the menus show the shortcuts", async ({ sim, page }) => {
+    const hint = (menu: string, name: string) =>
+        page.locator(menu + " .menuItemRow", { has: page.getByText(name, { exact: true }) }).locator(".shortcutHint");
+    const context = ".elmContextMenu:visible", dropdown = "td.gwt-MenuItem.open > .menuDropdown";
+
+    await sim.click(448, 176, { button: "right" });
+    await expect(hint(context, "Copy")).toHaveText(/^(Cmd|Ctrl)-C$/);
+    await expect(hint(context, "Mirror X")).toHaveText("");
+    await page.keyboard.press("Escape");
+
+    await assign(sim, { "Mirror X": "F6", "Rotate CW": "]" });
+    const check = async () => {
+        await sim.menu("Edit");
+        await expect(hint(dropdown, "Mirror X")).toHaveText("F6");
+        await expect(hint(dropdown, "Rotate CW")).toHaveText("]");
+        await expect(hint(dropdown, "Mirror Y")).toHaveText("");
+        await sim.click(448, 176, { button: "right" });
+        await expect(hint(context, "Mirror X")).toHaveText("F6");
+        await expect(hint(context, "Rotate CW")).toHaveText("]");
+    };
+    await check();
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__app?.mouse != null);
+    await check();
+
+    // clearing one removes it from the menus
+    await assign(sim, { "Mirror X": "Backspace" });
+    await sim.click(448, 176, { button: "right" });
+    await expect(hint(context, "Mirror X")).toHaveText("");
+});
