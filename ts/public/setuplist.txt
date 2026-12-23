@@ -149,6 +149,7 @@ peak-detect.txt Peak Detector
 amp-integ.txt Integrator
 amp-dfdx.txt Differentiator (inverting)
 amp-schmitt.txt Schmitt Trigger
+thermostat.txt Thermostat
 nic-r.txt Negative Impedance Converter
 gyrator.txt Gyrator
 capmult.txt Capacitance Multiplier
@@ -160,6 +161,7 @@ opint.txt 741 Internals
 opint-invert-amp.txt 741 (inverting amplifier)
 opint-slew.txt 741 Slew Rate
 opint-current.txt 741 Current Limits
+lm393.txt LM393 Comparator Internals
 +Chaotic Circuits
 rossler.txt Rossler
 vilnius.txt Vilnius
@@ -187,10 +189,12 @@ currentsrc.txt Current Source
 currentsrcramp.txt Current Source Ramp
 mirror.txt Current Mirror
 darlington.txt Darlington Pair
+foldback.txt Foldback Current Limiter
 +Differential Amplifiers
 trans-diffamp.txt Differential Input
 trans-diffamp-common.txt Common-Mode Input
 trans-diffamp-cursrc.txt Common-Mode w/Current Source
+diffamp-active.txt Resistor vs. Current Mirror Load
 -
 +Push-Pull Follower
 pushpullxover.txt Simple, with distortion
@@ -310,6 +314,7 @@ mux8.txt 8-to-1 Mux (logic)
 mux3state.txt 2-to-1 Mux (tri-state)
 majority.txt Majority Logic
 digcompare.txt 2-Bit Comparator
+barrel-shifter.txt Barrel Shifter
 7segdecoder.txt 7-Segment LED Decoder
 brentkung.txt Brent-Kung Adder
 alu74181.txt 74181 ALU
@@ -343,12 +348,15 @@ unishiftreg.txt Universal
 divideby2.txt Divide-by-2
 divideby3.txt Divide-by-3
 lfsr.txt Linear Feedback Shift Register (LFSR)
+crc.txt CRC Generator and Checker
 uart-tx.txt UART Transmitter
 uart-link.txt UART Transmitter and Receiver
+debounce.txt Switch Debouncer
 ledflasher.txt LED Flasher
 traffic.txt Traffic Light
 sram.txt Static RAM
 dram.txt Dynamic RAM
+fifo.txt FIFO Buffer
 7seg-mux.txt Multiplexed 7-Segment Display
 +TD4 CPU
 td4.txt TD4 LED Strobe
@@ -369,6 +377,7 @@ saradc.txt Successive-Approximation ADC
 dual-slope-adc.txt Dual-Slope ADC
 digsine.txt Digital Sine Wave
 qam-256.txt QAM-256 Modulator/Demodulator
+rs485.txt RS-485 vs. Single Wire
 -
 +Power Converters
 conv-boost.txt Boost Converter
@@ -391,6 +400,7 @@ freqdouble.txt Frequency Doubler
 fm-mod.txt FM Modulator
 fm-mod-pll.txt FM Modulator with Drift Correction
 fm-demod.txt FM Demodulator
+tone-decoder.txt Two-Tone Decoder
 -
 +Audio
 adsr.txt Envelope Generator (ADSR)
@@ -407,6 +417,7 @@ tlmatch1.txt Impedance Matching (L-Section)
 tlmatch2.txt Impedance Matching (Shunt Stub)
 tlfreq.txt Stub Frequency Response
 tllopass.txt Low-Pass Filter
+wilkinson.txt Wilkinson Divider
 tllight.txt Light Switch
 -
 +Controlled Sources
