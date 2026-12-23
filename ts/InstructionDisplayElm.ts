@@ -85,6 +85,7 @@ class LookupEntry {
 export class InstructionDisplayElm extends CircuitElm {
     busWidth: number = 4;
     threshold: number = 2.5;
+    size: number = 14;
     lookupText: string = "";
     entries: LookupEntry[] = [];
 
@@ -114,6 +115,8 @@ export class InstructionDisplayElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "bw", this.busWidth);
         if (this.threshold !== 2.5)
             CircuitXMLSerializer.dumpAttr(elem, "th", this.threshold);
+        if (this.size !== 14)
+            CircuitXMLSerializer.dumpAttr(elem, "si", this.size);
         if (this.lookupText != null && this.lookupText.length > 0)
             elem.appendChild(doc.createTextNode(this.lookupText));
     }
@@ -122,6 +125,7 @@ export class InstructionDisplayElm extends CircuitElm {
         super.undumpXml(xml);
         this.busWidth = xml.parseIntAttr("bw", this.busWidth);
         this.threshold = xml.parseDoubleAttr("th", this.threshold);
+        this.size = xml.parseIntAttr("si", this.size);
         // the base class allocated the nodes before busWidth was known; allocate one per post
         this.allocNodes();
         this.lookupText = "";
@@ -167,14 +171,15 @@ export class InstructionDisplayElm extends CircuitElm {
     draw(g: Graphics): void {
         g.save();
         const selected = this.needsHighlight();
-        const fontSize = 14;
-        g.context.font = (selected ? "bold " : "") + fontSize + "px SansSerif";
+        g.context.font = (selected ? "bold " : "") + this.size + "px SansSerif";
         g.setColor(selected ? CircuitElm.selectColor : CircuitElm.lightGrayColor);
         const s = this.getDisplayText();
         this.interpPoint(this.point1, this.point2, this.lead1,
             1 - (Math.floor(g.context.measureText(s).width) / 2 + 8) / this.dn);
         this.setBbox(this.point1, this.lead1, 0);
         this.drawCenteredText(g, s, this.x2, this.y2, true);
+        // (drawCenteredText() doesn't know the font size)
+        this.adjustBbox(this.x2, this.y2 - this.size / 2, this.x2, this.y2 + this.size / 2);
         this.setVoltageColor(g, this.nodes[0].v);
         if (selected)
             g.setColor(CircuitElm.selectColor);
@@ -207,6 +212,8 @@ export class InstructionDisplayElm extends CircuitElm {
             ei.textArea = { value: this.lookupText, element: null };
             return ei;
         }
+        if (n === 3)
+            return new EditInfo("Size", this.size, 5, 100).setDimensionless();
         return null;
     }
 
@@ -223,6 +230,12 @@ export class InstructionDisplayElm extends CircuitElm {
         if (n === 2) {
             this.lookupText = ei.textArea.element ? ei.textArea.element.value : ei.textArea.value;
             this.parseEntries(ei);
+        }
+        if (n === 3) {
+            if (ei.value >= 1)
+                this.size = Math.trunc(ei.value);
+            else
+                ei.setError("must be positive");
         }
     }
 

@@ -245,6 +245,22 @@ test("draw an instruction display", async ({ sim }) => {
     expect((await sim.elements()).map(e => e.type)).toEqual(["InstructionDisplayElm"]);
 });
 
+test("change the text size of an instruction display", async ({ sim, page }) => {
+    await sim.menu("Draw", "Outputs and Labels", "Add Instruction Display");
+    await sim.drag(96, 96, 192, 96);
+    await page.keyboard.press("Escape");
+    expect(await sim.dump()).not.toContain('si="');
+    await sim.clickElm(96, 96);
+    await expect(sim.dialog).toBeVisible();
+    await sim.field("Size").fill("40");
+    await sim.dialog.getByRole("button", { name: "OK" }).click();
+    await expect(sim.dialog).toBeHidden();
+    expect(await sim.prop(0, "size")).toBe(40);
+    expect(await sim.dump()).toContain('si="40"');
+    // the bounding box grows to fit the text
+    await expect.poll(async () => (await sim.prop(0, "boundingBox")).height).toBeGreaterThanOrEqual(40);
+});
+
 test("a custom transformer's properties say what's wrong with a bad description", async ({ sim, page }) => {
     // (the fixture fails the test if a bad description throws an exception)
     await sim.menu("Draw", "Passive Components", "Add Custom Transformer");
