@@ -27,6 +27,7 @@ import { Scope } from "./Scope";
 import { Graphics } from "./Graphics";
 import { Rectangle } from "./Rectangle";
 import { Locale } from "./Locale";
+import { EditTimeStep } from "./EditTimeStep";
 import { ScrollValuePopup } from "./ScrollValuePopup";
 
 // mode constants
@@ -1128,8 +1129,9 @@ export class MouseManager {
 	    return;
 	}
 	this.mouseSelect(e);
-	(canvas as HTMLElement).style.cursor =
-	    (this.mouseElm != null && this.mouseElm.isLinkElm() && this.mouseMode !== MouseManager.MODE_ADD_ELM) ? "pointer" : "";
+	const overLink = this.mouseElm != null && this.mouseElm.isLinkElm() && this.mouseMode !== MouseManager.MODE_ADD_ELM;
+	const overTimeStep = this.mouseElm == null && this.ui.isOverTimeStep(this.mouseCursorX, this.mouseCursorY);
+	(canvas as HTMLElement).style.cursor = (overLink || overTimeStep) ? "pointer" : "";
 	this.sim.scopeManager.scopeMenuSelected = -1;
     }
 
@@ -1681,6 +1683,8 @@ export class MouseManager {
 		this.sim.commands.doEdit(clickedElm);
 	    else if (CirSim.editDialog != null)
 		CirSim.editDialog.closeDialog();
+	} else if (clickedEmpty && this.ui.isOverTimeStep(this.mouseDownScreenX, this.mouseDownScreenY)) {
+	    this.sim.commands.doEdit(new EditTimeStep(this.sim, this.sim.sim));
 	} else if (clickedEmpty && CirSim.editDialog != null) {
 	    CirSim.editDialog.closeDialog();
 	}

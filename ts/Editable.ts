@@ -19,9 +19,13 @@
 
 // from EditDialog.java
 import { EditInfo } from "./EditInfo";
+import type { Rectangle } from "./Rectangle";
 
 export interface Editable {
     getEditInfo(n: number): EditInfo | null;
     setEditValue(n: number, ei: EditInfo): void;
     getEditTitle?(): string;
+    // what was clicked to edit this (in canvas coordinates), to put the dialog just above it
+    // instead of in the middle of the window
+    getEditAnchor?(): Rectangle | null;
 }

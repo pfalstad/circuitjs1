@@ -271,6 +271,8 @@ export class UIManager {
     steprate: number = 0;
     needsRepaint: boolean = false;
     hideInfoBox: boolean = false;
+    // where the time step is shown in the info box (in canvas coordinates), or null if it isn't
+    timeStepRect: Rectangle | null = null;
     hideMenu: boolean = false;
     lastCursorStyle: string | null = null;
 
@@ -1217,7 +1219,13 @@ export class UIManager {
     // width to leave free next to the docked scopes, for the info box
     scopeInfoWidth(): number { return CirSim.infoWidth; }
 
+    // is this point on the time step in the info box, which can be clicked to change it?
+    isOverTimeStep(x: number, y: number): boolean {
+        return this.timeStepRect != null && !this.isReadOnly() && this.timeStepRect.contains(x, y);
+    }
+
     drawBottomArea(g: Graphics): void {
+        this.timeStepRect = null;
         let leftX = 0;
         let h = 0;
         if (this.app.stopMessage == null && this.app.scopeManager.scopeCount === 0) {
@@ -1250,6 +1258,7 @@ export class UIManager {
             g.drawString(this.app.stopMessage, 10, this.canvasHeight - 10);
         } else if (!this.hideInfoBox) {
             const info: (string | null)[] = new Array(10).fill(null);
+            let timeStepLine = -1;
             if (this.mouse.getMouseElm() != null) {
                 if (this.mouse.mousePost === -1) {
                     this.mouse.getMouseElm().getInfo(info);
@@ -1282,6 +1291,7 @@ export class UIManager {
                 const timerate = nominalSteprate * this.app.sim.timeStep;
                 if (timerate >= 0.1 && this.steprate >= nominalSteprate * 0.9)
                     info[0] += " (" + CircuitElm.showFormat.format(timerate) + "x)";
+                timeStepLine = 1;
                 info[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(this.app.sim.timeStep);
             }
             if (this.app.hintType !== -1) {
@@ -1313,6 +1323,9 @@ export class UIManager {
             const ybase = this.app.circuitArea.height - h;
             for (i = 0; info[i] != null; i++)
                 g.drawString(info[i]!, x, ybase + 15 * (i + 1));
+            if (timeStepLine >= 0)
+                this.timeStepRect = new Rectangle(x, ybase + 15 * timeStepLine + 3,
+                    Math.ceil(g.measureWidth(info[timeStepLine]!)), 15);
         }
     }
 

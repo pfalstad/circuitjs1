@@ -245,6 +245,50 @@ test("draw an instruction display", async ({ sim }) => {
     expect((await sim.elements()).map(e => e.type)).toEqual(["InstructionDisplayElm"]);
 });
 
+test("click the time step in the info box to change it", async ({ sim, page }) => {
+    const click = async () => {
+        await expect.poll(() => page.evaluate(() => (window as any).__app.ui.timeStepRect != null)).toBe(true);
+        const p = await page.evaluate(() => {
+            const ui = (window as any).__app.ui, r = ui.timeStepRect, c = ui.cv.getBoundingClientRect();
+            return { x: c.left + r.x + r.width / 2, y: c.top + r.y + r.height / 2 };
+        });
+        await page.mouse.move(p.x, p.y);
+        expect(await page.evaluate(() => (window as any).__app.ui.cv.style.cursor)).toBe("pointer");
+        await page.mouse.click(p.x, p.y);
+    };
+    const step = () => page.evaluate(() => (window as any).__app.sim.maxTimeStep);
+    await click();
+    await expect(sim.dialog).toBeVisible();
+    await expect(sim.field("Time step size (s)")).toBeFocused();
+    // it's just above the time step, in the lower right
+    const box = (await sim.dialog.boundingBox())!, cv = (await sim.canvas.boundingBox())!;
+    expect(box.x + box.width / 2).toBeGreaterThan(cv.x + cv.width / 2);
+    expect(box.x + box.width).toBeLessThanOrEqual(cv.x + cv.width);
+    expect(box.y + box.height / 2).toBeGreaterThan(cv.y + cv.height / 2);
+    expect(box.y + box.height).toBeLessThan(cv.y + cv.height);
+    await page.keyboard.type("2u");
+    await page.keyboard.press("Enter");
+    await expect(sim.dialog).toBeHidden();
+    expect(await step()).toBeCloseTo(2e-6, 12);
+    // Escape leaves it alone
+    await click();
+    await page.keyboard.type("3u");
+    await page.keyboard.press("Escape");
+    await expect(sim.dialog).toBeHidden();
+    expect(await step()).toBeCloseTo(2e-6, 12);
+    // and it still works with a scope showing, and with a tool selected
+    await page.keyboard.press("r");
+    await sim.drag(96, 96, 192, 96);
+    await page.keyboard.press("Escape");
+    await sim.clickElm(96, 96, { button: "right" });
+    await page.getByText("View in New Scope", { exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window as any).__app.scopeManager.scopeCount)).toBe(1);
+    await page.keyboard.press("r");
+    await click();
+    await expect(sim.dialog).toBeVisible();
+    expect((await sim.elements()).length).toBe(1);
+});
+
 test("change the text size of an instruction display", async ({ sim, page }) => {
     await sim.menu("Draw", "Outputs and Labels", "Add Instruction Display");
     await sim.drag(96, 96, 192, 96);
