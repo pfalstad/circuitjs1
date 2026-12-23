@@ -130,6 +130,10 @@ public:
 
     void draw(Graphics &g) override { drawChip(g); }
     void drawChip(Graphics &g);
+    // what a pin is labeled with on the chip
+    virtual std::string getPinLabel(int n) {
+        return pins[n].busWidth > 1 ? pins[n].text + "/" + std::to_string(pins[n].busWidth) : pins[n].text;
+    }
     virtual void drawLabel(Graphics &g, int x, int y) {}
     void drag(int xx, int yy) override;
     // false for chips whose drawing depends on the default pin positions

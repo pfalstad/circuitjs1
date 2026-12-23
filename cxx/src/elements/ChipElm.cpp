@@ -217,7 +217,7 @@ void ChipElm::drawChip(Graphics &g) {
         int fsx = flippedSizeX;
         if (!rowLimited && fsx > 2)
             availSpace = cspc * 2.5 + cspc * (fsx - 3);
-        std::string text = p.busWidth > 1 ? p.text + "/" + std::to_string(p.busWidth) : p.text;
+        std::string text = getPinLabel(i);
         while (true) {
             double sw = g.measureWidth(text);
             if (sw > availSpace) {
@@ -316,7 +316,8 @@ void ChipElm::updateModels() {
 
 void ChipElm::setPoints() {
     applyPinLayout();
-    if (x2 - x > sizeX * cspc2 && isCreating())
+    // (sizeX is 0 for a compact bus splitter)
+    if (x2 - x > std::max(sizeX, 1) * cspc2 && isCreating())
         setSize(2);
     int x0 = x + cspc2;
     int y0 = y;

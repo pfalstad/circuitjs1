@@ -209,6 +209,7 @@ static const MenuItemDef chipItems[] = {
     {"Add ROM", "ROMElm"},
     {"Add Bus Transceiver", "BusTransceiverElm"},
     {"Add Bus Splitter", "BusSplitterElm"},
+    {"Add Compact Bus Splitter", "CompactBusSplitterElm"},
 };
 
 static const MenuItemDef analogChipItems[] = {

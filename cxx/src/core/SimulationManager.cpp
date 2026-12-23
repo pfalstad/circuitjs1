@@ -31,7 +31,6 @@
 #include "../elements/LabeledNodeElm.h"
 #include "../elements/RoutedWireElm.h"
 #include "../elements/SubcircuitElm.h"
-#include "../elements/BusSplitterElm.h"
 #include "../elements/WireElm.h"
 
 NodeRef CircuitNode::ground = std::make_shared<CircuitNode>();
@@ -152,16 +151,22 @@ void SimulationManager::detectBusWidthsForList(std::vector<CircuitElm *> &list) 
                     if (!lw || *lw < bw) { labelWidthMap[ln->text] = bw; changed = true; }
                 }
             } else if (ce->isBusSplitterElm()) {
-                BusSplitterElm *bs = static_cast<BusSplitterElm *>(ce);
-                // bus side is at pin 0 position
-                std::string p = xyKey(bs->pins[0].post);
-                int bw = bs->bits;
-                auto it = widthMap.find(p);
-                if (it != widthMap.end() && it->second != bw)
-                    busMismatchList.push_back(bs->pins[0].post);
-                if (it == widthMap.end() || it->second < bw) {
-                    widthMap[p] = bw;
-                    changed = true;
+                // its posts are the bus's, and then each output's, which are also buses if they
+                // have more than one bit
+                int total = ce->getBusWidth();
+                for (int j = 0; j < ce->getPostCount(); j += ce->getPostWidth(j)) {
+                    int bw = ce->getPostWidth(j);
+                    if (j >= total && bw == 1)
+                        break;
+                    Point post = ce->getPost(j);
+                    std::string p = xyKey(post);
+                    auto it = widthMap.find(p);
+                    if (it != widthMap.end() && it->second != bw)
+                        busMismatchList.push_back(post);
+                    if (it == widthMap.end() || it->second < bw) {
+                        widthMap[p] = bw;
+                        changed = true;
+                    }
                 }
             }
         }

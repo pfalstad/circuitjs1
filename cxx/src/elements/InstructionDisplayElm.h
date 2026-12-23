@@ -36,6 +36,7 @@ public:
     ELM_CLASS(InstructionDisplayElm)
     int busWidth = 4;
     double threshold = 2.5;
+    int size = 14;
     std::string lookupText;
     std::vector<LookupEntry> entries;
 

@@ -77,6 +77,7 @@
 #include "../elements/VCCSElm.h"
 #include "../elements/SevenSegElm.h"
 #include "../elements/BusSplitterElm.h"
+#include "../elements/CompactBusSplitterElm.h"
 #include "../elements/TimeDelayRelayElm.h"
 #include "../elements/ROMElm.h"
 #include "../elements/SRAMElm.h"
@@ -229,6 +230,7 @@ void registerElements() {
     reg<VCCSElm>("VCCSElm");
     reg<SevenSegElm>("SevenSegElm");
     reg<BusSplitterElm>("BusSplitterElm");
+    reg<CompactBusSplitterElm>("CompactBusSplitterElm");
     reg<TimeDelayRelayElm>("TimeDelayRelayElm");
     reg<ROMElm>("ROMElm");
     reg<SRAMElm>("SRAMElm");
