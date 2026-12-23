@@ -169,10 +169,10 @@ export type Desc =
     { kind: "sheet"; model: any } |
     { kind: "wire"; pts: Point[] } |
     // a bus wire, a bus label (naming lines name0, name1...), and a bus splitter, which joins
-    // each line of a bus to a post of its own
+    // each line of a bus to a post of its own, or to a line of a narrower bus
     { kind: "bus"; pts: Point[]; width: number } |
     { kind: "buslabel"; name: string; dir: Pt; width: number } |
-    { kind: "splitter"; width: number } |
+    { kind: "splitter"; width: number; perOutput: number } |
     { kind: "power"; name: string; dir: Pt } |
     { kind: "label"; name: string; dir: Pt } |
     { kind: "text"; text: string } |
@@ -316,7 +316,7 @@ function describePart(ce: CircuitElm, timeStep: number): Desc | null {
         return e.busWidth > 1 ? { kind: "bus", pts, width: e.busWidth } : { kind: "wire", pts };
     }
     if (C === Loaded.BusSplitterElm)
-        return { kind: "splitter", width: e.bits };
+        return { kind: "splitter", width: e.getBusWidth(), perOutput: e.getPostWidth(e.getBusWidth()) };
     // a bus logic input is a box putting out each line
     if (C === Loaded.BusLogicInputElm)
         return { kind: "part", sym: "", symbol: lineBox("Bus Logic Input", e.busWidth), value: "Bus Logic Input",
@@ -958,6 +958,21 @@ class UnionFind {
     }
 }
 
+// a KiCad bus name for lines with the given names: a vector if they're consecutive, or else a
+// group of vectors and single lines
+function busName(lines: { prefix: string; j: number }[]): string {
+    const runs: { prefix: string; from: number; to: number }[] = [];
+    for (const { prefix, j } of lines) {
+        const r = runs[runs.length - 1];
+        if (r !== undefined && r.prefix === prefix && r.to + 1 === j)
+            r.to = j;
+        else
+            runs.push({ prefix, from: j, to: j });
+    }
+    const names = runs.map(r => r.prefix + (r.from === r.to ? r.from : `[${r.from}..${r.to}]`));
+    return runs.length === 1 && runs[0].from !== runs[0].to ? names[0] : `{${names.join(" ")}}`;
+}
+
 function ptKey(p: Pt): string {
     return Math.round(p.x * 1000) / 1000 + "," + Math.round(p.y * 1000) / 1000 + (p.z ? "#" + p.z : "");
 }
@@ -1415,7 +1430,7 @@ export class KicadExporter {
                 const p = this.toUnits(ce.getPost(0)!);
                 this.labels.push({ p: { x: p.x, y: p.y }, name: busNames.get(ce)!, angle: this.labelAngle(d.dir) });
             } else if (d.kind === "splitter") {
-                this.placeSplitter(ce, d.width);
+                this.placeSplitter(ce, d.width, d.perOutput);
             } else if (d.kind === "text") {
                 this.texts.push({ p: this.toUnits(ce), text: d.text });
             } else if (d.kind === "part" || d.kind === "sheet") {
@@ -1718,6 +1733,8 @@ export class KicadExporter {
 
     // the buses: each set of bus wires, labels and posts joined at their ends.  each is named
     // after a bus label on it, or else BUSn_, and its lines' nets after it (name0, name1...).
+    // a bus that a splitter joins to another shares its nets, so its name is made of the names
+    // they already have (BUS1_[4..7]).  buses with labels are named first, then wider ones.
     // returns the names, by bus label element and by bus for labelBuses
     private busGroups(descs: (Desc | null)[]): Map<any, string> {
         const bu = new UnionFind();
@@ -1748,14 +1765,20 @@ export class KicadExporter {
         });
         const names = new Map<any, string>();
         let n = 1;
-        for (const [root, g] of groups) {
-            const prefix = g.name ?? "BUS" + n++ + "_";
-            for (let j = 0; j !== g.width; j++) {
-                const net = this.net({ ...g.p, z: j });
-                if (!this.lineNames.has(net))
+        const order = [...groups].sort(([, a], [, b]) =>
+            Number(b.name !== undefined) - Number(a.name !== undefined) || b.width - a.width);
+        const lines = new Map<string, { prefix: string; j: number }>();
+        for (const [root, g] of order) {
+            const nets = Array.from({ length: g.width }, (_, j) => this.net({ ...g.p, z: j }));
+            const shared = nets.some(net => lines.has(net));
+            const prefix = g.name ?? (nets.every(net => lines.has(net)) ? "" : "BUS" + n++ + "_");
+            nets.forEach((net, j) => {
+                if (!lines.has(net)) {
+                    lines.set(net, { prefix, j });
                     this.lineNames.set(net, prefix + j);
-            }
-            names.set(root, `${prefix}[0..${g.width - 1}]`);
+                }
+            });
+            names.set(root, shared ? busName(nets.map(net => lines.get(net)!)) : `${prefix}[0..${g.width - 1}]`);
         }
         this.elms.forEach((ce, i) => {
             const d = descs[i];
@@ -1792,7 +1815,7 @@ export class KicadExporter {
 
     // a vector label on each bus without a bus label, at the middle of its longest wire
     private labelBuses(names: Map<any, string>): void {
-        const labeled = new Set(this.labels.filter(l => l.name.endsWith("]")).map(l => this.busRoot(l.p)));
+        const labeled = new Set(this.labels.filter(l => /[\]}]$/.test(l.name)).map(l => this.busRoot(l.p)));
         const longest = new Map<string, { a: Pt; b: Pt }>();
         const len = (s: { a: Pt; b: Pt }) => Math.abs(s.a.x - s.b.x) + Math.abs(s.a.y - s.b.y);
         for (const s of this.buses) {
@@ -1813,23 +1836,32 @@ export class KicadExporter {
     }
 
     // a bus splitter is its bus running alongside its line posts, with a bus entry and a
-    // short wire out to each, which has the line's name
-    private placeSplitter(ce: CircuitElm, width: number): void {
+    // short wire out to each, which has the line's name.  outputs with more than one line are
+    // buses, which stop short of the main one: their lines are connected by name, and KiCad
+    // would short lines together if buses with different names touched
+    private placeSplitter(ce: CircuitElm, width: number, perOutput: number): void {
         const bus = this.toUnits(ce.getPost(0)!);
-        const posts = Array.from({ length: width }, (_, i) => this.toUnits(ce.getPost(width + i)!));
+        const posts = Array.from({ length: width / perOutput }, (_, i) => this.toUnits(ce.getPost(width + i * perOutput)!));
         // a along the way from the bus to the posts, b across it
-        const column = posts.every(q => q.x === posts[0].x);
+        const column = posts.length > 1 ? posts.every(q => q.x === posts[0].x) : posts[0].y === bus.y;
         const A = (p: Pt) => column ? p.x : p.y, B = (p: Pt) => column ? p.y : p.x;
         const mk = (a: number, b: number): Pt => column ? { x: a, y: b } : { x: b, y: a };
-        const a1 = A(posts[0]), sgn = Math.sign(a1 - A(bus)) || 1, ab = a1 - 4 * sgn;
-        const bs = [B(bus), ...posts.map(q => B(q) - 2)];
+        const a1 = A(posts[0]), sgn = Math.sign(a1 - A(bus)) || 1;
+        // (an output's bus is long enough for trimBuses to keep it off a pin at the post)
+        const ab = a1 - Math.min(perOutput > 1 ? 8 : 4, Math.abs(a1 - A(bus))) * sgn;
+        const bs = [B(bus), ...posts.map(q => perOutput > 1 ? B(q) : B(q) - 2)];
         const lo = Math.min(...bs), hi = Math.max(...bs);
         this.addBus(bus, mk(ab, B(bus)));
         this.addBus(mk(ab, lo), mk(ab, B(bus)));
         this.addBus(mk(ab, B(bus)), mk(ab, hi));
         const g = this.groupCount++;
         for (const q of posts) {
-            const net = this.net(q), end = mk(a1 - 2 * sgn, B(q));
+            const end = mk(ab + 2 * sgn, B(q));
+            if (perOutput > 1) {
+                this.addBus(end, q);
+                continue;
+            }
+            const net = this.net(q);
             this.addSeg({ x: q.x, y: q.y }, end, net, g);
             this.busEntries.push({ a: mk(ab, B(q) - 2), b: end });
             this.netTag({ x: q.x, y: q.y }, net, mk(a1 + 4 * sgn, B(q)));
@@ -1848,9 +1880,11 @@ export class KicadExporter {
                 if (k[0] === prefix)
                     used.add(k.substring(1));
             }
-        // then a bus line's name, as KiCad names the bus's members
+        // then a bus line's name, as KiCad names the bus's members.  (a line that's on two
+        // labeled buses, joined by a splitter, has the name busGroups picked)
         for (const [r, name] of this.lineNames)
-            if (!named.has(r)) {
+            if (!named.has(r) || (this.uf.parent.has("L" + name) && this.uf.find("L" + name) === r &&
+                                  this.uf.parent.has("L" + named.get(r)))) {
                 named.set(r, name);
                 used.add(name);
             }

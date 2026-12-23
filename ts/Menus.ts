@@ -854,6 +854,7 @@ export class Menus {
             "Add ROM",                  "ROMElm",
             "Add Bus Transceiver",      "BusTransceiverElm",
             "Add Bus Splitter",         "BusSplitterElm",
+            "Add Compact Bus Splitter", "CompactBusSplitterElm",
         ], "Digital Chips");
         menu.addSubmenu(subheadHtml + Locale.LS("Digital Chips"), chipMenu);
 

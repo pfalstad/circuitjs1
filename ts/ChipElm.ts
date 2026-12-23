@@ -300,7 +300,7 @@ export abstract class ChipElm extends CircuitElm {
             const fsx = this.flippedSizeX;
             if (!rowLimited && fsx > 2)
                 availSpace = this.cspc * 2.5 + this.cspc * (fsx - 3);
-            const text = p.busWidth > 1 ? p.text + "/" + p.busWidth : p.text;
+            const text = this.getPinLabel(p);
             while (true) {
                 const sw = g.context.measureText(text).width;
                 if (sw > availSpace) {
@@ -330,6 +330,9 @@ export abstract class ChipElm extends CircuitElm {
         this.drawPosts(g);
         g.restore();
     }
+
+    // what a pin is labeled with on the chip
+    getPinLabel(p: Pin): string { return p.busWidth > 1 ? p.text + "/" + p.busWidth : p.text; }
 
     drawLabel(g: Graphics, x: number, y: number): void {}
 
@@ -405,7 +408,8 @@ export abstract class ChipElm extends CircuitElm {
 
     setPoints(): void {
         this.applyPinLayout();
-        if (this.x2 - this.x > this.sizeX * this.cspc2 && this.isCreating())
+        // (sizeX is 0 for a compact bus splitter)
+        if (this.x2 - this.x > Math.max(this.sizeX, 1) * this.cspc2 && this.isCreating())
             this.setSize(2);
         const x0 = this.x + this.cspc2;
         const y0 = this.y;

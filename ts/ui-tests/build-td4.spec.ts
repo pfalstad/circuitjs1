@@ -183,7 +183,7 @@ const cpu: Part[] = [
     rw("880,1056;976,1056;976,1152"),
     // (the point it's dragged through stays on its path, even though it's not a corner)
     rw("592,736;688,736;688,800;688,1152", undefined, [688, 800]),
-    { tool: "splitter", from: [960, 752], to: [1024, 752], props: { fields: { "# of Bits": "8" } } },
+    { tool: "splitter", from: [960, 752], to: [1024, 752], props: { fields: { "# of Outputs": "8" } } },
     { tool: "splitter", from: [1056, 880], to: [1088, 880], then: "Mirror X" },
     rw("928,352;896,352;896,720;1152,720;1152,880", showBus),
     // the command decoder

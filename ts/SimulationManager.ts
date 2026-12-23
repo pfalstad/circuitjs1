@@ -338,16 +338,22 @@ export class SimulationManager {
 			if (lw == null || lw < bw) { labelWidthMap.set(ln.text, bw); changed = true; }
 		    }
 		} else if (ce.isBusSplitterElm()) {
-		    const bs = ce;
-		    // bus side is at pin 0 position
-		    const p = bs.pins[0].post.x + "," + bs.pins[0].post.y;
-		    const bw = bs.bits;
-		    const w = widthMap.get(p);
-		    if (w != null && w !== bw)
-			this.busMismatchList.push(bs.pins[0].post);
-		    if (w == null || w < bw) {
-			widthMap.set(p, bw);
-			changed = true;
+		    // its posts are the bus's, and then each output's, which are also buses if they
+		    // have more than one bit
+		    const total = ce.getBusWidth();
+		    for (let j = 0; j < ce.getPostCount(); j += ce.getPostWidth(j)) {
+			const bw = ce.getPostWidth(j);
+			if (j >= total && bw === 1)
+			    break;
+			const post = ce.getPost(j);
+			const p = post.x + "," + post.y;
+			const w = widthMap.get(p);
+			if (w != null && w !== bw)
+			    this.busMismatchList.push(post);
+			if (w == null || w < bw) {
+			    widthMap.set(p, bw);
+			    changed = true;
+			}
 		    }
 		}
 	    }

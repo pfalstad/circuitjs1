@@ -224,7 +224,7 @@ test("hovering over a new pin of a bus splitter that was made wider", async ({ s
     await sim.drag(96, 96, 128, 96);
     await page.keyboard.press("Escape");
     await sim.clickElm(96, 96);
-    await sim.field("# of Bits").fill("8");
+    await sim.field("# of Outputs").fill("8");
     await sim.dialog.getByRole("button", { name: "OK" }).click();
     // hover over each of its pins (the fixture fails the test if this throws an exception)
     const posts: [number, number][] = await page.evaluate(() => {
@@ -236,6 +236,99 @@ test("hovering over a new pin of a bus splitter that was made wider", async ({ s
         await sim.move(...p);
         await page.evaluate(() => new Promise(r => requestAnimationFrame(r)));
     }
+});
+
+test("split a bus into narrower buses", async ({ sim, page }) => {
+    await sim.menu("Draw", "Digital Chips", "Add Bus Splitter");
+    await sim.drag(96, 96, 128, 96);
+    await page.keyboard.press("Escape");
+    await sim.clickElm(96, 96);
+    await sim.field("# of Outputs").fill("2");
+    await sim.field("# of Bits Per Output").fill("4");
+    await sim.dialog.getByRole("button", { name: "OK" }).click();
+    expect(await sim.prop(0, "bits")).toBe(2);
+    expect(await sim.prop(0, "bitsPerOutput")).toBe(4);
+    // a wire from an output is a 4 bit bus
+    const [x, y] = await page.evaluate(() => {
+        const p = (window as any).__app.elmList[0].getPost(8);
+        return [p.x, p.y];
+    });
+    await sim.draw("w", x, y, x + 64, y);
+    await sim.analyzed();
+    expect(await sim.prop(1, "busWidth")).toBe(4);
+    // it's still like that after saving and loading
+    const saved = await sim.dump();
+    expect(saved).toContain('bpo="4"');
+    await page.evaluate(s => (window as any).__app.importCircuitFromText(s, false), saved);
+    await sim.analyzed();
+    expect(await sim.prop(0, "bitsPerOutput")).toBe(4);
+    expect(await page.evaluate(() => (window as any).__app.elmList[0].getPostCount())).toBe(16);
+    expect(await sim.dump()).toBe(saved);
+});
+
+test("split a bus into narrower buses with a compact bus splitter", async ({ sim, page }) => {
+    await sim.menu("Draw", "Digital Chips", "Add Compact Bus Splitter");
+    await sim.drag(96, 96, 160, 96);
+    await page.keyboard.press("Escape");
+    await sim.click(112, 96);
+    await sim.field("# of Outputs").fill("2");
+    await sim.field("# of Bits Per Output").fill("4");
+    await sim.dialog.getByRole("button", { name: "OK" }).click();
+    expect(await sim.prop(0, "bits")).toBe(2);
+    expect(await sim.prop(0, "bitsPerOutput")).toBe(4);
+    // a wire from an output is a 4 bit bus
+    const [x, y] = await page.evaluate(() => {
+        const p = (window as any).__app.elmList[0].getPost(8);
+        return [p.x, p.y];
+    });
+    await sim.draw("w", x, y, x + 64, y);
+    await sim.analyzed();
+    expect(await sim.prop(1, "busWidth")).toBe(4);
+    // it's still like that after saving and loading
+    const saved = await sim.dump();
+    expect(saved).toContain('bpo="4"');
+    expect(saved).toContain("<bs ");
+    await page.evaluate(s => (window as any).__app.importCircuitFromText(s, false), saved);
+    await sim.analyzed();
+    expect(await sim.prop(0, "bitsPerOutput")).toBe(4);
+    expect(await page.evaluate(() => (window as any).__app.elmList[0].getPostCount())).toBe(16);
+    expect(await page.evaluate(() => (window as any).__app.elmList[0].isCompact())).toBe(true);
+    expect((await sim.elements())[0].type).toBe("BusSplitterElm");
+    expect(await sim.dump()).toBe(saved);
+});
+
+test("a compact bus splitter numbers its outputs, if there's room or it's highlighted", async ({ sim, page }) => {
+    await sim.menu("Draw", "Digital Chips", "Add Compact Bus Splitter");
+    await sim.drag(96, 96, 160, 96);
+    await page.keyboard.press("Escape");
+    // the text it draws
+    const text = () => page.evaluate(() => {
+        const app = (window as any).__app, drawn: string[] = [];
+        const ctx = app.ui.cv.getContext("2d"), old = ctx.fillText;
+        ctx.fillText = function (s: string, ...a: any[]) { drawn.push(s); return old.call(this, s, ...a); };
+        return new Promise<string[]>(r => {
+            app.repaint();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                delete ctx.fillText;
+                r(drawn.filter(s => /^[0-3]$/.test(s)));
+            }));
+        });
+    });
+    await sim.move(400, 300);
+    expect(await text()).toEqual(["0", "1", "2", "3"]);
+    await sim.move(112, 96);
+    expect(await text()).toEqual(["0", "1", "2", "3"]);
+    // turned sideways and small, there's only room when it's highlighted
+    const [x, y] = await page.evaluate(() => {
+        const e = (window as any).__app.elmList[0];
+        e.setSize(1);
+        e.flipXY(0, 1);
+        return [e.labelX, e.labelY];
+    });
+    await sim.move(400, 300);
+    expect(await text()).toEqual([]);
+    await sim.move(x, y);
+    expect(await text()).toEqual(["0", "1", "2", "3"]);
 });
 
 test("draw an instruction display", async ({ sim }) => {
