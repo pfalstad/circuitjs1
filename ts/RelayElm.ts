@@ -183,7 +183,7 @@ export class RelayElm extends CircuitElm {
     getDumpType(): number { return 178; }
     getXmlDumpType(): string { return "rl"; }
 
-    dumpXmlModel(doc: Document): void {
+    dumpModelXml(doc: Document): void {
         if (!(this.model.builtIn || this.model.dumped))
             this.model.dumpXml(doc);
     }

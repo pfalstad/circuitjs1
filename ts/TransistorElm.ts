@@ -156,7 +156,7 @@ export class TransistorElm extends CircuitElm {
         this.setup();
     }
 
-    dumpXmlModel(doc: Document): void {
+    dumpModelXml(doc: Document): void {
         if (!(this.model.builtIn || this.model.dumped))
             this.model.dumpXml(doc);
     }

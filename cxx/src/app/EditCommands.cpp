@@ -172,7 +172,7 @@ std::string CirSim::copyOfSelectedElms() {
         CircuitElm *ce = list[i];
         if (ce->isSelected() && !ce->isScopeElm()) {
             // only the models the copied elements use
-            ce->dumpXmlModel(&root);
+            ce->dumpModelXml(&root);
             // dumpXml() may add a model to the root first, so append the element afterwards
             auto elem = std::make_unique<XmlElement>(ce->getXmlDumpType());
             ce->dumpXml(&root, elem.get());

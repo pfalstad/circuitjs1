@@ -1538,7 +1538,7 @@ export abstract class CircuitElm implements Editable {
         return this.lineDistanceSq(this.x, this.y, this.x2, this.y2, gx, gy);
     }
 
-    dumpXmlModel(doc: Document): void {}
+    dumpModelXml(doc: Document): void {}
 
     isMouseElm(): boolean {
         return CircuitElm.mouseElmRef === this;

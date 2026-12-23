@@ -653,7 +653,7 @@ void TransistorElm::addRoutingObstacle(WireRouter &wr) {
     wr.addWire(point1.x, point1.y, base.x, base.y);
 }
 
-void TransistorElm::dumpXmlModel(XmlElement *doc) {
+void TransistorElm::dumpModelXml(XmlElement *doc) {
     if (!(model->builtIn || model->dumped))
         model->dumpXml(doc);
 }

@@ -727,7 +727,7 @@ void MosfetElm::addRoutingObstacle(WireRouter &wr) {
     wr.addWire(point1.x, point1.y, gate[1].x, gate[1].y);
 }
 
-void MosfetElm::dumpXmlModel(XmlElement *doc) {
+void MosfetElm::dumpModelXml(XmlElement *doc) {
     if (!(model->builtIn || model->dumped))
         model->dumpXml(doc);
 }

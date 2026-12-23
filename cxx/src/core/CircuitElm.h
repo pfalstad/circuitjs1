@@ -494,7 +494,7 @@ public:
     virtual void undumpXml(CircuitXMLDeserializer &xml);
     virtual void dumpXmlState(XmlElement *, XmlElement *) {}
     // dump the models this element uses (subcircuits dump their children's models first)
-    virtual void dumpXmlModel(XmlElement *) {}
+    virtual void dumpModelXml(XmlElement *) {}
 
     static std::string getUnitTextImpl(double v, const std::string &u, bool sf);
 

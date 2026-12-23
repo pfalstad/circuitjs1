@@ -240,7 +240,7 @@ export class MosfetElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "mo", this.modelName);
     }
 
-    dumpXmlModel(doc: Document): void {
+    dumpModelXml(doc: Document): void {
         if (!(this.model.builtIn || this.model.dumped))
             this.model.dumpXml(doc);
     }

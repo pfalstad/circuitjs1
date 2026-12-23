@@ -661,7 +661,7 @@ export class CommandManager {
             const ce = elmList[i];
             if (ce.isSelected() && !ce.isScopeElm?.()) {
                 // only the models the copied elements use
-                ce.dumpXmlModel?.(doc);
+                ce.dumpModelXml?.(doc);
                 const elem = doc.createElement(ce.getXmlDumpType());
                 ce.dumpXml?.(doc, elem);
                 ce.dumpXmlState?.(doc, elem);
