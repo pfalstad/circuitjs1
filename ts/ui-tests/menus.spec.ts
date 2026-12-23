@@ -152,3 +152,22 @@ test.describe("Add to Existing Scope", () => {
         });
     }
 });
+
+test("Save As offers the name of the circuit loaded from the menu", async ({ sim, page }) => {
+    const saveAsName = async () => {
+        await page.evaluate(() => (window as any).__app.commands.menuPerformed("file", "exportaslocalfile"));
+        const dialog = page.locator(".circuitDialog");
+        const name = await dialog.locator("input[type=text]").inputValue();
+        await dialog.getByRole("button", { name: "Cancel" }).click();
+        return name;
+    };
+    const load = async (item: string, file: string) => {
+        const loaded = page.waitForResponse(r => r.url().endsWith("/circuits/" + file));
+        await page.evaluate(item => (window as any).__app.commands.menuPerformed("circuits", item), item);
+        await loaded;
+    };
+    await load("setup lrc.txt LRC Circuit", "lrc.txt");
+    await expect.poll(saveAsName).toBe("lrc.txt");
+    await load("newblankcircuit", "blank.txt");
+    await expect.poll(saveAsName).toMatch(/^circuitjs-/);
+});

@@ -359,7 +359,7 @@ test("Save As shares the circuit as a file, or offers a download", async ({ page
     await save();
     await expect(page.locator(".mSheet")).toBeHidden();
     const [name, text] = await page.evaluate(() => (window as any).__shared);
-    expect(name).toBe("LRC Circuit.txt");
+    expect(name).toBe("lrc.txt");
     expect(text).toContain("<cir");
 
     await page.evaluate(() => { (navigator as any).canShare = () => false; });

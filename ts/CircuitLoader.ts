@@ -29,6 +29,7 @@ import { StringTokenizer } from "./StringTokenizer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { WireRouter } from "./WireRouter";
 import { Locale } from "./Locale";
+import { ExportAsLocalFileDialog } from "./ExportAsLocalFileDialog";
 import { Scope } from "./Scope";
 import { DiodeModel } from "./DiodeModel";
 import { TransistorModel } from "./TransistorModel";
@@ -367,6 +368,9 @@ export class CircuitLoader {
 	    if (response.ok) {
 		const text = await response.text();
 		await this.readCircuit(text, CircuitLoader.RC_KEEP_TITLE);
+		// offer the same name in Save As
+		const name = url.replace(/[?#].*$/, "").replace(/^.*\//, "");
+		ExportAsLocalFileDialog.setLastFileName(name === "" || name === "blank.txt" ? null : name);
 		this.app.allowSave(false);
 		this.app.unsavedChanges = false;
 		this.app.savedFlag = true;

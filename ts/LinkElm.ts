@@ -38,6 +38,7 @@ import { Font } from "./Font";
 import { Color } from "./Color";
 import { StringTokenizer } from "./StringTokenizer";
 import { Locale } from "./Locale";
+import { ExportAsLocalFileDialog } from "./ExportAsLocalFileDialog";
 import { EditInfo } from "./EditInfo";
 import { Choice } from "./Choice";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
@@ -222,6 +223,7 @@ export class LinkElm extends GraphicElm {
         // n = position in our chain of entries, so a cancelled Back/Forward can step back to it
         const n = history.state?.n ?? 0;
         history.replaceState({ linkCct: app.dumpCircuit(), title: LinkElm.currentTitle(),
+                               fileName: ExportAsLocalFileDialog.lastFileName,
                                modified: app.isModified(), n: n }, "");
         history.pushState({ linkUrl: full, title: this.text, n: n + 1 }, "");
         LinkElm.shownState = history.state;
@@ -243,6 +245,7 @@ export class LinkElm extends GraphicElm {
         if (st.linkCct != null) {
             await app.loader.readCircuit(st.linkCct, 8 /* CircuitLoader.RC_KEEP_TITLE */);
             app.setCircuitTitle(st.title);
+            ExportAsLocalFileDialog.setLastFileName(st.fileName ?? null);
             // it had unsaved edits when we left it; it still does
             app.unsavedChanges = st.modified;
         } else {
