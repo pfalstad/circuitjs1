@@ -839,6 +839,23 @@ This circuit converts AC to DC using a full-wave
 <a href="http://en.wikipedia.org/wiki/Rectifier">rectifier</a> and a
 capacitor to filter the output.
 
+%appsize 740 450
+%entry rectifier-3phase Three-Phase Rectifier
+This circuit <a href="http://en.wikipedia.org/wiki/Rectifier">rectifies</a> three-phase power using six
+diodes.  The three sources each have a peak of 170 V, and they are 120&deg; apart.
+<p>
+The diodes at the top connect the output to whichever phase is highest at the moment, and the diodes at the
+bottom connect the other side of the load to whichever phase is lowest.  So the load gets the largest of the
+voltages between phases, minus two diode drops.  Each diode conducts for a third of the time.
+<p>
+The output has six humps in every cycle, so the ripple is at 360 Hz, and the voltage only varies between about
+253 V and 292 V even with no filter.  A <a href="e-fullrect.html">single-phase full-wave rectifier</a> has two
+humps per cycle, and its output falls to zero between them.
+<p>
+Click the switch to connect a filter capacitor.  Then the output stays between about 285 V and 290 V, but the
+current through each diode comes in short pulses with a peak of about 2.4 A instead of 0.6 A, because the
+capacitor is only charged near the top of each hump.  Use the sliders to adjust the capacitor and the load.
+
 %entry diodelimit Diode Limiter
 A simple circuit that uses two diodes to prevent the output from swinging
 more than 700 mV or so (the "diode drop").
@@ -1037,6 +1054,25 @@ halfway between the first input signal and the op-amp output.
 If V<sub>+</sub> = 1/2 In<sub>2</sub> = V<sub>&ndash;</sub> = 1/2
 (In<sub>1</sub> + output), then the output = In<sub>2</sub> -
 In<sub>1</sub>, or the difference between the two inputs.
+
+%appsize 740 450
+%entry instrumentation-amp Instrumentation Amplifier
+An <a href="http://en.wikipedia.org/wiki/Instrumentation_amplifier">instrumentation amplifier</a> amplifies
+the difference between two inputs and ignores any voltage that is common to both of them.  Here a 60 Hz, 1 V
+sine wave is applied to both inputs, and there is a 0.1 V square wave between them.  Only the square wave
+appears at the output.
+<p>
+The op-amp on the right is a <a href="e-amp-diff.html">differential amplifier</a> with a gain of 1.  The two
+op-amps on the left buffer the inputs, so almost no current is drawn from the signal source.  They also
+provide the gain.  Each one keeps its two inputs at the same voltage, so the voltage across the resistor
+R<sub>g</sub> is equal to the difference between V1 and V2.  The current through R<sub>g</sub> also flows
+through the two 10k resistors next to it, so the voltage across all three resistors is 1 + 20k/R<sub>g</sub>
+times the difference.
+<p>
+With R<sub>g</sub> = 1k, the gain is 21, and the output is a 2.1 V square wave.  If the two inputs move
+together, the voltage across R<sub>g</sub> doesn't change, so the common signal passes through the first stage
+with a gain of only 1, and the second stage subtracts it out.  Use the slider to change the gain; only one
+resistor has to be changed.
 
 %entry amp-sum Summing Amplifier
 This circuit outputs the (inverted) sum of the voltages of two input
@@ -1493,6 +1529,46 @@ gets large enough to turn on the transistor next to it, that transistor steals t
 transistor.  So the positive half of the output is clipped at about 7 V, where the current is about 24 mA.
 The negative half reaches &minus;10 V; in this circuit, the transistor that pulls the output down has no current limit.
 
+%appsize 800 500
+%entry lm393 LM393 Comparator Internals
+This is a simplified version of the circuit inside the LM393 <a
+href="http://en.wikipedia.org/wiki/Comparator">comparator</a>.  The output is high when the + input is higher
+than the &minus; input, and low otherwise.  Here the + input is a triangle wave, and the &minus; input is 2 V;
+use the slider to change it.
+<p>
+The two outer PNP transistors at the top left and right are <a href="e-follower.html">emitter followers</a>,
+which shift each input up by a diode drop.  This allows the comparator to work with inputs all the way down to
+ground.  The next two PNP transistors are a <a href="e-trans-diffamp.html">differential pair</a>, sharing 100
+&micro;A.  The side with the lower input gets most of the current.
+<p>
+The two NPN transistors at the bottom form a <a href="e-mirror.html">current mirror</a>, which subtracts the
+current on the left side from the current on the right side.  When the + input is higher, the right side has
+more current, and the difference flows into the base of the next transistor, turning it on.  This takes the
+base current away from the output transistor, which turns off.  When the + input is lower, the output
+transistor turns on and pulls the output down to about 70 mV.
+<p>
+The output is an <a href="http://en.wikipedia.org/wiki/Open_collector">open collector</a>, which can only pull
+low, so a pull-up resistor is needed to make the output go high.  The resistor can be connected to a different
+supply than the rest of the chip; here the chip runs on 12 V, and the output goes up to 5 V.
+
+%appsize 800 500
+%entry window-comparator Window Comparator
+This circuit checks if the input is between two limits.  The output is high when the input is inside this
+range, or "window", and low when it is above or below.  The input is a triangle wave going from 0 V to 5 V.
+<p>
+The three resistors at the left form a <a href="e-voltdivide.html">voltage divider</a>, which generates the
+two limits, 1.67 V and 3.33 V.  The upper <a href="http://en.wikipedia.org/wiki/Comparator">comparator</a>
+pulls the output low when the input is above the high limit.  The lower one pulls the output low when the input
+is below the low limit.
+<p>
+The comparators have <a href="http://en.wikipedia.org/wiki/Open_collector">open collector</a> outputs, like the
+<a href="e-lm393.html">LM393</a>.  They can pull low but not high, so the two outputs can be connected
+together.  The pull-up resistor makes the output go high only if neither comparator is pulling it low.  This
+acts like an AND gate, without needing an extra part.
+<p>
+The "Window Width" slider changes the middle resistor, which moves the two limits closer together or farther
+apart.  They stay centered on 2.5 V, because the other two resistors are equal.
+
 %group Chaotic Circuits
 %appsize 640 500
 %entry rossler Rossler
@@ -1749,6 +1825,51 @@ the output goes high briefly and then goes back to low.
 This example uses a <a href="e-mux.html">multiplexer</a> to create a filter with
 a selectable cutoff frequency.  The input at lower left controls the cutoff.
 
+%appsize 740 550
+%entry soft-power-switch Soft-Latching Power Switch
+This circuit turns the power on and off using a single pushbutton.  Press the button to turn the power on, and
+press it again to turn it off.
+<p>
+The p-MOSFET at the top is the power switch.  When it is off, the output is at ground, and the NPN transistor
+is off too, so the 100k resistor keeps the MOSFET's gate at 9 V.  When the MOSFET is on, the output supplies
+base current to the NPN transistor through the 47k resistor, and the transistor holds the gate low.  So the
+circuit will stay in either state.
+<p>
+The capacitor remembers what to do next.  When the power is off, it is charged to 9 V through the 1M resistor.
+When the button is pressed, the capacitor turns on the NPN transistor, which turns on the MOSFET.  Once the
+power is on, the gate is near ground, and the capacitor discharges through the 1M resistor after the button is
+released.  When the button is pressed again, the discharged capacitor pulls the transistor's base low, turning
+everything off.
+<p>
+The capacitor takes about half a second to charge or discharge, so holding the button down or letting its
+contacts bounce won't cause the power to switch back.
+
+%appsize 800 550
+%entry bootstrap Half Bridge with Bootstrap
+This is a <a href="http://en.wikipedia.org/wiki/Half_bridge">half bridge</a>, which drives a load using two
+n-MOSFETs, one connecting it to the 24 V supply (the high side), and the other to ground (the low side).
+<p>
+The high-side MOSFET is the difficult one.  To turn it on, its gate has to be higher than its source.  But its
+source is connected to the load, which rises to 24 V when the MOSFET is on.  So the gate has to go well above
+24 V, the highest supply voltage.
+<p>
+The solution is the <a href="http://en.wikipedia.org/wiki/Bootstrapping_(electronics)">bootstrap</a>
+capacitor.  When the low-side MOSFET is on, the bottom of the capacitor is at ground, and it charges to about
+11.4 V through the diode.  When the low-side MOSFET turns off, the capacitor supplies the high-side gate
+through the 1k resistor.  As the output rises, the bottom of the capacitor rises with it, and the top rises to
+35.4 V, keeping the gate 11.4 V above the source.  The diode keeps the capacitor from discharging into the 12
+V supply.
+<p>
+The 24 V supply powers the load, and the 12 V supply is only used to drive the gate.  If the capacitor were
+charged from 24 V instead, the gate would be about 23 V above the source, which is too much for many power
+MOSFETs.
+<p>
+Flip the switch to run the gate from the 12 V supply instead.  Then the high-side MOSFET acts as a <a
+href="e-mosfollower.html">source follower</a>, and the output only reaches 9.9 V.  The MOSFET dissipates 5.8 W
+whenever it is on, because it has 14 V across it.
+<p>
+Since the capacitor is only recharged when the output is low, the high side can't be left on forever.
+
 %entry voltinvert Voltage Inverter
 This example uses four <a href="http://en.wikipedia.org/wiki/Transmission_gate">analog
 switches</a> (transmission gates) to invert the input voltage.  When the clock is
@@ -1765,6 +1886,22 @@ the output connected to the input, this circuit amplifies its input 150x.
 %entry inv-osc Inverter Oscillator
 This example shows how two <a href="e-cmosinverter.html">CMOS inverters</a> can serve
 as an oscillator, using feedback.
+
+%appsize 900 450
+%entry ring-osc Ring Oscillator
+A <a href="http://en.wikipedia.org/wiki/Ring_oscillator">ring oscillator</a> is an odd number of <a
+href="e-cmosinverter.html">inverters</a> connected in a loop.  There is no stable state.  If the first input
+is high, then after passing through five inverters, the signal comes back low, and the first input has to
+change.
+<p>
+Each inverter takes some time to charge or discharge the capacitor at its output, so the change goes around
+the loop at a limited speed.  It has to go around twice for each cycle, once with the signal rising and once
+with it falling, so the period is ten times the delay of one inverter.  Here the frequency is 253 kHz, which
+means that each delay is about 0.4 &micro;s.
+<p>
+Increase the supply voltage using the slider.  The MOSFETs conduct more current, so the capacitors charge
+faster, and the frequency goes up to about 765 kHz at 10 V.  Ring oscillators are often used in chips to
+measure how fast the transistors are, or as <a href="e-vco.html">voltage-controlled oscillators</a>.
 
 %entry crystalosc CMOS Crystal Oscillator
 This is a <a href="http://en.wikipedia.org/wiki/Pierce_oscillator">Pierce oscillator</a>, the crystal oscillator used in
@@ -1867,22 +2004,53 @@ clock goes low again, the second stage is set to the same state as the first sta
 changing the output.  So the output changes only when the clock has a negative
 transition.
 
-%entry 3-invert Ternary Logic Inverter
+%entry 3-invert Ternary Complement (F210)
 This is an example of a <a
       href="http://www.google.com/patents?vid=USPAT6133754">ternary logic</a> gate,
-implemented using 
+implemented using
 <a href="http://en.wikipedia.org/wiki/MOSFET">MOSFET</a>s that have
 the indicated
-<a href="http://en.wikipedia.org/wiki/Threshold_voltage">threshold voltages</a>.  This
-gate's input has three states: 0 (ground), 1 (2.5 V), and 2 (5 V).  This is an inverter;
-if the input is X, the output is 2-X.
+<a href="http://en.wikipedia.org/wiki/Threshold_voltage">threshold voltages</a>.
+In <a href="http://en.wikipedia.org/wiki/Three-valued_logic">ternary logic</a>, a signal has
+three states: 0 (ground), 1 (2.5 V), and 2 (5 V).  This gate is the ternary version of an
+<a href="e-cmosinverter.html">inverter</a>; if the input is X, the output is 2&minus;X.  It is
+called F210 because the outputs for inputs of 0, 1, and 2 are 2, 1, and 0.  Click on the
+input to change its state.
 <p>
 When the input is 2, the n-MOSFET at lower right pulls the output to ground (the
-MOSFET switches on whenever the gate voltage is 3.25 V or above).  When
+MOSFET switches on whenever the gate voltage is above 3.25 V).  When
 the input is 0, this MOSFET switches off, and the p-MOSFET on top pulls the output
-to 5 V (the MOSFET switches on whenever the gate voltage is below 5 V-3.25 V, or
+to 5 V (the MOSFET switches on whenever the gate voltage is below 5 V &minus; 3.25 V, or
 1.75 V).  When the input is 1, both the MOSFETs on the right are off, but the two
-MOSFETs on the left switch on, pulling the output to 2.5 V.
+MOSFETs on the left are on, pulling the output to 2.5 V.
+<p>
+The MOSFETs on the left are <a
+href="http://en.wikipedia.org/wiki/Depletion_and_enhancement_modes">depletion-mode</a>
+devices, which conduct even with no voltage between the gate and source.  The n-MOSFET connects
+the output to 2.5 V only when the gate voltage is above 2.5 V &minus; 1.75 V, or 0.75 V, so it
+is off when the input is 0.  The p-MOSFET needs a gate voltage below 2.5 V + 1.75 V, or 4.25 V,
+so it is off when the input is 2.  They are in series, so the 2.5 V supply is connected to the
+output only when the input is 1.  In each state, only one of the three supply voltages is
+connected to the output, so almost no current flows except when the input changes.
+
+%entry 3-cgand Ternary CGAND
+This is a <a href="http://en.wikipedia.org/wiki/Three-valued_logic">ternary logic</a> gate with
+two inputs.  CGAND stands for complementing generalized AND.  A generalized AND gives the smaller
+of its two inputs, and this gate gives the <a href="e-3-invert.html">complement</a> of that.  So if
+the inputs are A and B, the output is 2 minus the smaller of A and B.  If the inputs are
+limited to 0 and 2, it acts like a <a href="e-cmosnand.html">NAND gate</a>.
+Click on the inputs to change their state.
+<p>
+Each MOSFET in the <a href="e-3-invert.html">complement gate</a> is replaced here by a pair of
+MOSFETs, one for each input.  The two p-MOSFETs at the top are in parallel, so if either input
+is 0, the output is pulled to 5 V (state 2).  The two n-MOSFETs at the bottom are in series, so
+the output is pulled to ground (state 0) only if both inputs are 2.  This is the same arrangement
+used in a <a href="e-cmosnand.html">CMOS NAND gate</a>.
+<p>
+The four MOSFETs in the middle connect the output to 2.5 V (state 1).  The two n-MOSFETs are in
+series, and they are both on only if neither input is 0.  The two p-MOSFETs below them are in
+parallel, and at least one of them is on unless both inputs are 2.  So the output is 1 when the
+smaller input is 1.
 
 %endgroup
 %endgroup
@@ -1981,6 +2149,28 @@ with phase opposite to the input).
 Note that the peak value of the output is not 5 V as this analysis would predict.
 The actual gain is more like 9.5 times for various reasons.  For example, the base-emitter
 drop is not constant, but varies with the base current.
+
+%appsize 900 600
+%entry cascode Cascode Amplifier
+This circuit compares a <a href="e-ceamp.html">common-emitter amplifier</a> with a <a
+href="http://en.wikipedia.org/wiki/Cascode">cascode</a> amplifier.  Both have a gain of about 30 at low
+frequencies, but the cascode works at much higher frequencies.  The input is a signal that sweeps from 10 kHz
+to 1 MHz.
+<p>
+The 100 pF capacitors represent the capacitance between each transistor's collector and base.  (They are much
+larger than in a real small-signal transistor, to make the effect happen at a lower frequency.)  In the
+common-emitter amplifier, when the base goes up a little, the collector goes down about 30 times as much, so
+the capacitor needs about 30 times as much current as it would if the collector were held still.  This is the
+<a href="http://en.wikipedia.org/wiki/Miller_effect">Miller effect</a>.  The current has to come through the
+1k resistor at the input, so the gain starts to drop at a low frequency, about 42 kHz.
+<p>
+In the cascode, a second transistor is added on top.  Its base is held at a steady voltage, so its emitter
+hardly moves, and neither does the collector of the bottom transistor.  This gets rid of the Miller effect in
+the bottom transistor.  The top transistor passes the current along to the 4.7k resistor, where the output
+voltage is developed.  Its collector voltage does swing, but its capacitor is connected to the steady base
+voltage instead of the input.  The gain doesn't start to drop until about 320 kHz.
+<p>
+The drawback is that the output can't swing as low, because there are two transistors between it and ground.
 
 %entry phasesplit Unity-Gain Phase Splitter
 This circuit takes an input and provides two outputs equal to the input, but with
@@ -2085,6 +2275,28 @@ emitter, so there is about 0.8 V across the pair even when it is fully on.  You 
 mouse over the transistors.
 
 
+%appsize 740 500
+%entry foldback Foldback Current Limiter
+This is a <a href="e-opamp-regulator.html">voltage regulator</a> with <a
+href="http://en.wikipedia.org/wiki/Foldback_(power_supply_design)">foldback current limiting</a>.  The output
+is regulated to 10 V, from a 20 V input.  The op-amp compares half the output voltage to a 5 V reference, and
+drives the pass transistor at the top.
+<p>
+The output current flows through the 3.3 &Omega; resistor.  When there is enough voltage across it, the second
+transistor turns on and takes base current away from the pass transistor, limiting the current.  If this
+transistor's base were connected directly to the left side of the 3.3 &Omega; resistor, then the limit would
+always be the same.  Here, the base is connected to a voltage divider, so the 3.3 &Omega; resistor also has to
+make up for the voltage across the 270 &Omega; resistor.  That voltage is larger when the output voltage is
+higher, so more current is allowed at 10 V than when the output is shorted.
+<p>
+Move the "Load Resistance" slider to the left.  The output stays at 10 V until the current reaches about 1 A.
+Below that resistance (about 9.6 &Omega;), both the voltage and the current go down.  With the load nearly
+shorted, the current is only 0.29 A.  The scope on the left plots voltage against current, showing the curve
+folding back.
+<p>
+This protects the pass transistor.  When the output is shorted, it has almost the whole input voltage across
+it, and it dissipates 5.2 W.  If the limit were still 1 A, it would have to dissipate about 17 W.
+
 %group Differential Amplifiers
 %entry trans-diffamp Differential Amplifier
 This is a <a
@@ -2159,6 +2371,25 @@ In the common-mode case, when input 1 and input 2 rise together, the
 current source resists any change in base currents.  The emitter
 voltages rise to match the input changes.  Since transistor 2's collector current hasn't
 changed, the output stays the same as well.
+
+%appsize 900 450
+%entry diffamp-active Resistor vs. Current Mirror Load
+This circuit compares two <a href="e-trans-diffamp.html">differential amplifiers</a>.  The one on the left
+uses resistors as the collector loads, and the one on the right uses a <a href="e-mirror.html">current
+mirror</a>.  Both have the same input, a 2 mV sine wave, and the same 100k load.
+<p>
+On the left, the gain is about 150.  The collector resistor converts the change in current to a change in
+voltage, so a larger resistor would give more gain.  But the resistor also has to carry the bias current of
+0.5 mA, which puts 10 V across it, so there isn't room for a much larger one.
+<p>
+On the right, the gain is about 1000.  The current mirror supplies the 0.5 mA bias current, but it has a high
+output resistance, so nearly all of the change in current has to go somewhere other than the mirror.  This is
+called an <a href="http://en.wikipedia.org/wiki/Active_load">active load</a>.  The mirror also makes use of
+both sides of the amplifier.  When the left transistor's current goes up, the mirror's current goes up by the
+same amount, while the right transistor's current goes down, so the load gets twice the change in current.
+<p>
+The transistors here have the <a href="e-early.html">Early effect</a>, with an Early voltage of 100 V.  This
+limits the gain, along with the load.
 
 %endgroup
 %group Push-Pull Follower
@@ -2616,6 +2847,22 @@ that there is always a lot of current, and therefore power consumption.
 This circuit outputs high when only one input is high, not both.  Click on any of the
 inputs to change their state.
 
+%appsize 900 500
+%entry parity Parity Generator
+This circuit generates a <a href="http://en.wikipedia.org/wiki/Parity_bit">parity bit</a> for eight inputs,
+using <a href="e-xor.html">exclusive OR gates</a>.  The odd output is high if an odd number of inputs are
+high, and the even output is the opposite.
+<p>
+An exclusive OR gate finds the parity of two bits, since its output is high when exactly one of them is high.
+The first four gates find the parity of each pair of bits.  The next two combine these to get the parity of
+each group of four, and the next one combines those to get the parity of all eight.  Changing any one input
+always changes the output.
+<p>
+Parity is used to detect errors.  The sender transmits the parity bit along with the data.  The receiver uses
+the same circuit, with the received parity bit connected to the ninth input at the bottom.  If no bits were
+changed, then the odd output will be low.  If one bit was changed, it will be high.  If two bits were changed,
+the error won't be detected; a <a href="e-crc.html">CRC</a> can catch more errors.
+
 %entry halfadd Half Adder
 This is a <a href="http://en.wikipedia.org/wiki/Adder_(electronics)">half adder</a>,
 which adds two <a href="http://en.wikipedia.org/wiki/Binary_numeral_system">binary</a> numbers and 
@@ -2642,8 +2889,24 @@ high, or if input 1 is high and input 2 is not.  The bottom output is high if an
 it is needed to tell the difference between input 0 being high (output 00) and no inputs being
 high at all.
 
+%appsize 900 600
+%entry mux8 8-to-1 Mux (logic)
+This is an 8-to-1 <a href="http://en.wikipedia.org/wiki/Multiplexer">multiplexer</a>, made from logic gates.
+The three select inputs (S2-S0) choose one of the eight data inputs (D7-D0), which is sent to the output.
+<p>
+Each AND gate has one data input and three select inputs, which come either directly from S2-S0 or through an
+inverter.  They are connected so that each AND gate responds to a different combination, as in a <a
+href="e-decoder.html">decoder</a>.  The other seven AND gates have low outputs no matter what their data
+inputs are, so the OR gate's output is the same as the selected data input.
+<p>
+In this example, S2-S0 are set to 101, or 5 in binary, so the output is equal to D5.  A multiplexer can also
+be made using <a href="e-mux3state.html">tri-state buffers</a> or <a href="e-mux.html">transmission gates</a>.
+<p>
+A multiplexer can generate any logic function of its select inputs.  Just set the data inputs to the values in
+the truth table.
+
 %appsize 800 500
-%entry mux3state 2-to-1 Mux
+%entry mux3state 2-to-1 Mux (tri-state)
 This circuit is a 2-to-1 multiplexer.  It selects one of two inputs (based on the select input at the bottom right) and
 outputs it at the bottom.  It uses two tri-state buffers; the implementation of each
 buffer is shown in full.  When the select input is low,
@@ -2658,6 +2921,20 @@ This circuit outputs high if a majority of the inputs are high.
 %appsize 740 550
 %entry digcompare 2-Bit Comparator
 This circuit compares two 2-digit binary numbers.
+
+%appsize 900 600
+%entry barrel-shifter Barrel Shifter
+A <a href="http://en.wikipedia.org/wiki/Barrel_shifter">barrel shifter</a> shifts or rotates a number by any
+amount in one step, without needing a clock.  This one rotates 8 bits by 0 to 7 places.
+<p>
+There are three columns of 2-to-1 <a href="e-mux8.html">multiplexers</a>.  In the first column, each
+multiplexer selects either the bit in the same row, or the bit from the next row down.  So if the "rotate by
+1" input is high, all the bits move up one row, and the top bit moves around to the bottom.  The second column
+rotates by two rows in the same way, and the third rotates by four.
+<p>
+Any amount from 0 to 7 can be made by adding 1, 2, and 4, so the three control inputs are just the amount in
+binary.  Here, 1 and 2 are selected, so the data is rotated by three.  A <a href="e-unishiftreg.html">shift
+register</a> would take three clock cycles to do this.
 
 %appsize 740 640
 %entry 7segdecoder 7-Segment LED Decoder
@@ -2732,6 +3009,21 @@ when it was last set or reset.
 This circuit is a clocked set-reset
 <a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)">flip-flop</a>.  The output
 only changes when the clock input is high.
+
+%entry d-latch D Latch
+This is a gated <a href="http://en.wikipedia.org/wiki/Flip-flop_(electronics)#Gated_D_latch">D latch</a>,
+which stores one bit.  When the enable input is high, the output Q follows the D input.  When enable is low, Q
+keeps the last value it had, and changing D has no effect.
+<p>
+The two NAND gates on the right are an <a href="e-nandff.html">SR flip-flop</a>.  When enable is high, the
+NAND gates on the left set the flip-flop if D is high, or reset it if D is low.  Because of the inverter, they
+can't both be active at once.  When enable is low, both of these gates have high outputs, so the flip-flop
+doesn't change.
+<p>
+The latch is transparent for the whole time that enable is high, so if D changes during that time, the output
+changes too.  An <a href="e-edgedff.html">edge-triggered flip-flop</a> changes only at the moment when its
+clock changes.  It can be made from two latches, as in the <a href="e-masterslaveff.html">master-slave
+flip-flop</a>.
 
 %appsize 800 450
 %entry masterslaveff Master-Slave Flip-Flop
@@ -2808,6 +3100,25 @@ down the chain of counters.
 <p>
 A synchronous counter solves these problems by using a single clock for all flip-flops, as shown above.  Each
 flip-flop ANDs together the previous bits to determine whether to update.
+
+%appsize 900 600
+%entry counter-load Counter with Load
+This is a 4-bit <a href="e-synccounter.html">synchronous counter</a> that can be loaded with a starting value.
+When the load input is low, it counts up.  When load is high, the count is set to the value of inputs P3-P0 on
+the next clock.
+<p>
+Each bit has a D flip-flop, and a <a href="http://en.wikipedia.org/wiki/Multiplexer">multiplexer</a> that
+selects the flip-flop's next value.  One of the multiplexer's inputs is the load value.  The other is the next
+count, which is generated by an exclusive OR gate that inverts the bit if all the lower bits are 1.  (The
+lowest bit is always inverted, so it just needs an inverter.)  The chain of AND gates at the left checks the
+lower bits.
+<p>
+Click on the load input to make it high, and the counter goes to 6 and stays there.  Click it again, and the
+counter continues from 6.
+<p>
+The carry output is high when the count is 15.  This could be used to enable another counter for the next four
+bits.  It could also be connected to the load input, so that the counter would start again from the load value
+instead of 0.  This would divide the clock by any number up to 16.
 
 %appsize 800 450
 %entry updownctr Up/Down Counter
@@ -2907,6 +3218,104 @@ signal by 2.
 This circuit shows how two D flip-flops can be used to divide the frequency of a clock
 signal by 3.
 
+%appsize 640 500
+%entry lfsr Linear Feedback Shift Register (LFSR)
+A <a href="http://en.wikipedia.org/wiki/Linear-feedback_shift_register">linear-feedback shift register</a>
+generates a sequence of bits that looks random.  It is a <a href="e-sipo-sr.html">shift register</a> whose
+input comes from its own outputs, combined using an exclusive NOR gate.
+<p>
+This one has six bits, with the last two connected to the gate.  Six bits have 64 possible states, and this
+circuit goes through 63 of them before repeating.  The other state is all ones.  In that state, the gate's
+output is high, so another one is shifted in, and it would be stuck there forever.  Using an exclusive NOR
+gate instead of an exclusive OR means that the circuit can start with all zeros.
+<p>
+Only certain choices of outputs give the longest possible sequence.  The sequence is not really random, since
+it is always the same, but it has nearly the same number of ones and zeros, and it is useful for generating
+noise and test patterns.  It uses fewer gates than a <a href="e-synccounter.html">counter</a> with the same
+number of states.
+
+%appsize 1000 600
+%entry crc CRC Generator and Checker
+This circuit sends an 8-bit message followed by a 4-bit <a
+href="http://en.wikipedia.org/wiki/Cyclic_redundancy_check">cyclic redundancy check</a> (CRC), which the
+receiver uses to detect errors.  Click on the inputs at the top to change the message.  Click "flip a bit" to
+cause an error in the last data bit, and the error light will come on.
+<p>
+The CRC is a remainder.  The message is divided by a fixed number (10011 in binary, or x<sup>4</sup> + x + 1),
+using a kind of division where all subtractions are replaced by exclusive ORs, so there are no carries.  This
+can be done by a shift register with a few exclusive OR gates, similar to a <a
+href="e-lfsr.html">linear-feedback shift register</a>.
+<p>
+The shift register at the top sends the message one bit at a time.  At the same time, the CRC generator, the
+row of four flip-flops in the middle, does the division.  After the eight bits have been sent, the multiplexer
+at the right switches to the CRC generator, and the four bits of the remainder are shifted out.
+<p>
+The CRC checker, at the bottom, does the same division on all 12 bits that it receives.  With the CRC
+attached, the message is an exact multiple of the divisor, so the remainder is 0 if there were no errors.  The
+OR gate checks this.  Unlike a <a href="e-parity.html">parity bit</a>, this will catch any two wrong bits in
+the 12, as well as any single wrong bit.
+<p>
+A new message is sent every 16 clocks.
+
+%appsize 900 500
+%entry uart-tx UART Transmitter
+This is the transmitter half of a <a
+href="http://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter">UART</a>, which sends data one
+bit at a time over a single wire.  The bit rate is 9600 bits per second.
+<p>
+When no data is being sent, the line is high.  Each byte begins with a start bit, which is low, so that the
+receiver can tell when the data starts.  Then the eight data bits are sent, with the lowest bit first,
+followed by a stop bit, which is high.
+<p>
+All ten bits are loaded into a <a href="e-piso-sr.html">parallel-in serial-out shift register</a> at once, and
+then shifted out one at a time.  Ones are shifted in behind them, so the line stays high after the stop bit.
+The 4-bit counter causes the data to be loaded once every 16 clocks, as long as the transmit input is high.
+<p>
+Click on the data inputs to change the byte that is sent.  To start with, it is 01000001, or the letter A in
+<a href="http://en.wikipedia.org/wiki/ASCII">ASCII</a>.  The scope shows the serial output.  The <a
+href="e-uart-link.html">next example</a> adds a receiver.
+
+%appsize 1000 600
+%entry uart-link UART Transmitter and Receiver
+This circuit sends bytes over a single wire using a <a
+href="http://en.wikipedia.org/wiki/Universal_asynchronous_receiver-transmitter">UART</a>.  The transmitter on
+the left is nearly the same as the <a href="e-uart-tx.html">previous example</a>, except that the data comes
+from a counter, so a different value is sent each time.  It also waits 15 clocks before sending the first byte,
+so that the line is high first.  Otherwise, the receiver wouldn't be able to see the start bit.
+<p>
+There is no clock on the wire, so the receiver has to use its own clock, and figure out where each bit is.  It
+runs eight times faster than the bit rate.  When the line goes low, that is the beginning of a start bit, and
+it sets the flip-flop at the top.  This starts the receiver's counter.  The counter causes the line to be
+sampled four clocks later, in the middle of the start bit, and then every eight clocks after that, in the
+middle of each data bit.
+<p>
+Each sample is shifted into a <a href="e-sipo-sr.html">shift register</a>.  After nine samples, the start bit
+has been shifted out the end, and the eight data bits are left.  The counter then resets the flip-flop, which
+stores the byte in the latch and gets the receiver ready for the next start bit.
+<p>
+The two clocks don't have to match exactly, because the receiver starts over with every byte.  The timing just
+has to be close enough that the last bit is still sampled in the right place.
+
+%appsize 900 500
+%entry debounce Switch Debouncer
+When a mechanical switch closes, its contacts <a
+href="http://en.wikipedia.org/wiki/Switch#Contact_bounce">bounce</a> for a few milliseconds, opening and
+closing several times.  This is a problem if you are counting the number of times that the switch is pressed.
+This circuit simulates a bouncy switch, and compares the count with and without a debouncer.
+<p>
+Click on the input at left to close the switch, and again to open it.  The top counter counts every bounce, so
+it goes up by several each time.  The bottom counter goes up by only one each time the switch is closed.
+<p>
+The debouncer is a resistor and capacitor followed by an inverting <a
+href="http://en.wikipedia.org/wiki/Schmitt_trigger">Schmitt trigger</a>.  The capacitor takes about 5 ms to
+charge or discharge, so it smooths out the bounces.  This gives a slowly changing voltage, which could still
+cause trouble if there were any noise on it when it was near an ordinary gate's threshold.  The Schmitt
+trigger has two thresholds, 1.66 V and 3.33 V, so once its output changes, it won't change back until the
+voltage has moved a long way in the other direction.
+<p>
+The bouncing is generated by adding a 1 kHz sine wave to a slowly changing voltage, which controls an analog
+switch.  Click "reset" to set the counters to zero.
+
 %appsize 640 550
 %entry traffic Traffic Light
 A simple light circuit that uses a decade counter to drive two traffic lights.  The 555 timer
@@ -2943,6 +3352,63 @@ capacitor.
 <p>
 The capacitors will slowly drain over time, so each row must be refreshed periodically.
 To do this, select the row and click the "refresh" input.
+
+%appsize 1100 600
+%entry fifo FIFO Buffer
+A <a href="http://en.wikipedia.org/wiki/FIFO_(computing_and_electronics)">FIFO</a> (first in, first out) holds
+data until the receiver is ready for it.  Here, the data arrives in bursts of four words, and it is read out
+at a steady rate, one word every eight clocks.  The words come out in the same order that they went in.
+<p>
+There are four stages, each with a 4-bit latch to hold a word, and a flip-flop that remembers whether the
+stage is full.  A new word goes into the first stage.  If a stage is full and the next one is empty, then the
+AND gate between them causes the word to be moved to the next stage on the next clock.  This sets the next
+stage's full flag, and clears the previous one.  So each word moves to the right until it runs into another
+word that is waiting.
+<p>
+When a word is read out at the right, the last stage becomes empty.  The word behind it moves up, and then the
+one behind that, so the empty space moves back to the left.
+<p>
+If all the stages were full, a new word would be ignored.  If the last one were empty, there would be nothing
+to read.  The counter at the bottom generates the timing for the writes and reads.
+
+%appsize 1000 600
+%entry fifo-ram FIFO Buffer (RAM)
+This is a <a href="http://en.wikipedia.org/wiki/FIFO_(computing_and_electronics)">FIFO</a> that stores its data
+in a <a href="http://en.wikipedia.org/wiki/Static_random-access_memory">RAM</a>.  In the <a
+href="e-fifo.html">previous example</a>, the words move from stage to stage.  Here, each word stays where it
+was written, and two counters keep track of where the data is.  This is more practical for a large buffer.  This
+one holds 32 words of 8 bits.
+<p>
+The write pointer is the address where the next word will be stored, and the read pointer is the address of the
+next word to be read.  Each one is a 5-bit counter that advances after it is used, and goes back to 0 after 31.
+The RAM can only use one address at a time, so a multiplexer selects one of the pointers, and the reads and
+writes are timed so they don't happen at once.  The latch at the right holds the last word that was read.
+<p>
+When the two pointers are equal, the FIFO is either full or empty.  To tell which, a flip-flop remembers whether
+the last operation was a write or a read.  If it was a write, the FIFO must be full, and if it was a read, it
+must be empty.
+<p>
+The data arrives in bursts of 32 words, one every 4 clocks, and is read out at a steady rate, one word every 16
+clocks.  Click the "read steadily" input to stop reading, and the FIFO will fill up.  Then no more words are
+written until there is room for them.  Click "write bursts" to stop writing, and it will empty out.
+
+%appsize 1000 600
+%entry 7seg-mux Multiplexed 7-Segment Display
+This circuit drives four <a href="http://en.wikipedia.org/wiki/Seven-segment_display">seven-segment
+displays</a> with only one decoder.  Click on the digits at the left to change them.
+<p>
+The displays all share the same seven segment wires, but only one of them is turned on at a time.  The counter
+counts from 0 to 3 over and over.  The multiplexer at the top selects one of the digits, and the <a
+href="e-7segdecoder.html">decoder</a> drives the segments for it.  At the same time, the demultiplexer at the
+bottom pulls the common ground pin of the corresponding display low.  The others are held high, so no current
+can flow through their LEDs.
+<p>
+The clock is 1 kHz, so each display is refreshed 250 times a second.  At that speed, all four digits would
+appear to be on at once.  The simulation is slowed down so that you can see them switching.
+<p>
+Without multiplexing, four digits would need 28 segment wires.  With it, they need only 7, plus one for each
+digit.  The drawback is that each LED is only on for a quarter of the time, so it needs more current to have
+the same brightness.
 
 %group TD4 CPU
 %appsize 900 600
@@ -3415,6 +3881,26 @@ Each additional bit only takes one more clock cycle, instead of doubling the num
 a <a href="e-flashadc.html">flash ADC</a>.  A real converter has a <a href="e-samplenhold.html">sample-and-hold</a> circuit at the input
 in case the input changes during the conversion.
 
+%appsize 800 600
+%entry dual-slope-adc Dual-Slope ADC
+This is a dual-slope <a href="http://en.wikipedia.org/wiki/Integrating_ADC">integrating ADC</a>, which
+measures a voltage by timing how long it takes to charge and discharge a capacitor.  Use the "Input Voltage"
+slider to change the input.
+<p>
+First, the input voltage is connected to the <a href="e-amp-integ.html">integrator</a> for a fixed time, 64
+clocks.  The integrator's output goes down at a rate proportional to the input voltage.  Then the switches at
+upper left disconnect the input and connect the reference, &minus;6.4 V.  The output goes back up at a fixed
+rate, and the counter measures how long it takes to get back to zero.  When it does, the comparator's output
+goes low, and the count is stored in the register.
+<p>
+The time for the second part is proportional to the input voltage.  Since the reference is 6.4 V and the first
+part takes 64 clocks, each count is a tenth of a volt.  The input starts out at 3.72 V, so the display
+reads 37.
+<p>
+This type of converter is slow, but accurate.  The same resistor, capacitor, and clock are used for both
+parts, so if one of them is a little off, both parts are affected equally and the result is the same.  In a <a
+href="e-deltasigma.html">delta-sigma ADC</a>, the input and the reference are balanced continuously instead.
+
 %appsize 740 450
 %entry digsine Digital Sine Wave
 This circuit generates a sine wave using flip-flops and resistors.
@@ -3461,6 +3947,25 @@ would have to recover the carrier's frequency and phase from the incoming signal
 a <a href="e-pll.html">phase-locked loop</a>.  With 256 points close together, it doesn't take much noise or phase error
 to mistake one symbol for its neighbor.
 
+%appsize 800 600
+%entry rs485 RS-485 vs. Single Wire
+This circuit compares two ways of sending data in the presence of noise.  The top one uses <a
+href="http://en.wikipedia.org/wiki/RS-485">RS-485</a>, which has two wires, and the bottom one uses a single
+wire.
+<p>
+In RS-485, the driver sends the data on wire A, and the opposite on wire B.  The receiver looks only at the
+difference between them.  Noise that is picked up along the way affects both wires about equally, since they
+are next to each other (usually as a <a href="http://en.wikipedia.org/wiki/Twisted_pair">twisted pair</a>).
+So the noise doesn't change the difference, and the receiver's output matches the data.  This is <a
+href="http://en.wikipedia.org/wiki/Differential_signalling">differential signaling</a>.
+<p>
+With the single wire, the receiver compares the voltage to a fixed threshold of 2 V.  The noise is often large
+enough to push the voltage to the wrong side, so the output has a lot of errors.
+<p>
+Here the noise is coupled to all the wires through capacitors.  Use the slider to change it.  If it is turned
+all the way down, both receivers work.  If it is turned all the way up, to 8 V, the RS-485 receiver still has
+no errors.  The 120 &Omega; resistors are there to <a href="e-tlterm.html">terminate</a> the cable.
+
 %endgroup
 
 %group Power Converters
@@ -3479,6 +3984,25 @@ a little lower than this, mostly because of the voltage drop across the diode.
 <p>
 A <a href="e-voltdivide.html">voltage divider</a> could also provide a lower voltage, but it would waste power in
 the resistors.
+
+%appsize 900 500
+%entry conv-buck-feedback Buck Converter with Feedback
+This is a <a href="e-conv-buck.html">buck converter</a> with feedback, which adjusts the duty cycle to keep
+the output at 5 V.  Use the sliders to change the input voltage or the load.
+<p>
+Half of the output voltage is compared to a 2.5 V reference, generated by a <a href="e-zenerref.html">zener
+diode</a>.  The op-amp on the right amplifies the difference to get the control voltage.  The op-amp on the
+left is used as a comparator, comparing the control voltage to a 20 kHz sawtooth.  The p-MOSFET is on for the
+part of each cycle when the sawtooth is lower than the control voltage.  This is <a
+href="http://en.wikipedia.org/wiki/Pulse-width_modulation">pulse-width modulation</a>.
+<p>
+If the output is too low, the control voltage goes up, so the MOSFET is on for longer, and the output goes
+back up.  When the input is changed from 8 V to 16 V, the control voltage goes from about 3.5 V to 2.2 V, and
+the output changes by only 0.05 V.
+<p>
+The inductor and output capacitor delay the response to any change, which could make the feedback overshoot
+and oscillate.  The 22 nF capacitors and the 10k resistor next to the op-amp shape its response to prevent
+this.
 
 %entry conv-boost Boost Converter
 This is a <a href="http://en.wikipedia.org/wiki/Boost_converter">boost converter</a>, which
@@ -3531,6 +4055,48 @@ flows through the diode to the output, and the capacitor is recharged.
 The output voltage is approximately equal to D/(1 &minus; D) times the input voltage, where D is the duty
 cycle.  Use the "Duty Cycle" slider to change it.  The scopes show the MOSFET's gate voltage, the output, and the
 current in the middle inductor.
+
+%appsize 900 500
+%entry conv-flyback Flyback Converter with Feedback
+This is a <a href="http://en.wikipedia.org/wiki/Flyback_converter">flyback converter</a>, which converts 20 V
+to 5 V.  There is no electrical connection between the input and the output, which is important for safety in
+a power supply that runs from the wall outlet.
+<p>
+When the MOSFET is on, current builds up in the transformer's primary (on the left).  The diode on the right
+blocks any current in the secondary, so the energy is stored in the transformer's magnetic field.  When the
+MOSFET turns off, the primary current stops, and the energy comes out through the secondary and the diode to
+charge the output capacitor.  The scope shows the two currents taking turns.  The secondary has half as many
+turns as the primary, so its peak current is about twice as large, 4.8 A instead of 2.4 A.
+<p>
+The feedback is sent back through an <a href="http://en.wikipedia.org/wiki/Opto-isolator">optocoupler</a>,
+which uses light, so that the two sides stay isolated.  When the output is high enough for current to flow
+through the 4.3 V zener and the optocoupler's LED, the phototransistor pulls down the voltage at the
+comparator.  The comparator compares this to a sawtooth, so the MOSFET is on for a shorter part of each cycle.
+As the input goes from 12 V to 37 V, the output stays between 4.86 V and 5.01 V.
+<p>
+Not all of the primary's magnetic field is linked to the secondary, so the primary has some energy that can't
+get out that way.  The <a href="http://en.wikipedia.org/wiki/Snubber">snubber</a> at upper left absorbs it, so
+that it doesn't cause a large voltage spike across the MOSFET.
+
+%appsize 900 550
+%entry inverter-sine Sine-Wave Inverter
+This <a href="http://en.wikipedia.org/wiki/Power_inverter">inverter</a> converts 200 V DC to a 60 Hz sine
+wave.  The load gets 119 V RMS, about the same as a North American wall outlet.
+<p>
+The four MOSFETs form an <a href="e-h-bridge.html">H-bridge</a>, which can connect the output either way
+around, to get +200 V or &minus;200 V.  Switching between them 60 times a second would give a square wave.
+Instead, the comparators at left compare the sine wave to a 1500 Hz triangle wave.  When the sine wave is
+high, the bridge spends most of its time at +200 V, and when it is low, it spends most of its time at
+&minus;200 V.  So the average follows the sine wave.  This is <a
+href="http://en.wikipedia.org/wiki/Pulse-width_modulation">pulse-width modulation</a>, as in a <a
+href="e-classd.html">class-D amplifier</a>.
+<p>
+The inductor and capacitor form a <a href="e-filt-lopass-l.html">low-pass filter</a>, which removes the 1500
+Hz switching and leaves the 60 Hz.
+<p>
+The sine wave's amplitude is 85% of the triangle wave's, so the output has a peak of about 85% of 200 V, or
+170 V.  Use the sliders to change the amplitude, frequency, and load.  The MOSFETs are always fully on or
+fully off, so they waste little power.
 
 %endgroup
 
@@ -3625,6 +4191,172 @@ input frequency.  A counter that divides by some other number could be used to m
 that number.
 <p>
 Use the "Frequency" slider to change the input frequency.  The scope shows the input at the top and the output below it.
+
+%appsize 800 500
+%entry fm-mod FM Modulator
+This circuit generates an <a href="http://en.wikipedia.org/wiki/Frequency_modulation">FM</a> signal, where the
+audio changes the frequency instead of the amplitude.
+<p>
+The chip is a voltage-controlled oscillator (VCO).  The two bias resistors hold its input at about 2.75 V,
+which makes it oscillate at about 19.8 kHz.  The audio is added to this through the capacitor, moving the
+voltage up and down by as much as 1 V.  This moves the frequency up and down by about 3.4 kHz.
+<p>
+The VCO's output is a square wave.  The low-pass filter at lower right removes the harmonics, leaving
+something close to a sine wave.
+<p>
+The scope at the right shows the spectrum of the output.  It is not a single line; there are many <a
+href="http://en.wikipedia.org/wiki/Sideband">sidebands</a>, spaced apart by the audio frequency.  Turn down
+the audio level and the spectrum gets narrower.  With no audio, there would be just one line, the carrier.
+<p>
+The carrier frequency depends on the resistors and capacitor connected to the VCO, so it isn't very accurate.
+The <a href="e-fm-mod-pll.html">next example</a> fixes this.  The <a href="e-fm-demod.html">FM demodulator</a>
+shows how to get the audio back.
+
+%appsize 900 600
+%entry fm-mod-pll FM Modulator with Drift Correction
+This is an <a href="e-fm-mod.html">FM modulator</a> that uses a <a href="e-pll2.html">phase-locked loop</a> to
+keep the carrier at exactly the right frequency.  The carrier is always ten times the reference frequency, or
+20 kHz.
+<p>
+The VCO's output is divided by ten, and the <a href="e-phasecomp.html">phase detector</a> compares the result
+to a 2 kHz reference.  If the VCO is too slow, the phase detector raises the voltage on the loop filter
+capacitor, and if it is too fast, it lowers it.
+<p>
+The audio is connected in series with the loop filter, so it is added to the VCO's control voltage.  The loop
+would try to correct these changes in frequency too, but the 560k resistor and the capacitor make the loop
+very slow, much slower than the audio.  So the audio gets through, while the average frequency stays at 20
+kHz.
+<p>
+Move the "VCO Drift" slider, which changes one of the resistors that sets the VCO's frequency.  The voltage on
+the loop filter capacitor slowly changes to make up for it, going to about 2.3 V at one end of the slider and
+3.2 V at the other, and the frequency returns to 20 kHz.
+
+%appsize 800 550
+%entry fm-demod FM Demodulator
+This circuit recovers the audio from an <a href="http://en.wikipedia.org/wiki/Frequency_modulation">FM</a>
+signal, using a <a href="e-pll.html">phase-locked loop</a>.  The input is a 20 kHz carrier, whose frequency is
+moved up and down by 4 kHz by a 500 Hz sine wave.
+<p>
+The first op-amp is a <a href="http://en.wikipedia.org/wiki/Limiter">limiter</a>, which converts the input to
+a square wave.  This removes any changes in the amplitude, which only add noise to an FM signal.
+<p>
+The <a href="e-xorphasedet.html">XOR phase detector</a> compares the input to the output of the
+voltage-controlled oscillator (VCO), and the result is filtered to control the VCO.  This makes the VCO follow
+the input as its frequency goes up and down.  The voltage needed to do this goes up and down along with the
+frequency, so this voltage is the original audio signal.  No other circuitry is needed to convert frequency to
+voltage.
+<p>
+The output filter removes most of what is left of the 20 kHz carrier.  Use the sliders to change the frequency
+of the audio, or the deviation, which acts as a volume control.
+
+%appsize 1000 600
+%entry tone-decoder Two-Tone Decoder
+This circuit detects two different tones.  The left LED lights up when the input is near 1000 Hz, and the
+right one lights up when it is near 1340 Hz.  Use the slider to change the frequency.
+<p>
+Each half is a <a href="e-pll.html">phase-locked loop</a>, with a voltage-controlled oscillator running at
+four times the frequency to be detected.  Two flip-flops divide this by four.  If the input is close enough to
+the right frequency, the loop locks, so the divided signal has the same frequency as the input.
+<p>
+The divider has two outputs, which are a quarter cycle apart.  When an <a href="e-xorphasedet.html">XOR phase
+detector</a> is locked near the center of its range, its two inputs are a quarter of a cycle apart.  This
+means that the divider's other output is lined up with the input (or is exactly opposite).  The second XOR
+gate, the lock detector, compares these two, so when the loop is locked, its output is nearly constant.  When
+the loop isn't locked, its output keeps changing, and the average is about 2.5 V.
+<p>
+The output of the lock detector is filtered, and a comparator turns on the LED if it is above 3.3 V.  The left
+side responds to tones from roughly 900 to 1050 Hz, and the right side from 1200 to 1350 Hz.
+
+%endgroup
+
+%group Audio
+%appsize 740 550
+%entry adsr Envelope Generator (ADSR)
+This circuit generates an <a href="http://en.wikipedia.org/wiki/Envelope_(music)">envelope</a> for a
+synthesizer, which controls how the volume of a note changes with time.  It has four parts, called attack,
+decay, sustain, and release (ADSR).
+<p>
+The gate signal goes high when a key is pressed.  In the attack phase, the top switch is closed, and the
+capacitor charges toward 10 V through the attack resistor.  When it gets to 5 V, the comparator sets the
+flip-flop.  This opens the top switch and closes the middle one, starting the decay phase, and the capacitor
+discharges to the sustain level, 3 V.  It stays there until the key is released.  Then the bottom switch
+closes, and the capacitor discharges toward ground.
+<p>
+The charging voltage is 10 V instead of 5 V so that the attack will always reach its peak.  A capacitor
+charging toward 5 V would get closer and closer without quite getting there.
+<p>
+Use the sliders to change the three resistors and the sustain voltage.  The output could be used to control
+the gain of a <a href="e-ota-vca.html">voltage-controlled amplifier</a>, or the cutoff frequency of a <a
+href="e-moog-ladder.html">filter</a>.
+
+%appsize 900 600
+%entry moog-ladder Moog Ladder Filter
+This is the <a href="http://en.wikipedia.org/wiki/Moog_synthesizer">Moog</a> ladder filter, a <a
+href="http://en.wikipedia.org/wiki/Voltage-controlled_filter">voltage-controlled</a> low-pass filter used in
+synthesizers.  The input is a 110 Hz sawtooth wave.
+<p>
+The input goes to the <a href="e-trans-diffamp.html">differential pair</a> at the bottom, which divides the
+current from the transistor below it between the two sides of the ladder.  The signal is the difference
+between the two sides.  It passes up through four stages, each with two transistors and a capacitor between
+their emitters.  The resistance looking into the emitter of a transistor is inversely proportional to its
+current, so each stage acts as an <a href="e-filt-lopass.html">RC low-pass filter</a> whose resistance depends
+on the current.
+<p>
+The "Cutoff" slider changes the total current, which changes the cutoff frequency of all four stages at once.
+With four stages, frequencies well above the cutoff are reduced by 24 dB per octave.
+<p>
+The op-amp amplifies the output, and some of it is fed back to the other side of the differential pair.  At
+the cutoff frequency, the four stages together shift the phase by 180&deg;, so the feedback reinforces the
+signal there, creating a peak.  Lower frequencies are reduced.  Use the "Resonance" slider to change the
+amount of feedback.  Near the top of its range, the filter oscillates on its own, at about 1200 Hz with the
+initial cutoff setting.
+<p>
+Click "Play Audio" to listen to the output.
+
+%appsize 800 500
+%entry fuzz Diode-Clipping Fuzz
+This is a guitar <a href="http://en.wikipedia.org/wiki/Distortion_(music)">distortion</a> effect, which adds
+harmonics to a sound by clipping it.  The input is a 220 Hz sine wave.
+<p>
+The op-amp is a <a href="e-amp-noninvert.html">noninverting amplifier</a> with a gain of about 500 to start
+with.  The 0.1 V input would become 50 V, but the op-amp can only go to 9 V, so the output is nearly a square
+wave already.  Then the two diodes clip it again, to about 0.5 V in either direction.  The gain depends on the
+frequency, because of the 1 &micro;F capacitor; at DC the gain is only 1, so any offset isn't amplified.
+<p>
+The "Drive" slider changes the gain.  At its lowest setting, the gain is 2, and the signal is too small to
+turn on the diodes very much, so the output is close to a sine wave.
+<p>
+The spectrum at the right shows the harmonics.  Since the positive and negative halves are clipped the same
+way, they are nearly all odd multiples of 220 Hz.  The "Tone" slider adjusts a <a
+href="e-filt-lopass.html">low-pass filter</a> that reduces the higher ones, for a softer sound.  Click "Play
+Audio" to listen to it.
+
+%appsize 1000 600
+%entry bbd Bucket Brigade Delay
+This circuit delays an analog signal without converting it to digital.  It is called a <a
+href="http://en.wikipedia.org/wiki/Bucket-brigade_device">bucket brigade</a> because the signal is passed along
+a row of capacitors, like people in a line passing buckets of water.  It was used for <a
+href="http://en.wikipedia.org/wiki/Delay_(audio_effect)">echo</a> and chorus effects.  The input is a 250 Hz
+sawtooth wave.
+<p>
+The first MOSFET and capacitor <a href="e-samplenhold.html">sample</a> the input when clock 1 is high.  After
+that, there is a MOSFET between each capacitor and the next.  The gates are connected to two clocks that take
+turns, so that every other MOSFET is on.
+<p>
+Each capacitor after the first is connected to the gate of the MOSFET before it.  When that clock goes high, it
+raises the voltage on the capacitor, and turns on the MOSFET, so current flows back into the previous
+capacitor.  This stops when the previous capacitor gets to 8.5 V, which is the threshold voltage below the
+clock's 10 V.  A capacitor that started out at a lower voltage needs more charge to get there, and all of it
+comes from the next capacitor.  So the next capacitor ends up with the same shortage of charge that the
+previous one had, and the signal has moved over by one stage.
+<p>
+The last two capacitors are connected to <a href="e-mosfollower.html">source followers</a>, which take turns
+driving the output, so that there is a signal during both halves of the clock.  The <a
+href="e-filt-lopass.html">filter</a> smooths out the switching.
+<p>
+There are 26 capacitors, and the signal moves by one every half clock cycle, so the delay is 13 cycles, or
+about 1.3 ms with a 10 kHz clock.  Use the "Clock Frequency" slider to change it.  A slower clock gives a longer
+delay, but the input is sampled less often, so the steps in the output are easier to see.
 
 %endgroup
 
@@ -3732,6 +4464,24 @@ This shows a low-pass filter made out of a series of transmission lines of varyi
 lengths and impedances.  The input
 source sweeps through a range of frequencies to show the response.  High frequencies
 are cut off above 4 Ghz or so.
+
+%appsize 800 500
+%entry wilkinson Wilkinson Divider
+A <a href="http://en.wikipedia.org/wiki/Wilkinson_power_divider">Wilkinson divider</a> splits a radio signal
+equally between two loads, and keeps each load from affecting the other one.
+<p>
+Each load is connected through a <a href="e-tl.html">transmission line</a> that is a quarter of a wavelength
+long at 50 MHz.  A quarter-wave line changes the impedance of the load.  With an impedance of 70.7 &Omega;, it
+makes a 50 &Omega; load look like 100 &Omega;.  The two of these in parallel look like 50 &Omega;, so the
+source is matched, and it delivers as much power as it can.
+<p>
+When the two loads are the same, they have the same voltage, so there is no voltage across the 100 &Omega;
+resistor, and it wastes no power.
+<p>
+Now use the slider to change the resistance of load 2.  The voltage of load 1 doesn't change at all.  Some of
+the power is reflected from load 2, and it can reach load 1 in two ways, either through the resistor, or by
+going back through both lines.  The lines together are half a wavelength long, which inverts the signal, so
+the two cancel out.  This only works perfectly at 50 MHz.
 
 %appsize 800 300
 %entry tllight Light Switch
@@ -4035,6 +4785,24 @@ of the slider, it fires at 19.3 V, 75&deg; into the cycle.  Since the gate curre
 delay firing past the peak of the sine wave (90&deg;); if the resistance were any higher, the gate current would never reach
 10 mA, and the SCR wouldn't fire at all.  To get a longer delay, the gate can be driven from an RC network, which shifts its phase.
 
+%appsize 640 550
+%entry scr-crowbar Crowbar Overvoltage Protection
+This circuit protects a load if the supply voltage gets too high.  It is called a <a
+href="http://en.wikipedia.org/wiki/Crowbar_(circuit)">crowbar</a> because it shorts out the supply, as if you
+had dropped a crowbar across it.
+<p>
+Normally the zener diode doesn't conduct, and the <a href="e-scr.html">SCR</a> is off.  Use the slider to
+raise the supply voltage above about 6.2 V.  Then enough current flows through the zener and into the SCR's
+gate to turn it on.
+<p>
+Once it is on, the SCR stays on, and it has only about 1 V across it, so the load is protected right away.
+The current is limited only by the 0.5 &Omega; resistance of the supply, so it goes up to about 9 A.  This
+blows the fuse in less than a tenth of a second, and disconnects everything.
+<p>
+An SCR is used because it latches.  If a transistor were used, it would turn off as soon as the voltage
+dropped, and the fuse wouldn't blow.  Click "Reset" to replace the fuse, after turning the supply voltage back
+down.
+
 %endgroup
 
 %group Spark Gaps
@@ -4249,6 +5017,54 @@ in less than 1 ms.  The frequency is 11.9 Hz.
 
 %endgroup
 
+%group Motors
+%appsize 740 550
+%entry h-bridge H-Bridge Motor Driver
+An <a href="http://en.wikipedia.org/wiki/H-bridge">H-bridge</a> can run a motor in either direction from a
+single supply.  Click the switch to change it.
+<p>
+There are two MOSFETs on each side of the motor, one connecting it to the 5 V supply, and one to ground.  To
+go forward, the upper left and lower right MOSFETs are turned on, so the current flows through the motor from
+left to right.  To go in reverse, the other two are turned on, and the current flows from right to left.  When
+the switch is off, none of them are on.
+<p>
+The upper MOSFETs are p-channel, so they turn on when their gates are low.  That is why they are driven
+through inverters.  The two MOSFETs on the same side should never be on at the same time, since that would
+short out the supply.
+<p>
+The motor's coils have inductance, so its current can't stop immediately.  When the MOSFETs turn off, the
+diodes give the current somewhere to go, to prevent <a href="e-inductkick.html">inductive kickback</a>.
+<p>
+When the motor starts, it draws about 2 A.  As it speeds up, it generates a voltage of its own (<a
+href="http://en.wikipedia.org/wiki/Counter-electromotive_force">back EMF</a>) that opposes the supply, and the
+current goes down to about 0.26 A.
+
+%appsize 900 600
+%entry star-delta Star-Delta Motor Starter
+This is a <a href="http://en.wikipedia.org/wiki/Motor_soft_starter">reduced-voltage starter</a> for a large
+three-phase motor.  A motor draws much more current when it is starting than when it is running, so this
+circuit starts it with a lower voltage across the coils.
+<p>
+Click the start button.  The main contactor (KM) connects the motor to the supply, and one of its contacts
+keeps the coil energized after the button is released.  At the same time, the star contactor (KY) connects the
+far ends of the three coils together, in a <a href="e-3phasewye.html">wye (star)</a> arrangement.  After 0.7
+seconds, the timer (KT) switches KY off, and turns on the delta contactor (KD), which connects each coil
+directly between two of the phases.
+<p>
+In delta, each coil gets the full voltage between phases, which is 1.73 times as much as in star.  The current
+in each coil is also 1.73 times as large, and each supply wire feeds two coils, so the line current is three
+times as large for a motor at the same speed.  Here, the line current has a peak of about 210 A when starting
+in star.  If the motor were started in delta, the peak would be over 500 A.
+<p>
+The torque is also reduced to a third in star, so the motor only gets up to about 450 RPM before the
+changeover, and there is another surge of current when it switches to delta.  Then it speeds up to about 1200
+RPM.
+<p>
+KY and KD each have a contact in series with the other one's coil, so they can't both be on.  That would short
+out the supply.  Click the stop button to turn everything off.
+
+%endgroup
+
 %group Misc Devices
 %entry triacdimmer DIAC/TRIAC Dimmer
 This is a <a href="http://en.wikipedia.org/wiki/Dimmer">light dimmer</a>, like the ones in wall switches, controlling a 100 W,
@@ -4286,6 +5102,26 @@ is too small to keep the UJT on, so it turns off and the capacitor charges again
 RC &times; ln((10&minus;1.74)/(10&minus;5.96)) = 0.72 ms, which is almost the whole period of 0.723 ms (1.38 kHz), since the discharge
 takes only about a microsecond.  Each discharge makes a short 2.3 V pulse across the 47 &Omega; resistor.  Pulses like this are often
 used to trigger <a href="e-scr.html">SCRs</a> and TRIACs.  The scopes show the capacitor voltage and the emitter current.
+
+%appsize 740 550
+%entry thermostat Thermostat
+This circuit turns on a heater when the temperature gets too low.  The <a
+href="http://en.wikipedia.org/wiki/Thermistor">thermistor</a> at upper left has a resistance of 10k at
+25&deg;C, and its resistance goes down as it gets warmer.  It forms a <a href="e-voltdivide.html">voltage
+divider</a> with a 10k resistor, so the voltage at the op-amp's inverting input rises with temperature.
+<p>
+The op-amp is used as a comparator.  When the thermistor voltage is lower than the voltage from the "Set
+Temperature" potentiometer, the op-amp's output goes high and switches on the MOSFET, which drives the heater
+(the 24 &Omega; resistor) and the LED.
+<p>
+The 470k resistor provides positive feedback, as in a <a href="e-amp-schmitt.html">Schmitt trigger</a>.  When
+the heater is on, it raises the switching threshold to 6.11 V, and when the heater is off, it lowers the
+threshold to 5.89 V.  So with the potentiometer in the middle, the heater comes on at about 24.2&deg;C and
+goes off at about 25.8&deg;C.  Without this <a href="http://en.wikipedia.org/wiki/Hysteresis">hysteresis</a>,
+the heater would switch on and off rapidly when the temperature was near the setting.
+<p>
+The heater in this simulation doesn't affect the thermistor.  Use the "Temperature" slider to change the
+temperature.
 
 %endgroup
 
