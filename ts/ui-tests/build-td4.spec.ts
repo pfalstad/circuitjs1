@@ -11,12 +11,13 @@ type Pt = [number, number];
 
 // a part: the tool to draw it with (a shortcut key, or one of the menu items in `tools`),
 // where to drag it from and to, and what to do to it after: type its text (a label's name,
-// say) into its properties, set other properties, mirror it, or click it (to turn on a
+// say) into its properties, set other properties, flip it, or click it (to turn on a
 // logic input).  `route` is the path a routed wire takes.  A routed wire finds its own way
 // around what's already there, but it can be dragged to go through a point (`via`) instead.
+type Flip = "Mirror X" | "Mirror Y" | "Rotate CCW";
 interface Part {
     tool: string; from: Pt; to: Pt;
-    text?: string; props?: Props; then?: "Mirror X" | "Mirror Y" | "click";
+    text?: string; props?: Props; then?: Flip[] | "click";
     route?: string; via?: Pt;
 }
 // properties to set: dropdowns, checkboxes, text fields and multi-line text fields, by label
@@ -33,7 +34,7 @@ const tools: Record<string, string[]> = {
     counter:  [chips, "Add Counter w/ Load (9316)"],
     mux:      [chips, "Add Multiplexer"],
     adder:    [chips, "Add Adder"],
-    splitter: [chips, "Add Bus Splitter"],
+    splitter: [chips, "Add Compact Bus Splitter"],
     dff:      [chips, "Add D Flip-Flop"],
     rom:      [chips, "Add ROM"],
     clock:    ["Inputs and Sources", "Add Clock"],
@@ -44,7 +45,7 @@ const toolType: Record<string, string> = {
     w: "WireElm", "Shift+W": "RoutedWireElm", b: "LabeledNodeElm", r: "ResistorElm", l: "LEDElm",
     g: "GroundElm", i: "LogicInputElm", "Shift+V": "RailElm", t: "TextElm", "1": "InverterElm",
     or: "OrGateElm", nand: "NandGateElm", busInput: "BusLogicInputElm", counter: "Counter2Elm",
-    mux: "MultiplexerElm", adder: "FullAdderElm", splitter: "BusSplitterElm", dff: "DFlipFlopElm",
+    mux: "MultiplexerElm", adder: "FullAdderElm", splitter: "CompactBusSplitterElm", dff: "DFlipFlopElm",
     rom: "ROMElm", clock: "ClockElm", insDisp: "InstructionDisplayElm", decoder: "SubcircuitElm",
 };
 
@@ -112,7 +113,7 @@ const cpu: Part[] = [
     text([528, 864], "PC"),
     text([624, 720], "Out"),
     text([1312, 720], "Command Decoder"),
-    text([288, 624], "In"),
+    text([304, 624], "In"),
     text([1168, 976], "Current Instruction"),
     // the A, B, output and PC registers (counters with load inputs)
     { tool: "counter", from: [496, 288], to: [528, 288], props: busOrder },
@@ -156,15 +157,13 @@ const cpu: Part[] = [
     w([880, 320], [928, 320]),
     rw("1024,384;1040,384;1040,224;448,224;448,320", showBus, [448, 224]),
     { tool: "busInput", from: [752, 416], to: [752, 496] },
-    { tool: "splitter", from: [256, 672], to: [288, 672], then: "Mirror X" },
-    { tool: "splitter", from: [688, 1056], to: [720, 1056], then: "Mirror Y" },
     // the output LEDs
-    { tool: "r", from: [784, 1056], to: [880, 1056] },
-    { tool: "r", from: [784, 1088], to: [880, 1088] },
-    { tool: "r", from: [784, 1120], to: [880, 1120] },
-    { tool: "r", from: [784, 1152], to: [880, 1152] },
-    { tool: "l", from: [880, 1152], to: [880, 1216] },
-    signalGround([880, 1216]),
+    { tool: "r", from: [720, 1056], to: [816, 1056] },
+    { tool: "r", from: [720, 1088], to: [816, 1088] },
+    { tool: "r", from: [720, 1120], to: [816, 1120] },
+    { tool: "r", from: [720, 1152], to: [816, 1152] },
+    { tool: "l", from: [816, 1152], to: [816, 1216] },
+    signalGround([816, 1216]),
     signalGround([928, 384]),
     signalGround([592, 384], 32),
     signalGround([496, 384], 32),
@@ -172,36 +171,37 @@ const cpu: Part[] = [
     signalGround([592, 592], 32),
     signalGround([496, 800], 32),
     signalGround([592, 800], 32),
+    signalGround([848, 1216]),
+    { tool: "l", from: [848, 1152], to: [848, 1216] },
+    signalGround([880, 1216]),
+    { tool: "l", from: [880, 1152], to: [880, 1216] },
     signalGround([912, 1216]),
     { tool: "l", from: [912, 1152], to: [912, 1216] },
-    signalGround([944, 1216]),
-    { tool: "l", from: [944, 1152], to: [944, 1216] },
-    signalGround([976, 1216]),
-    { tool: "l", from: [976, 1152], to: [976, 1216] },
-    rw("880,1120;912,1120;912,1152"),
-    rw("880,1088;944,1088;944,1152"),
-    rw("880,1056;976,1056;976,1152"),
+    rw("816,1120;848,1120;848,1152"),
+    rw("816,1088;880,1088;880,1152"),
+    rw("816,1056;912,1056;912,1152"),
     // (the point it's dragged through stays on its path, even though it's not a corner)
+    // (the output splitter goes in before the wire to it, since it would split the wire: its bus
+    // is in the wire's way until it's mirrored)
+    { tool: "splitter", from: [688, 1056], to: [704, 1056], then: ["Mirror Y"] },
     rw("592,736;688,736;688,800;688,1152", undefined, [688, 800]),
-    { tool: "splitter", from: [960, 752], to: [1024, 752], props: { fields: { "# of Outputs": "8" } } },
-    { tool: "splitter", from: [1056, 880], to: [1088, 880], then: "Mirror X" },
-    rw("928,352;896,352;896,720;1152,720;1152,880", showBus),
+    rw("928,352;880,352;880,752", showBus),
     // the command decoder
     { tool: "decoder", from: [1312, 768], to: [1328, 784] },
-    rw("1056,848;1296,848;1296,768;1312,768"),
-    rw("1056,784;1312,784;1312,800"),
-    rw("1056,752;1072,752;1072,832;1312,832"),
+    rw("1040,848;1296,848;1296,768;1312,768", undefined, [1296, 848]),
+    rw("1040,784;1312,784;1312,800"),
+    rw("1040,752;1072,752;1072,832;1312,832", undefined, [1072, 832]),
     label([1472, 768], [1520, 768], "/LOAD0"),
     label([1472, 800], [1520, 800], "/LOAD1"),
     label([1472, 832], [1520, 832], "/LOAD2"),
     label([1472, 864], [1520, 864], "/LOAD3"),
     label([1472, 896], [1520, 896], "SEL_A"),
-    rw("848,480;1088,480;1088,816;1056,816"),
+    rw("848,480;1056,480;1056,816;1040,816", undefined, [1056, 816]),
     // the input switches
-    { tool: "i", from: [256, 672], to: [224, 672] },
-    { tool: "i", from: [256, 704], to: [224, 704] },
-    { tool: "i", from: [256, 736], to: [224, 736] },
-    { tool: "i", from: [256, 768], to: [224, 768], then: "click" },
+    { tool: "i", from: [320, 672], to: [288, 672] },
+    { tool: "i", from: [320, 704], to: [288, 704] },
+    { tool: "i", from: [320, 736], to: [288, 736] },
+    { tool: "i", from: [320, 768], to: [288, 768] },
     rw("752,384;704,384;704,672;352,672", undefined, [704, 672]),
     // the carry flag
     { tool: "dff", from: [1184, 320], to: [1232, 320],
@@ -218,17 +218,24 @@ const cpu: Part[] = [
     w([656, 928], [800, 928]),
     { tool: "Shift+V", from: [496, 992], to: [464, 992] },
     { tool: "Shift+V", from: [592, 992], to: [624, 992] },
-    w([896, 928], [896, 752]),
-    w([896, 752], [960, 752]),
     // the instruction display, and the ROM with the program
-    rw("896,928;896,1024;1200,1024", { checks: { "Show Bus Value (Hex)": true } }),
-    { tool: "insDisp", from: [1200, 1024], to: [1264, 1024],
-      props: { fields: { "Bus Width": "8" }, areas: { "Lookup Table": instructions } } },
+    { tool: "insDisp", from: [1168, 1024], to: [1264, 1024],
+      props: { fields: { "Bus Width": "8", Size: "25" }, areas: { "Lookup Table": instructions } } },
     w([384, 352], [432, 352]),
     { tool: "rom", from: [800, 896], to: [832, 896],
       props: { choices: { "Bit Order": "Bus" }, fields: { "# of Data Bits": "8" },
                checks: { "Hex Display": true }, areas: { Contents: romContents } } },
+    rw("896,928;896,1024;1168,1024", { checks: { "Show Bus Value (Hex)": true } }, [896, 1024]),
     { tool: "i", from: [800, 896], to: [768, 896] },
+    // the other splitters, for the inputs, and the instruction (into its two halves, and
+    // then the operation into its bits)
+    { tool: "splitter", from: [320, 672], to: [352, 672], then: ["Mirror X"] },
+    { tool: "splitter", from: [848, 784], to: [880, 784], then: ["Rotate CCW", "Mirror X"],
+      props: { fields: { "# of Outputs": "2", "# of Bits Per Output": "4" } } },
+    w([992, 752], [1008, 752]),
+    { tool: "splitter", from: [1008, 752], to: [1024, 752] },
+    rw("896,928;912,928;912,784"),
+    w([912, 752], [992, 752]),
 ];
 
 // a dump of a circuit, as a sorted list of its elements (and its subcircuit models' elements),
@@ -309,11 +316,12 @@ test("build the TD4 CPU from scratch, and it runs its program", async ({ sim, pa
             await sim.click(...p.to);    // (a logic input's switch is the box at its end)
             return;
         }
-        if (p.then != null) {
+        for (const flip of p.then ?? []) {
             await sim.clickElm(...at, { type, button: "right" });
-            await page.locator(".elmContextMenu:visible").getByText(p.then, { exact: true }).click();
-            return;
+            await page.locator(".elmContextMenu:visible").getByText(flip, { exact: true }).click();
         }
+        if (p.text == null && p.props == null)
+            return;
         if (p.route != null) {
             // (a routed wire's middle may not be on it, if it bends: click its first segment)
             const [a, b] = p.route.split(";").map(q => q.split(",").map(Number));
