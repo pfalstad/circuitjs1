@@ -14,8 +14,8 @@ with open("ignorelist.txt") as stream:
 tsdir = "../ts"
 # files with no user-visible strings (netlist/schematic exporters, build config)
 skipfiles = ["KicadExporter.ts", "KicadSymbols.ts", "SpiceExporter.ts", "vite.config.ts", "playwright.config.ts",
-             "vitest.config.ts", "main.ts"]
-files = sorted(fn for fn in os.listdir(tsdir)
+             "vitest.config.ts", "main.ts", "mobile-main.ts", "startup.ts"]
+files = sorted(fn for fn in os.listdir(tsdir) + ["mobile/" + fn for fn in os.listdir(tsdir + "/mobile")]
                if fn.endswith(".ts") and not fn.endswith(".test.ts") and not fn.endswith(".d.ts")
                and fn not in skipfiles)
 
@@ -136,6 +136,13 @@ for fn in files:
       str = m.group(1)[1:-1]
       if "\\" not in str and re.search('[a-zA-Z]', str) and str not in ignorelist:
         output.append(str)
+
+    # mobile/ always translates explicitly, except for this list in Palette.ts
+    if fn.startswith("mobile/"):
+      m = re.match(r'\s*\["\w+Elm", "([^"]*)"', line)
+      if m and m.group(1) not in ignorelist:
+        output.append(m.group(1))
+      continue
 
     # command palette entries: only the label (2nd arg) and category (3rd arg) are shown
     if re.search(r"CommandPaletteRegistry\.add\w*\(", line):

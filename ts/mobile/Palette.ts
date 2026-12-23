@@ -24,23 +24,24 @@ import { capitalize } from "./capitalize";
 
 // the common elements: class name, name (for Locale.LS()), and the name of the Toolbar
 // icon field to draw it with (or a short text when the toolbar has no icon for it)
+// (in lower case where there is such a name: "Capacitor", say, is the title of a circuit)
 const COMMON: [string, string, string][] = [
     ["ResistorElm", "resistor", "resistorIcon"],
-    ["CapacitorElm", "Capacitor", "capacitorIcon"],
-    ["InductorElm", "Inductor", "inductIcon"],
+    ["CapacitorElm", "capacitor", "capacitorIcon"],
+    ["InductorElm", "inductor", "inductIcon"],
     ["DCVoltageElm", "DC source", "voltage2Icon"],
     ["ACVoltageElm", "A/C source", "acSrcIcon"],
     ["GroundElm", "ground", "groundIcon"],
     ["RailElm", "Rail (+V)", "railIcon"],
-    ["DiodeElm", "Diode", "diodeIcon"],
+    ["DiodeElm", "diode", "diodeIcon"],
     ["LEDElm", "LED", "text:LED"],
     ["NTransistorElm", "NPN", "transistorIcon"],
     ["PTransistorElm", "PNP", "pnpTransistorIcon"],
     ["NMosfetElm", "n-MOSFET", "fetIcon"],
-    ["OpAmpElm", "Op-Amp", "opAmpBotIcon"],
+    ["OpAmpElm", "op-amp", "opAmpBotIcon"],
     ["SwitchElm", "Switch", "switchIcon"],
     ["PushSwitchElm", "push switch (SPST)", "text:⏺"],
-    ["PotElm", "Potentiometer", "text:POT"],
+    ["PotElm", "potentiometer", "text:POT"],
     ["LampElm", "lamp", "text:💡"],
     ["ProbeElm", "voltmeter", "text:V"],
     ["AmmeterElm", "Ammeter", "text:A"],

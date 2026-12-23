@@ -190,7 +190,10 @@ body.mBody input, body.mBody textarea, body.mBody select {
 
 .mBarLabel {
     font-size: 11px;
-    white-space: nowrap;
+    line-height: 1.1;
+    max-width: 100%;
+    text-align: center;
+    overflow-wrap: anywhere;
 }
 
 .mBarBtn.mPrimary {
@@ -585,6 +588,8 @@ body.mBody input, body.mBody textarea, body.mBody select {
 }
 
 .mTileLabel {
+    max-width: 100%;
+    overflow-wrap: anywhere;
     font-size: 12px;
     line-height: 1.2;
     text-align: center;

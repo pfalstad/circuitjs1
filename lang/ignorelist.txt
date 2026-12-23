@@ -275,3 +275,5 @@ in+
 in-
 unconnected nodes:
 test
+NPN
+PNP
