@@ -149,7 +149,6 @@ peak-detect.txt Peak Detector
 amp-integ.txt Integrator
 amp-dfdx.txt Differentiator (inverting)
 amp-schmitt.txt Schmitt Trigger
-thermostat.txt Thermostat
 nic-r.txt Negative Impedance Converter
 gyrator.txt Gyrator
 capmult.txt Capacitance Multiplier
@@ -234,7 +233,7 @@ delayrc.txt Delayed Buffer
 leadingedge.txt Leading-Edge Detector
 switchfilter.txt Switchable Filter
 soft-power-switch.txt Soft-Latching Power Switch
-bootstrap.txt Bootstrapped High-Side Driver
+bootstrap.txt Half Bridge with Bootstrap
 voltinvert.txt Voltage Inverter
 invertamp.txt Inverter Amplifier
 inv-osc.txt Inverter Oscillator
@@ -298,9 +297,9 @@ cmosmsff.txt CMOS Master-Slave Flip-Flop
 eclnor.txt ECL NOR/OR
 -
 +Ternary
+3-invert.txt Complement (F210)
 3-cgand.txt CGAND
 3-cgor.txt CGOR
-3-invert.txt Complement (F210)
 3-f211.txt F211
 3-f220.txt F220
 3-f221.txt F221
@@ -523,6 +522,7 @@ triacdimmer.txt DIAC/TRIAC Dimmer
 ujtosc.txt Unijunction Oscillator
 latchingrelay.txt Latching Relay
 gyratorelm.txt Gyrator
+thermostat.txt Thermostat
 -
 +2-D Scope
 lissa.txt Lissajous Figures

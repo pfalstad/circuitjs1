@@ -1,7 +1,7 @@
 <cir f="1" ts="5e-6" ic="20" cb="50" pb="50" vr="12" mts="5e-11">
   <mm nm="power" f="0" vt="1.5" be="2" sb="1" dsy="0" bd="1" bt="0" sbd="1"/>
   <R x="160 64 160 32" f="0" wf="0" maxv="12"/>
-  <ThermistorNTC x="160 64 160 160" f="0" r25="10000" r50="3605" mnt="15" mxt="35" ps="0.25" st="Temperature"/>
+  <ThermistorNTC x="160 64 160 160" f="0" r25="10000" r50="3605" mnt="20" mxt="30" ps="0.25" st="Temperature"/>
   <r x="160 160 160 256" f="0" r="10000"/>
   <g x="160 256 160 272" f="0"/>
   <w x="160 160 208 160" f="0"/>
