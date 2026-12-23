@@ -98,6 +98,7 @@ export class ThermistorNTCElm extends CircuitElm {
         this.slider.addChangeHandler(() => {
             CircuitElm.app.analyzeFlag = true;
             this.setPoints();
+            CircuitElm.app.repaint();
         });
         CircuitElm.app.addWidgetToVerticalPanel(this.slider.element);
     }
