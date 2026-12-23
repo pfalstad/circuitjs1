@@ -70,6 +70,8 @@ export class CircuitLoader {
     clearCircuit(): void {
 	WireRouter.lastRouter = null;
         this.app.mouse.clearMouseElm();
+        // the element being edited (maybe an inner element of a subcircuit instance) is going away
+        CirSim.editDialog?.closeDialog();
         for (const ce of this.app.elmList) {
             ce.delete();
         }
@@ -93,8 +95,6 @@ export class CircuitLoader {
         this.scopes.clearScopes();
         this.sim.lastIterTime = 0;
         if (this.app.ui.subcircuitStack.length > 0) {
-            // (the editor may be showing an inner element of an instance that's about to be replaced)
-            CirSim.editDialog?.closeDialog();
             this.app.ui.subcircuitStack.length = 0;
             this.app.ui.elmList = this.app.elmList;
             this.app.ui.updateSubcircuitPath();

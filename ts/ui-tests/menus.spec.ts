@@ -6,6 +6,17 @@ test("Edit > Undo from the menu bar", async ({ sim }) => {
     expect(await sim.elements()).toHaveLength(0);
 });
 
+test("New Blank Circuit closes the property editor", async ({ sim }) => {
+    await sim.draw("r", 96, 96, 192, 96);
+    await sim.click(144, 96);
+    if (!await sim.dialog.isVisible())      // (drawing may have opened it already)
+        await sim.click(144, 96);
+    await expect(sim.dialog).toBeVisible();
+    await sim.menu("File", "New Blank Circuit");
+    await expect.poll(async () => (await sim.elements()).length).toBe(0);
+    await expect(sim.dialog).toBeHidden();
+});
+
 test("shortcuts in the Edit menu are right justified", async ({ sim, page }) => {
     await sim.menu("Edit");
     const rights = await page.locator(".menuDropdown:visible .shortcutHint:not(:empty)").evaluateAll(els =>

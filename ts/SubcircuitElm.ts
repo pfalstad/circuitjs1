@@ -465,7 +465,8 @@ export class SubcircuitElm extends CompositeElm {
                 const xmlDes = new CircuitXMLDeserializer(CircuitElm.app);
                 xmlDes.readCircuitFromDoc(this.model.elmDoc);
             }
-            CirSim.editDialog.closeDialog();
+            // (already closed, if the circuit was loaded right away)
+            CirSim.editDialog?.closeDialog();
         }
     }
 
