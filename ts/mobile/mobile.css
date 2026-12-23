@@ -323,12 +323,13 @@ body.mBody input, body.mBody textarea, body.mBody select {
 
 /* ---- lists (circuits, search results, menu) ---- */
 
+/* (!important: over style.css's rule for inputs) */
 .mSearch, .mValue, .mText, .mSelect {
     font-size: 16px;   /* 16px or more keeps iOS Safari from zooming in on focus */
-    color: #fff;
-    background: var(--m-field);
-    border: 1px solid #3a424c;
-    border-radius: 10px;
+    color: #fff !important;
+    background: var(--m-field) !important;
+    border: 1px solid #3a424c !important;
+    border-radius: 10px !important;
     box-sizing: border-box;
     font-family: inherit;
 }
@@ -336,7 +337,7 @@ body.mBody input, body.mBody textarea, body.mBody select {
 .mSearch {
     width: 100%;
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 12px !important;
     margin: 4px 0 8px;
     -webkit-appearance: none;
     appearance: none;
@@ -449,7 +450,7 @@ body.mBody input, body.mBody textarea, body.mBody select {
     flex: none;
     width: 8em;
     min-height: 38px;
-    padding: 0 10px;
+    padding: 0 10px !important;
     text-align: right;
 }
 
@@ -488,14 +489,14 @@ body.mBody input, body.mBody textarea, body.mBody select {
 .mSelect {
     min-height: 40px;
     max-width: 60%;
-    padding: 0 8px;
+    padding: 0 8px !important;
 }
 
 .mText {
     width: 100%;
     min-height: 40px;
     margin-top: 6px;
-    padding: 0 10px;
+    padding: 0 10px !important;
 }
 
 .mCheck {

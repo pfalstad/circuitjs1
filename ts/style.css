@@ -140,9 +140,12 @@ button {
     cursor: pointer;
 }
 
-button:hover:not(:disabled) {
-    background: var(--hover);
-    border-color: var(--border-strong);
+/* (on a touch screen, a button would stay like this after a tap) */
+@media (hover: hover) {
+    button:hover:not(:disabled) {
+        background: var(--hover);
+        border-color: var(--border-strong);
+    }
 }
 
 button:disabled {

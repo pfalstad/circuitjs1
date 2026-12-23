@@ -70,6 +70,11 @@ export class MobileUIManager extends UIManager {
         this.setCanvasSize();
     }
 
+    // the touch UI is always dark, so the dialogs are too
+    setTheme(_theme: string, _store: boolean = true): void {
+        super.setTheme("dark", false);
+    }
+
     setiFrameHeight(): void {}
 
     // the info box isn't shown, so the scopes get the whole width

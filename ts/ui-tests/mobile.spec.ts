@@ -381,3 +381,23 @@ test("the language comes from the same setting and catalogs as the desktop page"
     await open(page, "&lang=pl");
     await expect(page.locator(".mBarBtn").nth(1)).toContainText("Wyśrodkuj");
 });
+
+test("the fields and dialogs are dark, whatever the desktop page's theme is", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.addInitScript(() => localStorage.setItem("uiTheme", "light"));
+    await open(page);
+    const background = (sel: string) => page.locator(sel).first().evaluate(e =>
+        Math.max(...getComputedStyle(e).backgroundColor.match(/\d+/g)!.slice(0, 3).map(Number)));
+    await page.locator(".mTitle").tap();
+    await expect(page.locator(".mSearch")).toBeVisible();
+    expect(await background(".mSearch")).toBeLessThan(80);
+    await page.evaluate(() => {
+        const app = (window as any).__app;
+        app.ui.shell.closeSheet();
+        app.commands.doEdit(app.elmList.find((e: any) => e.constructor.name === "ResistorElm"));
+    });
+    await expect(page.locator(".circuitDialog")).toBeVisible();
+    expect(await background(".circuitDialog")).toBeLessThan(80);
+    // the desktop page's setting is left alone
+    expect(await page.evaluate(() => localStorage.getItem("uiTheme"))).toBe("light");
+});
