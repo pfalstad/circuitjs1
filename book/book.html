@@ -1569,6 +1569,31 @@ acts like an AND gate, without needing an extra part.
 The "Window Width" slider changes the middle resistor, which moves the two limits closer together or farther
 apart.  They stay centered on 2.5 V, because the other two resistors are equal.
 
+%appsize 800 600
+%entry bouncing-ball Bouncing Ball (Analog Computer)
+This is an <a href="http://en.wikipedia.org/wiki/Analog_computer">analog computer</a> that simulates a bouncing
+ball.  The voltages in the circuit follow the same equations as the ball does.  The scope at the left shows the
+ball's path, and the other one shows its height.  Use the "Gravity" slider to change how fast it falls.
+<p>
+The two op-amps at the top are <a href="e-amp-integ.html">integrators</a>.  The first one adds up the
+acceleration over time to get the velocity, and the second one adds up the velocity to get the height.  Since
+an integrator inverts its input, the output of the first one is the velocity with the sign reversed, so it is
+positive when the ball is falling.
+<p>
+The op-amp at the bottom is the floor.  It is an <a href="e-amp-invert.html">inverting amplifier</a> with a gain
+of &minus;10.  When the height is above zero, its output is negative, and the diode blocks it.  When the height
+goes below zero, the diode turns on, and a large current flows into the first integrator in the opposite
+direction from gravity.  This acts like a stiff spring that pushes the ball back up.  The ball goes slightly
+below zero before it stops and comes back.  The farther it goes, the harder it is pushed, so it leaves the
+floor at nearly the same speed that it hit.
+<p>
+The 200k resistor across the first capacitor acts like air resistance, making the velocity decay toward zero.
+Because of this, each bounce is lower than the last one: the ball starts at 5 V, and comes back up to 4.3 V and
+then 3.8 V.  Without the resistor, it would come back to almost 5 V every time.
+<p>
+The "start" signal closes the two switches 40 times a second to begin again.  This sets the velocity to zero
+and the height to 5 V.  A sawtooth wave moves the ball to the right at a steady speed.
+
 %group Chaotic Circuits
 %appsize 640 500
 %entry rossler Rossler
@@ -2584,6 +2609,30 @@ between the output currents is proportional to the product of the two inputs.  T
 output voltage.  The rest of the transistors linearize the inputs, so that the multiplication still works for large
 signals.
 
+%appsize 800 550
+%entry am-receiver Superheterodyne AM Receiver
+This is a <a href="http://en.wikipedia.org/wiki/Superheterodyne_receiver">superheterodyne</a> radio receiver.
+The antenna picks up two AM stations at once, one at 600 kHz, sending a 2 kHz tone, and the other at 900 kHz,
+sending a 5 kHz tone.  The receiver starts out tuned to the first one.  To tune in the other one, set the "Local
+Oscillator" slider to about 1355 kHz.
+<p>
+To select one station, a radio needs a sharp filter, and it is hard to make a sharp filter that can be tuned.
+So instead of tuning the filter to the station, this receiver moves the station to the frequency of the filter.
+<p>
+The transistor is a <a href="http://en.wikipedia.org/wiki/Frequency_mixer">mixer</a>.  The signal from the
+antenna is applied to its base, and the local oscillator is applied to its emitter.  The oscillator varies the
+gain of the transistor, which has the effect of multiplying the two signals.  This produces new frequencies at
+the sum and difference of the original ones.  With the oscillator at 1055 kHz, the 600 kHz station is shifted to
+1055 &minus; 600 = 455 kHz.  The 900 kHz station is shifted to 155 kHz.
+<p>
+The two LC circuits are tuned to 455 kHz, which is called the <a
+href="http://en.wikipedia.org/wiki/Intermediate_frequency">intermediate frequency</a> (IF).  They pass the
+first station and block the other one.  Together they make a sharper filter than one LC circuit would.  With the
+oscillator at 1355 kHz, the 900 kHz station is the one that ends up at 455 kHz.  If you set it halfway between,
+the output is nearly zero.
+<p>
+Finally, the diode and capacitor recover the audio, as in the <a href="e-amdetect.html">AM detector</a>.
+
 %appsize 740 500
 %entry rmsconverter True RMS Converter
 This circuit measures the <a href="http://en.wikipedia.org/wiki/Root_mean_square">RMS</a> value of its input: the square
@@ -2862,6 +2911,27 @@ Parity is used to detect errors.  The sender transmits the parity bit along with
 the same circuit, with the received parity bit connected to the ninth input at the bottom.  If no bits were
 changed, then the odd output will be low.  If one bit was changed, it will be high.  If two bits were changed,
 the error won't be detected; a <a href="e-crc.html">CRC</a> can catch more errors.
+
+%appsize 1000 600
+%entry hamming Hamming Error Correction
+This circuit uses a <a href="http://en.wikipedia.org/wiki/Hamming_code">Hamming code</a> to correct errors.
+Click on the inputs at the left to change the four data bits, and on the ones under "flip a bit" to cause errors.
+To start with, bit 6 is flipped, but the corrected data at the right is the same as the original.
+<p>
+A <a href="e-parity.html">parity bit</a> can detect an error, but it can't tell which bit is wrong.  Here, the
+data is in bits 3, 5, 6, and 7, and there are three parity bits, in positions 1, 2, and 4.  Each one covers a
+different set of bits: the ones whose position, written in binary, includes that number.  For example, 6 = 4 +
+2, so bit 6 is covered by parity bits 4 and 2, but not by 1.
+<p>
+The receiver checks the three sets again.  If bit 6 is flipped, then checks 4 and 2 fail and check 1 doesn't.
+So the results of the checks, read as a binary number, are the position of the wrong bit.  The demultiplexer
+takes this number, and sends a high signal to an exclusive OR gate, which flips that bit back.  The parity bits
+are not needed after this, so they don't have to be corrected.
+<p>
+If two bits are flipped, the checks give the position of some other bit, and correcting it would make things
+worse.  To avoid this, there is one more parity bit, at the bottom, which covers all of the bits.  If one bit is
+wrong, the overall parity is wrong.  If two are wrong, the overall parity is right, but some of the other checks
+fail.  In that case, nothing is corrected, and the "2 errors" output goes high.
 
 %entry halfadd Half Adder
 This is a <a href="http://en.wikipedia.org/wiki/Adder_(electronics)">half adder</a>,
