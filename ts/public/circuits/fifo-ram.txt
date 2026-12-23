@@ -122,10 +122,10 @@
   <And x="912 960 1008 960" f="0" in="6"/>
   <ln x="1008 960 1040 960" f="0" te="read"/>
   <x x="936 1051 1026 1054" f="4" si="16" te="read steadily"/>
-  <o en="112" sp="128" f="x2" p="0" x="words in">
+  <o en="112" sp="16" f="x2" p="0" x="words in">
     <p v="0" sc="5"/>
   </o>
-  <o en="121" sp="128" f="x2" p="0" x="words out">
+  <o en="121" sp="16" f="x2" p="0" x="words out">
     <p v="0" sc="5"/>
   </o>
 </cir>
