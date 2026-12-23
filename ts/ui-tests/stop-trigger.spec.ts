@@ -92,3 +92,33 @@ test("a stop trigger doesn't stop the circuit while the threshold is out of reac
     });
     expect(info[3]).toBe("waiting");
 });
+
+test("an always stop trigger stops after the delay, whatever the voltage, and again after a restart", async ({ sim }) => {
+    test.slow();
+    await build(sim);
+    await sim.field("Voltage").fill("1k");
+    await sim.choice("Trigger Type").selectOption("always");
+    // only the delay matters
+    await expect(sim.field("Voltage")).toBeDisabled();
+    await expect(sim.field("Required Duration (s)")).toBeDisabled();
+    await expect(sim.field("Required Count")).toBeDisabled();
+    await sim.field("Delay (s)").fill("5m");
+    await ok(sim);
+    expect(await sim.prop(1, "type")).toBe(2);
+    expect(await sim.prop(1, "triggerVoltage")).toBe(1000);
+    expect(await sim.dump()).toContain('tp="2"');
+
+    const step = await sim.page.evaluate(() => (window as any).__app.sim.maxTimeStep);
+    for (const expected of [0.005, 0.010]) {
+        const r = await runUntilStopped(sim);
+        expect(r.stopped).toBe(true);
+        expect(r.info[3]).toBe("stopped");
+        expect(Math.abs(r.t - expected)).toBeLessThan(2.5 * step);
+    }
+
+    // back to a voltage it never reaches: the fields are enabled again
+    await sim.clickElm(96, 96, { type: "StopTriggerElm" });
+    await sim.choice("Trigger Type").selectOption(">=");
+    await expect(sim.field("Voltage")).toBeEnabled();
+    await expect(sim.field("Voltage")).toHaveValue("1k");
+});

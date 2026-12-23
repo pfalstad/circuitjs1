@@ -29,6 +29,13 @@ import { StringTokenizer } from "./StringTokenizer";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
 
 export class StopTriggerElm extends CircuitElm {
+    // trigger types (index in the Trigger Type menu; saved in the circuit)
+    static readonly TYPE_GE = 0;
+    static readonly TYPE_LE = 1;
+    // ignores the voltage: stops when the delay has passed since the start, and again each
+    // time it passes after the circuit is restarted
+    static readonly TYPE_ALWAYS = 2;
+
     triggerVoltage: number = 1;
     triggered: boolean = false;
     stopped: boolean = false;
@@ -109,8 +116,26 @@ export class StopTriggerElm extends CircuitElm {
 
     stepFinished(): void {
         this.stopped = false;
-        const condition = (this.type === 0 && this.nodes[0].v >= this.triggerVoltage) ||
-            (this.type === 1 && this.nodes[0].v <= this.triggerVoltage);
+        if (this.type === StopTriggerElm.TYPE_ALWAYS) {
+            if (!this.triggered) {
+                this.triggered = true;
+                // (count the delay from the start of this timestep, which just finished)
+                this.triggerTime = CircuitElm.sim.t - CircuitElm.sim.timeStep;
+            }
+        } else
+            this.checkCondition();
+        if (this.triggered && CircuitElm.sim.t >= this.triggerTime + this.delay) {
+            this.triggered = false;
+            this.triggerCount = 0;
+            this.stopped = true;
+            CircuitElm.app.setSimRunning(false);
+        }
+    }
+
+    // see if the voltage has met the trigger condition for long enough, and enough times
+    private checkCondition(): void {
+        const condition = (this.type === StopTriggerElm.TYPE_GE && this.nodes[0].v >= this.triggerVoltage) ||
+            (this.type === StopTriggerElm.TYPE_LE && this.nodes[0].v <= this.triggerVoltage);
         if (!condition)
             this.armed = true;
         // ignore the condition until armed, i.e. only a false->true transition starts it
@@ -130,12 +155,6 @@ export class StopTriggerElm extends CircuitElm {
         }
         if (this.conditionActive && !condition)
             this.conditionActive = false;
-        if (this.triggered && CircuitElm.sim.t >= this.triggerTime + this.delay) {
-            this.triggered = false;
-            this.triggerCount = 0;
-            this.stopped = true;
-            CircuitElm.app.setSimRunning(false);
-        }
     }
 
     getVoltageDiff(): number { return this.nodes[0].v; }
@@ -143,31 +162,45 @@ export class StopTriggerElm extends CircuitElm {
     getInfo(arr: string[]): void {
         arr[0] = "stop trigger";
         arr[1] = "V = " + CircuitElm.getVoltageText(this.nodes[0].v);
-        arr[2] = "Vtrigger = " + CircuitElm.getVoltageText(this.triggerVoltage);
+        const always = this.type === StopTriggerElm.TYPE_ALWAYS;
+        arr[2] = always ? "delay = " + CircuitElm.getUnitText(this.delay, "s") :
+            "Vtrigger = " + CircuitElm.getVoltageText(this.triggerVoltage);
         if (this.triggered)
             arr[3] = "stopping in " + CircuitElm.getUnitText(this.triggerTime + this.delay - CircuitElm.sim.t, "s");
         else if (this.stopped)
             arr[3] = "stopped";
         else
             arr[3] = "waiting";
-        if (!this.stopped && this.count > 1)
+        if (!always && !this.stopped && this.count > 1)
             arr[3] += " (" + Math.min(this.triggerCount, this.count) + "/" + this.count + ")";
     }
 
     getEditInfo(n: number): EditInfo | null {
-        if (n === 0) return new EditInfo("Voltage", this.triggerVoltage).setUnitStep();
+        // the voltage, duration and count don't matter if it always triggers
+        const always = this.type === StopTriggerElm.TYPE_ALWAYS;
+        if (n === 0) {
+            const ei = new EditInfo("Voltage", this.triggerVoltage).setUnitStep();
+            ei.disabled = always;
+            return ei;
+        }
         if (n === 1) {
             const ei = new EditInfo("Trigger Type", this.type, -1, -1);
             ei.choice = new Choice();
             ei.choice.add(">=");
             ei.choice.add("<=");
+            ei.choice.add(Locale.LS("always"));
             ei.choice.select(this.type);
             return ei;
         }
         if (n === 2) return new EditInfo("Delay (s)", this.delay);
-        if (n === 3) return new EditInfo("Required Duration (s)", this.requiredDuration);
+        if (n === 3) {
+            const ei = new EditInfo("Required Duration (s)", this.requiredDuration);
+            ei.disabled = always;
+            return ei;
+        }
         if (n === 4) {
             const ei = new EditInfo("Required Count", this.count, -1, -1);
+            ei.disabled = always;
             return ei.setDimensionless().setPositive();
         }
         return null;
@@ -175,7 +208,14 @@ export class StopTriggerElm extends CircuitElm {
 
     setEditValue(n: number, ei: EditInfo): void {
         if (n === 0) this.triggerVoltage = ei.value;
-        if (n === 1) this.type = ei.choice!.getSelectedIndex();
+        if (n === 1) {
+            const type = ei.choice!.getSelectedIndex();
+            if (type !== this.type) {
+                this.type = type;
+                this.reset();   // don't let the old type's trigger stop it
+                ei.newDialog = true;    // different fields are enabled
+            }
+        }
         if (n === 2) this.delay = ei.value;
         if (n === 3) {
             this.requiredDuration = ei.value;
