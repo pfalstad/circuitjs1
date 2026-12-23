@@ -163,6 +163,7 @@ opint-slew.txt 741 Slew Rate
 opint-current.txt 741 Current Limits
 lm393.txt LM393 Comparator Internals
 window-comparator.txt Window Comparator
+bouncing-ball.txt Bouncing Ball (Analog Computer)
 +Chaotic Circuits
 rossler.txt Rossler
 vilnius.txt Vilnius
@@ -208,6 +209,7 @@ eclosc.txt Emitter-Coupled LC Oscillator
 crystalosc2.txt Crystal Oscillator
 -
 gilbertcell.txt Gilbert Cell Multiplier
+am-receiver.txt Superheterodyne AM Receiver
 rmsconverter.txt True RMS Converter
 joule-thief.txt Joule Thief
 transrectifier.txt Full-Wave Rectifier
@@ -307,6 +309,7 @@ eclnor.txt ECL NOR/OR
 +Combinational Logic
 xor.txt Exclusive OR
 parity.txt Parity Generator
+hamming.txt Hamming Error Correction
 halfadd.txt Half Adder
 fulladd.txt Full Adder
 decoder.txt 1-of-4 Decoder
