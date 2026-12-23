@@ -358,6 +358,7 @@ traffic.txt Traffic Light
 sram.txt Static RAM
 dram.txt Dynamic RAM
 fifo.txt FIFO Buffer
+fifo-ram.txt FIFO Buffer (RAM)
 7seg-mux.txt Multiplexed 7-Segment Display
 +TD4 CPU
 td4.txt TD4 LED Strobe
