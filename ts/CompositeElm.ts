@@ -286,6 +286,17 @@ export abstract class CompositeElm extends CircuitElm {
         }
     }
 
+    dumpUserState(doc: Document, elem: Element): void {
+        for (let i = 0; i !== this.compElmList.length; i++) {
+            const child = doc.createElement("us");
+            this.compElmList[i].dumpUserState(doc, child);
+            if (child.attributes.length === 0 && !child.hasChildNodes())
+                continue;
+            child.setAttribute("ix", String(i));
+            elem.appendChild(child);
+        }
+    }
+
     undumpXml(xml: CircuitXMLDeserializer): void {
         super.undumpXml(xml);
         this.undumpChildState(xml, false);

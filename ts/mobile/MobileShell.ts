@@ -263,20 +263,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         const index = elm != null ? this.app.elmList.indexOf(elm) : -1;
         const cls = elm?.constructor;
         this.sheet.close();
-        // Edits push the state after the change too, and while the simulation runs that
-        // state differs from the current one only in simulation state (capacitor voltages
-        // and such), so one undo would seem to do nothing. Repeat until something the user
-        // can see changes.
-        const before = this.circuitSignature();
-        for (let k = 0; k < 4; k++) {
-            this.app.commands.menuPerformed("edit", which);
-            if (this.circuitSignature() !== before)
-                break;
-            const um = this.app.undoManager as any;
-            const stack = which === "undo" ? um?.undoStack : um?.redoStack;
-            if (!(stack?.length > 0))
-                break;
-        }
+        this.app.commands.menuPerformed("edit", which);
         this.updateUndoButtons();
         if (index >= 0) {
             const list = this.app.elmList;
@@ -284,29 +271,6 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
             if (again != null && again !== elm && again.constructor === cls)
                 this.openElement(again);
         }
-    }
-
-    // what the user can see of the circuit: element positions and property values
-    private circuitSignature(): string {
-        const parts: string[] = [];
-        for (const e of this.app.elmList) {
-            parts.push(e.constructor.name, String(e.x), String(e.y), String(e.x2), String(e.y2));
-            for (let i = 0; i < 32; i++) {
-                let ei;
-                try {
-                    ei = e.getEditInfo(i);
-                } catch (ex) {
-                    break;
-                }
-                if (ei == null)
-                    break;
-                parts.push(ei.checkbox != null ? String(ei.checkbox.state) :
-                           ei.choice != null ? String(ei.choice.selectedIndex) :
-                           ei.text != null ? ei.text : String(ei.value));
-            }
-            parts.push(";");
-        }
-        return parts.join(",");
     }
 
     // ---- sheets ----

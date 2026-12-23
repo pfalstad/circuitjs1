@@ -34,6 +34,9 @@ export interface ElementSheetHost {
 
 const SLIDER_STEPS = 1000;
 
+// the part of the side panel's Scrollbar that's used here
+interface PanelSlider { getValue(): number; setValue(v: number): void; }
+
 // how a slider maps to a value: logarithmic for positive quantities with units
 // (resistance, capacitance, frequency...), linear otherwise
 interface SliderRange { lo: number; hi: number; log: boolean; integer: boolean; }
@@ -141,6 +144,11 @@ export class ElementSheet {
     private buildFields(parent: HTMLElement, elm: CircuitElm): void {
         const readOnly = !this.app.ui.canEditProperties(elm);
         const stateOnly = this.app.ui.isViewingSubcircuit();
+        // potentiometers, variable rails, photoresistors and thermistors have a slider in the
+        // desktop side panel, which isn't shown here
+        const slider = (elm as any).slider;
+        if (typeof slider?.setValue === "function")
+            parent.appendChild(this.panelSliderField(elm, slider));
         for (let i = 0; i < 64; i++) {
             let ei: EditInfo | null;
             try {
@@ -262,6 +270,70 @@ export class ElementSheet {
         inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
         row.appendChild(inp);
         return row;
+    }
+
+    // a copy of the slider that elm has in the desktop side panel (0-100)
+    private panelSliderField(elm: CircuitElm, slider: PanelSlider): HTMLElement {
+        const name = Locale.LS((elm as any).sliderText || "Position");
+        const box = document.createElement("div");
+        box.className = "mField mPanelSlider";
+        const head = document.createElement("div");
+        head.className = "mFieldHead";
+        const label = document.createElement("div");
+        label.className = "mFieldLabel";
+        label.textContent = name;
+        const percent = document.createElement("div");
+        percent.className = "mFieldLabel";
+        head.append(label, percent);
+        const ctl = document.createElement("div");
+        ctl.className = "mFieldCtl";
+        const range = document.createElement("input");
+        range.type = "range";
+        range.className = "mSlider";
+        range.min = "0";
+        range.max = "100";
+        range.step = "1";
+        range.setAttribute("aria-label", name);
+        const show = () => {
+            range.value = String(slider.getValue());
+            percent.textContent = slider.getValue() + "%";
+        };
+        // the scrollbar's change handler updates the element (and any pots linked to it)
+        const set = (v: number) => {
+            slider.setValue(v);
+            show();
+            this.app.needAnalyze();
+            this.app.unsavedChanges = true;
+            this.app.repaint();
+        };
+        range.addEventListener("input", () => {
+            if (!this.sliderUndoPushed) {
+                this.app.undoManager?.pushUndo();
+                this.sliderUndoPushed = true;
+            }
+            set(Number(range.value));
+        });
+        range.addEventListener("change", () => {
+            this.sliderUndoPushed = false;
+            this.app.undoManager?.writeRecoveryToStorage();
+        });
+        const step = (text: string, dir: number) => {
+            const b = document.createElement("button");
+            b.className = "mStep";
+            b.textContent = text;
+            b.setAttribute("aria-label", text);
+            b.addEventListener("click", () => {
+                this.app.undoManager?.pushUndo();
+                set(slider.getValue() + dir);
+                this.app.undoManager?.writeRecoveryToStorage();
+            });
+            return b;
+        };
+        ctl.append(step("−", -1), range, step("+", 1));
+        box.append(head, ctl);
+        show();
+        this.fieldRefreshers.push(show);
+        return box;
     }
 
     private static rangeFor(ei: EditInfo, v: number): SliderRange {

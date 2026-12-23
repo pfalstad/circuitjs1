@@ -213,3 +213,98 @@ test("in edit mode, a resistor can be added from the palette and wired up", asyn
     await page.locator(".mEditBar .mBarBtn", { hasText: "Undo" }).tap();
     await expect.poll(pos).toEqual(p0);
 });
+
+test("a potentiometer and a variable rail have their slider in the sheet", async ({ page }) => {
+    for (const [circuit, cls, prop] of [["pot.txt", "PotElm", "resistance1"], ["ohms.txt", "VarRailElm", "frequency"]]) {
+        await open(page, "&startCircuit=" + circuit);
+        await page.waitForFunction(c => (window as any).__app.elmList.some((e: any) => e.constructor.name === c), cls);
+        const value = () => page.evaluate(([cls, prop]) =>
+            (window as any).__app.elmList.find((e: any) => e.constructor.name === cls)[prop], [cls, prop]);
+        await page.evaluate(cls => {
+            const app = (window as any).__app;
+            app.ui.shell.openElement(app.elmList.find((e: any) => e.constructor.name === cls));
+        }, cls);
+        const slider = page.locator(".mPanelSlider .mSlider");
+        await expect(slider).toBeVisible();
+        const setSlider = (v: string) => slider.evaluate((s: HTMLInputElement, v) => {
+            s.value = v;
+            s.dispatchEvent(new Event("input"));
+            s.dispatchEvent(new Event("change"));
+        }, v);
+        await setSlider("20");
+        // (the element's value changes when the circuit is next analyzed)
+        await page.waitForTimeout(300);
+        const low = await value();
+        await setSlider("80");
+        await expect.poll(value).toBeGreaterThan(low);
+        await page.locator(".mPanelSlider .mStep", { hasText: "+" }).tap();
+        await expect(slider).toHaveValue("81");
+
+        // undo goes back one change at a time
+        await page.locator(".mBarBtn", { hasText: "Edit" }).tap();
+        await page.locator(".mEditBar .mBarBtn", { hasText: "Undo" }).tap();
+        await expect(slider).toHaveValue("80");
+        await page.locator(".mEditBar .mBarBtn", { hasText: "Undo" }).tap();
+        await expect(slider).toHaveValue("20");
+    }
+});
+
+test("undoing the removal of a scope doesn't undo the edit before it", async ({ page }) => {
+    await open(page, "&startCircuit=lrc.txt");
+    const state = () => page.evaluate(() => {
+        const app = (window as any).__app;
+        return [app.elmList.find((e: any) => e.constructor.name === "ResistorElm").resistance, app.scopeManager.scopeCount];
+    });
+    await expect.poll(state).toEqual([10, 3]);
+    await page.evaluate(() => {
+        const app = (window as any).__app;
+        app.ui.shell.setMode("edit");
+        app.ui.shell.openElement(app.elmList.find((e: any) => e.constructor.name === "ResistorElm"));
+    });
+    await page.locator(".mValue").first().fill("777");
+    await page.locator(".mValue").first().press("Enter");
+    await expect.poll(state).toEqual([777, 3]);
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (window as any).__app.ui.shell.openScope(0));
+    await page.locator(".mScopeSheet .mAction", { hasText: "Remove" }).tap();
+    await expect.poll(state).toEqual([777, 2]);
+    await page.waitForTimeout(300);
+    const undo = page.locator(".mEditBar .mBarBtn", { hasText: "Undo" });
+    await undo.tap();
+    await expect.poll(state).toEqual([777, 3]);
+    await page.waitForTimeout(300);
+    await undo.tap();
+    await expect.poll(state).toEqual([10, 3]);
+});
+
+for (const [circuit, cls] of [["lrc.txt", "SwitchElm"], ["fulladd.txt", "LogicInputElm"]])
+    test(`dragging a ${cls} in edit mode moves it without toggling it`, async ({ page }) => {
+        await open(page, "&startCircuit=" + circuit);
+        await page.waitForFunction(c => (window as any).__app.elmList.some((e: any) => e.constructor.name === c), cls);
+        const touch = await Touch.create(page);
+        await page.locator(".mBarBtn", { hasText: "Edit" }).tap();
+        const state = () => page.evaluate(cls => {
+            const e = (window as any).__app.elmList.find((e: any) => e.constructor.name === cls);
+            return { x: e.x, y: e.y, position: e.position };
+        }, cls);
+        const s0 = await state();
+        const g = await page.evaluate(cls => {
+            const r = (window as any).__app.elmList.find((e: any) => e.constructor.name === cls).getSwitchRect();
+            return [r.x + r.width / 2, r.y + r.height / 2];
+        }, cls);
+        const c = await toPage(page, g[0], g[1]);
+        await touch.drag(c, [c[0] + 50, c[1] + 50]);
+        await expect.poll(async () => (await state()).x).toBeGreaterThan(s0.x);
+        expect((await state()).position).toBe(s0.position);
+        await page.locator(".mEditBar .mBarBtn", { hasText: "Undo" }).tap();
+        await expect.poll(state).toEqual(s0);
+    });
+
+test("the scopes use the whole width", async ({ page }) => {
+    await open(page, "&startCircuit=lrc.txt");
+    await expect.poll(() => page.evaluate(() => {
+        const app = (window as any).__app;
+        const r = app.scopeManager.scopes[app.scopeManager.scopeCount - 1].rect;
+        return app.ui.canvasWidth - (r.x + r.width);
+    })).toBeLessThan(20);
+});

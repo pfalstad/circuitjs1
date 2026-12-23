@@ -82,6 +82,8 @@ export class DataInputElm extends RailElm {
         }
     }
 
+    dumpUserState(doc: Document, elem: Element): void { this.dumpXmlState(doc, elem); }
+
     undumpXml(xml: CircuitXMLDeserializer): void {
         super.undumpXml(xml);
         this.sampleLength = xml.parseDoubleAttr("sl", this.sampleLength);

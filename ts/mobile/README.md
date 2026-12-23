@@ -1,9 +1,9 @@
 # Mobile UI (mobile.html)
 
 A touch UI for CircuitJS1, for phones and tablets, iOS Safari in particular. It is a
-separate page next to `circuitjs.html`; the simulator and the desktop UI are unchanged.
-The only change to an existing file is the second entry (and the icon copy) in
-`vite.config.ts`.
+separate page next to `circuitjs.html`, sharing the simulator. Outside `mobile/` it needs
+the second entry (and the icon copy) in `vite.config.ts`, and a few hooks:
+`MouseManager.noSwitchToggle` and `UIManager.scopeInfoWidth()`.
 
 ```
 ts/
@@ -55,12 +55,14 @@ ts/
 * "Flip" in the element sheet is "Swap terminals" (`flipPosts`, the context menu's item
   of that name). Rotation works on `menuElm` (`setMenuSelection()` selects it), so the
   sheet sets `menuElm`, runs `rotateCW`, and clears the selection again.
-* Undo while the simulation runs: edits push the state after the change too, and that
-  state differs from the current one only in simulation state (capacitor voltages and
-  such, which the dump contains), so `UndoManager` would load it and one undo would
-  seem to do nothing. The shell repeats undo/redo until something visible (positions or
-  property values) changes. Desktop has the same behavior; a fix in `UndoManager` would
-  make this unnecessary. After an undo the element sheet reopens for the same element.
+* Undo while the simulation runs: edits push the state after the change too, which by
+  then differs from the current one in simulation state (capacitor voltages and such).
+  `UndoManager` skips states that differ only in that (`UndoItem.key`). After
+  an undo the element sheet reopens for the same element.
+* Potentiometers, variable rails, photoresistors and thermistors are set with a slider in
+  the desktop side panel; the element sheet shows a copy that drives the hidden one.
+* Dragging a switch in edit mode sets `MouseManager.noSwitchToggle` during the synthetic
+  press, or the press would toggle it.
 * The sheet sits on top of the bottom bar instead of covering it, so Undo and Done stay
   reachable while an element's sheet is open. Opening a sheet pans the circuit so the
   element isn't hidden behind it, and closing it pans back (unless you moved the view).
@@ -83,6 +85,8 @@ ts/
 
 ## Not done yet / ideas
 
+* Opening and saving files (there's only the share link and import from text).
+* A list of the circuit's custom sliders; for now, change the value in the element's sheet.
 * Rubber-band selection and moving several elements at once.
 * Editing subcircuits, KiCad/SPICE export, Dropbox, the model manager: use "Open full
   version" in the ⋯ menu.

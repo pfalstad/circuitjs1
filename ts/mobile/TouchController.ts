@@ -428,7 +428,10 @@ export class TouchController {
         mouse.setMouseElm(elm);
         this.dragElm = elm;
         this.gesture = "elmDrag";
+        // (dragging a switch moves it, without toggling it)
+        mouse.noSwitchToggle = true;
         this.sendMouse("mousedown", this.startX + this.offX, this.startY + this.offY);
+        mouse.noSwitchToggle = false;
         this.sendMouse("mousemove", x + this.offX, y + this.offY);
     }
 

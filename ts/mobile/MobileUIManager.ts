@@ -72,6 +72,9 @@ export class MobileUIManager extends UIManager {
 
     setiFrameHeight(): void {}
 
+    // the info box isn't shown, so the scopes get the whole width
+    scopeInfoWidth(): number { return 0; }
+
     private layoutCanvasWrapper(): void {
         // top/bottom come from mobile.css (.mCanvasWrapper); clear what UIManager set inline
         const s = this.canvasWrapper.style;

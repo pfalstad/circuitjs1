@@ -110,6 +110,10 @@ export class SRAMElm extends ChipElm {
             // children with no state), which would bring back the model's contents on reload
             CircuitXMLSerializer.dumpAttr(elem, "em", 1);
     }
+    dumpUserState(doc: Document, elem: Element): void {
+        if (this.map.size > 0)
+            elem.appendChild(doc.createTextNode(this.contentsToString()));
+    }
     undumpXml(xml: CircuitXMLDeserializer): void {
         super.undumpXml(xml);
         this.addressBits = xml.parseIntAttr("ab", this.addressBits);

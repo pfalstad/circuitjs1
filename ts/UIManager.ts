@@ -1375,6 +1375,9 @@ export class UIManager {
                 this.app.scopeElmArr[i].selectScope(this.mouse.mouseCursorX, this.mouse.mouseCursorY);
     }
 
+    // width to leave free next to the docked scopes, for the info box
+    scopeInfoWidth(): number { return CirSim.infoWidth; }
+
     drawBottomArea(g: Graphics): void {
         let leftX = 0;
         let h = 0;
