@@ -362,6 +362,7 @@ dram.txt Dynamic RAM
 fifo.txt FIFO Buffer
 fifo-ram.txt FIFO Buffer (RAM)
 7seg-mux.txt Multiplexed 7-Segment Display
+charlieplex.txt Charlieplexed LEDs
 +TD4 CPU
 td4.txt TD4 LED Strobe
 td4-ctr.txt TD4 Counter
