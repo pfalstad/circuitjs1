@@ -11,6 +11,8 @@
 :root {
     --m-top: calc(48px + env(safe-area-inset-top));
     --m-bottom: calc(58px + env(safe-area-inset-bottom));
+    --m-left: 0px;
+    --m-right: 0px;
     --m-bg: #16191d;
     --m-panel: #1e2228;
     --m-field: #12151a;
@@ -56,8 +58,8 @@ body.mBody input, body.mBody textarea, body.mBody select {
     position: absolute;
     top: var(--m-top) !important;
     bottom: var(--m-bottom) !important;
-    left: 0 !important;
-    right: 0 !important;
+    left: var(--m-left) !important;
+    right: var(--m-right) !important;
     width: auto !important;
     touch-action: none;
 }
@@ -613,6 +615,7 @@ body.mBody .toast {
     bottom: calc(var(--m-bottom) + 16px);
     font-size: 15px;
     z-index: 30;
+    pointer-events: none;
 }
 
 /* desktop dialogs (EditDialog, scope settings, import...) as bottom sheets */
@@ -666,4 +669,67 @@ body.mBody .circuitDialog > div > div {
 
 body.mBody .elmContextMenu {
     font-size: 16px;
+}
+
+/* ---- a phone held sideways ---- */
+
+/* There's little height, so the bars go on the left and right, and the sheet is a panel at
+   the side.  (min-width: an Android keyboard makes an upright phone's page wider than high.)
+   BottomSheet.SIDE_QUERY is the same query. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
+    :root {
+        --m-top: 0px;
+        --m-bottom: 0px;
+        --m-left: calc(48px + env(safe-area-inset-left));
+        --m-right: calc(60px + env(safe-area-inset-right));
+    }
+
+    .mTopBar {
+        right: auto;
+        bottom: 0;
+        width: var(--m-left);
+        height: auto;
+        padding: 4px 0 4px env(safe-area-inset-left);
+        flex-direction: column;
+        justify-content: space-evenly;
+        border-bottom: none;
+        border-right: 1px solid var(--m-line);
+    }
+
+    /* (Circuits, in the other bar, does the same) */
+    .mTitle {
+        display: none;
+    }
+
+    .mBottomBar {
+        left: auto;
+        top: 0;
+        width: var(--m-right);
+        height: auto;
+        padding: 4px env(safe-area-inset-right) 4px 0;
+        flex-direction: column;
+        border-top: none;
+        border-left: 1px solid var(--m-line);
+    }
+
+    .mModeBar {
+        left: calc(var(--m-left) + 8px);
+        right: calc(var(--m-right) + 8px);
+    }
+
+    .mSheet, .mSheet[data-size] {
+        top: 0;
+        bottom: 0;
+        left: auto;
+        right: var(--m-right);
+        width: min(340px, 45vw);
+        height: auto;
+        margin: 0;
+        border-radius: 16px 0 0 16px;
+        box-shadow: -6px 0 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .mSheetHandle {
+        display: none;
+    }
 }

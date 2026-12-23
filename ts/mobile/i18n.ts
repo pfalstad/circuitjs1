@@ -71,6 +71,8 @@ const pl: Record<string, string> = {
     "European resistors": "Europejskie symbole",
     "White background": "Białe tło",
     "Share link": "Udostępnij link",
+    "Save file": "Zapisz plik",
+    "Drag an element to move it": "Przeciągnij element, aby go przesunąć",
     "Import from text": "Importuj z tekstu",
     "Open full version": "Otwórz pełną wersję",
     "About / license": "O programie / licencja",

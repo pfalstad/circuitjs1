@@ -308,3 +308,63 @@ test("the scopes use the whole width", async ({ page }) => {
         return app.ui.canvasWidth - (r.x + r.width);
     })).toBeLessThan(20);
 });
+
+test("held sideways, the bars are at the sides and the sheet is a panel", async ({ page }) => {
+    await open(page, "&startCircuit=lrc.txt");
+    await page.setViewportSize({ width: 750, height: 342 });
+    const canvas = () => page.evaluate(() => {
+        const r = (window as any).__app.ui.cv.getBoundingClientRect();
+        return [r.left, r.top, r.right, r.bottom];
+    });
+    await expect.poll(canvas).toEqual([48, 0, 690, 342]);
+
+    // tapping an element opens its sheet beside it, and closing that puts the circuit back
+    const touch = await Touch.create(page);
+    const transform = () => page.evaluate(() => (window as any).__app.transform.slice());
+    const t0 = await transform();
+    await touch.tap(await elmCenter(page, "InductorElm"));
+    await expect(page.locator(".mSheetTitle")).toHaveText("Inductor");
+    const sheet = (await page.locator(".mSheet").boundingBox())!;
+    expect(sheet.y).toBe(0);
+    expect(sheet.height).toBe(342);
+    expect((await elmCenter(page, "InductorElm"))[0]).toBeLessThan(sheet.x);
+    await page.locator(".mSheetClose").tap();
+    expect(await transform()).toEqual(t0);
+
+    // dragging still follows the finger
+    await page.locator(".mBarBtn", { hasText: "Edit" }).tap();
+    await expect(page.locator(".toast")).toHaveText("Drag an element to move it");
+    const c = await elmCenter(page, "InductorElm");
+    await touch.drag(c, [c[0] - 60, c[1]]);
+    const moved = await elmCenter(page, "InductorElm");
+    expect(Math.abs(moved[0] - (c[0] - 60))).toBeLessThan(12);
+
+    // and upright again
+    await page.setViewportSize({ width: 390, height: 664 });
+    await expect.poll(async () => (await canvas())[2]).toBe(390);
+    await expect(page.locator(".mTopBar .mTitle")).toBeVisible();
+});
+
+test("Save file shares the circuit as a file, or offers a download", async ({ page }) => {
+    await open(page, "&startCircuit=lrc.txt");
+    const save = async () => {
+        await page.locator(".mTopBar .mIconBtn[aria-label=Menu]").tap();
+        await page.locator(".mRow", { hasText: "Save file" }).tap();
+    };
+    await page.evaluate(() => {
+        const nav = navigator as any;
+        nav.canShare = () => true;
+        nav.share = async (d: any) => { (window as any).__shared = [d.files[0].name, await d.files[0].text()]; };
+    });
+    await save();
+    await expect(page.locator(".mSheet")).toBeHidden();
+    const [name, text] = await page.evaluate(() => (window as any).__shared);
+    expect(name).toBe("LRC Circuit.txt");
+    expect(text).toContain("<cir");
+
+    await page.evaluate(() => { (navigator as any).canShare = () => false; });
+    await save();
+    const download = page.waitForEvent("download");
+    await page.locator(".circuitDialog").getByRole("button", { name: "OK" }).tap();
+    expect((await download).suggestedFilename()).toMatch(/\.txt$/);
+});

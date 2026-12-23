@@ -66,6 +66,10 @@ ts/
 * The sheet sits on top of the bottom bar instead of covering it, so Undo and Done stay
   reachable while an element's sheet is open. Opening a sheet pans the circuit so the
   element isn't hidden behind it, and closing it pans back (unless you moved the view).
+* On a phone held sideways, a media query moves the bars to the left and right edges and
+  makes the sheet a panel at the side (`BottomSheet.SIDE_QUERY` is the same query).
+* "Save file" uses the system's share sheet, which on iOS has "Save to Files". That needs
+  https; otherwise it opens the desktop "Export as Local File" dialog, which downloads.
 * The canvas recenters whenever its width changes (rotation), not only within a second
   of a `resize` event: the frame that notices the new size can come before the event.
   Height-only changes (address bar, keyboard) don't recenter.
@@ -85,7 +89,7 @@ ts/
 
 ## Not done yet / ideas
 
-* Opening and saving files (there's only the share link and import from text).
+* Opening files (there's import from text).
 * A list of the circuit's custom sliders; for now, change the value in the element's sheet.
 * Rubber-band selection and moving several elements at once.
 * Editing subcircuits, KiCad/SPICE export, Dropbox, the model manager: use "Open full

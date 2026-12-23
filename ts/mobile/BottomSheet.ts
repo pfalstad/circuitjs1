@@ -33,6 +33,9 @@ export interface SheetContent {
 // One reusable bottom sheet with three heights. Drag the handle (or the header) up or
 // down to change the height; dragging below the lowest height closes it.
 export class BottomSheet {
+    // a phone held sideways, where the sheet is a panel at the side (see mobile.css)
+    static readonly SIDE_QUERY = "(orientation: landscape) and (max-height: 500px) and (min-width: 540px)";
+
     readonly el: HTMLDivElement;
     private header: HTMLDivElement;
     private titleEl: HTMLDivElement;
@@ -88,6 +91,7 @@ export class BottomSheet {
     }
 
     isOpen(): boolean { return !this.el.hidden; }
+    isAtSide(): boolean { return window.matchMedia(BottomSheet.SIDE_QUERY).matches; }
     getContent(): SheetContent | null { return this.isOpen() ? this.content : null; }
 
     open(content: SheetContent): void {
@@ -136,7 +140,7 @@ export class BottomSheet {
     }
 
     private dragStart(e: TouchEvent): void {
-        if (e.touches.length !== 1)
+        if (e.touches.length !== 1 || this.isAtSide())
             return;
         // let the close button and header widgets work normally
         if ((e.target as HTMLElement).closest("button, input, select"))

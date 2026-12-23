@@ -115,8 +115,10 @@ export class MobileUIManager extends UIManager {
 
         this.setCircuitArea();
 
-        if (this.subcircuitBar)
-            this.subcircuitBar.updatePosition(0, this.canvasWrapper.getBoundingClientRect().top, width);
+        if (this.subcircuitBar) {
+            const r = this.canvasWrapper.getBoundingClientRect();
+            this.subcircuitBar.updatePosition(r.left, r.top, width);
+        }
 
         const widthChanged = this.lastLayoutWidth >= 0 && width !== this.lastLayoutWidth;
         this.lastLayoutWidth = width;

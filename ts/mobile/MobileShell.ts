@@ -28,6 +28,7 @@ import { TouchController, type TouchMode, type TouchHost } from "./TouchControll
 import { CircuitBrowser } from "./CircuitBrowser";
 import { ElementSheet, type ElementSheetHost } from "./ElementSheet";
 import { Palette, type PaletteHost } from "./Palette";
+import { ExportAsLocalFileDialog } from "../ExportAsLocalFileDialog";
 import { t } from "./i18n";
 
 const SCOPE_HEIGHTS = [0.2, 0.35, 0.5];
@@ -60,6 +61,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
     private elementSheet: ElementSheet | null = null;
     private wasRunningBeforeHide = false;
     private lastTitle: string | null = null;
+    private editHintShown = false;
 
     constructor(app: CirSim, ui: UIManager) {
         this.app = app;
@@ -222,6 +224,10 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
             if (content != null && elm != null)
                 this.openElement(elm);
         }
+        if (prev === "view" && m === "edit" && !this.editHintShown) {
+            this.editHintShown = true;
+            this.toast(t("Drag an element to move it"));
+        }
         this.updateUndoButtons();
         this.app.repaint();
     }
@@ -310,35 +316,48 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
 
     // how far ensureVisible() moved the circuit, and where that left it, so closing the
     // sheet can move it back (unless the user has panned or zoomed since)
-    private autoPan: { dy: number, t5: number, t0: number } | null = null;
+    private autoPan: { dx: number, dy: number, transform: number[] } | null = null;
 
     private undoAutoPan(): void {
+        this.checkAutoPan();
         const p = this.autoPan;
         this.autoPan = null;
-        const tr = this.app.transform;
-        if (p != null && tr[5] === p.t5 && tr[0] === p.t0)
-            tr[5] += p.dy;
+        if (p != null) {
+            this.app.transform[4] += p.dx;
+            this.app.transform[5] += p.dy;
+        }
+    }
+
+    private checkAutoPan(): void {
+        if (this.autoPan != null && this.autoPan.transform.some((v, i) => v !== this.app.transform[i]))
+            this.autoPan = null;
     }
 
     // pan the circuit so elm isn't hidden behind the sheet
     private ensureVisible(elm: CircuitElm): void {
         const bb = elm.boundingBox;
-        if (bb == null)
+        if (bb == null || !this.sheet.isOpen())
             return;
-        if (this.autoPan != null && (this.app.transform[5] !== this.autoPan.t5 || this.app.transform[0] !== this.autoPan.t0))
-            this.autoPan = null;
+        this.checkAutoPan();
         const tr = this.app.transform;
-        const cvTop = this.ui.cv.getBoundingClientRect().top;
-        const sheetTop = this.sheet.isOpen() ? this.sheet.el.getBoundingClientRect().top - cvTop : this.ui.canvasHeight;
-        const visibleBottom = Math.min(sheetTop, this.app.circuitArea.height) - 16;
-        const elmTop = bb.y * tr[3] + tr[5];
-        const elmBottom = (bb.y + bb.height) * tr[3] + tr[5];
-        if (elmBottom > visibleBottom && visibleBottom > 80) {
-            const dy = Math.min(elmBottom - visibleBottom, elmTop - 16);
-            if (dy > 0) {
-                tr[5] -= dy;
-                this.autoPan = { dy: dy + (this.autoPan?.dy ?? 0), t5: tr[5], t0: tr[0] };
-            }
+        const cv = this.ui.cv.getBoundingClientRect();
+        const sheet = this.sheet.el.getBoundingClientRect();
+        // how far to move something from start..end so it ends before limit, but still starts
+        // on the screen
+        const shift = (start: number, end: number, limit: number) =>
+            limit > 80 ? Math.max(0, Math.min(end - limit, start - 16)) : 0;
+        let dx = 0, dy = 0;
+        if (this.sheet.isAtSide()) {
+            const x = bb.x * tr[0] + tr[4];
+            dx = shift(x, x + bb.width * tr[0], sheet.left - cv.left - 16);
+        } else {
+            const y = bb.y * tr[3] + tr[5];
+            dy = shift(y, y + bb.height * tr[3], Math.min(sheet.top - cv.top, this.app.circuitArea.height) - 16);
+        }
+        if (dx > 0 || dy > 0) {
+            tr[4] -= dx;
+            tr[5] -= dy;
+            this.autoPan = { dx: dx + (this.autoPan?.dx ?? 0), dy: dy + (this.autoPan?.dy ?? 0), transform: tr.slice() };
         }
     }
 
@@ -448,6 +467,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
 
         const list = this.div("mMenuList");
         list.appendChild(this.btn("mRow", "🔗 " + t("Share link"), () => this.shareLink()));
+        list.appendChild(this.btn("mRow", "💾 " + t("Save file"), () => this.saveFile()));
         list.appendChild(this.btn("mRow", "📋 " + t("Import from text"), () => {
             this.sheet.close();
             app.commands.menuPerformed("file", "importfromtext");
@@ -480,6 +500,30 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
 
     private compressedCircuit(): string {
         return (window as any).LZString.compressToEncodedURIComponent(this.app.dumpCircuit());
+    }
+
+    // save the circuit with the system's share sheet (on iOS that has "Save to Files"), or
+    // if it doesn't take files, download it
+    private async saveFile(): Promise<void> {
+        let name = ExportAsLocalFileDialog.lastFileName;
+        if (name == null) {
+            const title = (this.lastTitle ?? "").replace(/[\\/:*?"<>|]/g, " ").trim();
+            name = (title === "" || title === Locale.LS("Blank Circuit") ? "circuit" : title) + ".txt";
+        }
+        const files = [new File([this.app.dumpCircuit()], name, { type: "text/plain" })];
+        if (navigator.canShare?.({ files })) {
+            try {
+                await navigator.share({ files });
+                this.app.unsavedChanges = false;
+                this.sheet.close();
+                return;
+            } catch (e) {
+                if ((e as any)?.name === "AbortError")
+                    return;     // cancelled
+            }
+        }
+        this.sheet.close();
+        this.app.commands.menuPerformed("file", "exportaslocalfile");
     }
 
     private async shareLink(): Promise<void> {
