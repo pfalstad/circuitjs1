@@ -17,7 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { t } from "./i18n";
+import { Locale } from "../Locale";
 
 export type SheetSize = "peek" | "half" | "full";
 
@@ -71,7 +71,7 @@ export class BottomSheet {
         const close = document.createElement("button");
         close.className = "mIconBtn mSheetClose";
         close.textContent = "✕";
-        close.setAttribute("aria-label", t("Close"));
+        close.setAttribute("aria-label", Locale.LS("Close"));
         close.addEventListener("click", () => this.close());
         row.appendChild(this.titleEl);
         row.appendChild(this.extraEl);

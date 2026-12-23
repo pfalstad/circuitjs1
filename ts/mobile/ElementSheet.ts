@@ -22,7 +22,7 @@ import type { CircuitElm } from "../CircuitElm";
 import type { EditInfo } from "../EditInfo";
 import { EditDialog } from "../EditDialog";
 import { Locale } from "../Locale";
-import { t } from "./i18n";
+import { capitalize } from "./capitalize";
 
 // what ElementSheet needs from MobileShell
 export interface ElementSheetHost {
@@ -71,8 +71,7 @@ export class ElementSheet {
             try { elm.getInfo(info); } catch (e) { /* ignore */ }
             name = info[0] ?? elm.constructor.name;
         }
-        const s = Locale.LS(name);
-        return s.charAt(0).toUpperCase() + s.slice(1);
+        return capitalize(Locale.LS(name));
     }
 
     // the sheet body for elm
@@ -432,7 +431,7 @@ export class ElementSheet {
             if (fresh.integer)
                 v = Math.round(v);
             if ((fresh.positive && v <= 0) || (fresh.nonNegative && v < 0) || !isFinite(v)) {
-                this.host.toast(t("Invalid value"));
+                this.host.toast(Locale.LS("Invalid value"));
                 return false;
             }
             fresh.value = v;
@@ -487,7 +486,7 @@ export class ElementSheet {
             try {
                 v = EditDialog.parseUnits(text.value);
             } catch (e) {
-                this.host.toast(t("Invalid value"));
+                this.host.toast(Locale.LS("Invalid value"));
                 showText(value);
                 return;
             }
@@ -531,14 +530,14 @@ export class ElementSheet {
         const commands = app.commands;
 
         if (elm.canViewInScope() && !elm.isScopeElm()) {
-            row.appendChild(this.button(t("Show in scope"), () => {
+            row.appendChild(this.button(Locale.LS("View in Scope"), () => {
                 mouse.menuElm = elm;
                 commands.menuPerformed("elm", "viewInScope");
-                this.host.toast(t("Show in scope") + " ✓");
+                this.host.toast(Locale.LS("View in Scope") + " ✓");
             }));
         }
         if (elm.hasProperties() && app.ui.canEditProperties(elm)) {
-            row.appendChild(this.button(t("All properties"), () => {
+            row.appendChild(this.button(Locale.LS("Properties..."), () => {
                 this.host.closeSheet();
                 commands.doEdit(elm);
             }));
@@ -556,14 +555,14 @@ export class ElementSheet {
                 app.undoManager?.writeRecoveryToStorage();
             };
             if (elm.canFlipXY() && elm.canFlipY()) {
-                row.appendChild(this.button("⟳ " + t("Rotate"), () => {
+                row.appendChild(this.button("⟳ " + Locale.LS("Rotate"), () => {
                     select();
                     commands.menuPerformed("elm", "rotateCW");
                     after();
                 }));
             }
             if (elm.getPostCount() === 2) {
-                row.appendChild(this.button("⇄ " + t("Swap terminals"), () => {
+                row.appendChild(this.button("⇄ " + Locale.LS("Swap Terminals"), () => {
                     select();
                     // "flip" doesn't push an undo state itself
                     app.undoManager?.pushUndo();
@@ -571,7 +570,7 @@ export class ElementSheet {
                     after();
                 }));
             }
-            row.appendChild(this.button("⧉ " + t("Duplicate"), async () => {
+            row.appendChild(this.button("⧉ " + Locale.LS("Duplicate"), async () => {
                 select();
                 const before = app.elmList.length;
                 // the pasted copy goes near mouseCursorX/Y if that's inside the circuit area;
@@ -595,7 +594,7 @@ export class ElementSheet {
                     this.host.openElement(copy);
                 }
             }));
-            row.appendChild(this.button("🗑 " + t("Delete"), () => {
+            row.appendChild(this.button("🗑 " + Locale.LS("Delete"), () => {
                 mouse.clearSelection();
                 mouse.menuElm = elm;
                 commands.menuPerformed("elm", "delete");

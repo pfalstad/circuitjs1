@@ -20,7 +20,7 @@ ts/
     CircuitBrowser.ts    setuplist.txt as folders, search, recent circuits
     ElementSheet.ts      live readings, sliders, E12 -/+, text fields, actions
     Palette.ts           common elements as tiles (toolbar icons) + search of all of them
-    i18n.ts              strings of the shell, English and Polish
+    capitalize.ts        for element names, which are lower case in the string catalogs
     mobile.css           everything visual, including desktop dialogs as bottom sheets
   ui-tests/mobile.spec.ts  Playwright tests on an emulated iPhone (npm run test:ui)
 ```

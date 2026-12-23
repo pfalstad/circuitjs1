@@ -20,31 +20,31 @@
 import { CirSim } from "../CirSim";
 import { Locale } from "../Locale";
 import { CommandPaletteRegistry } from "../CommandPaletteRegistry";
-import { t } from "./i18n";
+import { capitalize } from "./capitalize";
 
-// the common elements: class name, label (mobile i18n), and the name of the Toolbar
+// the common elements: class name, name (for Locale.LS()), and the name of the Toolbar
 // icon field to draw it with (or a short text when the toolbar has no icon for it)
 const COMMON: [string, string, string][] = [
-    ["ResistorElm", "Resistor", "resistorIcon"],
+    ["ResistorElm", "resistor", "resistorIcon"],
     ["CapacitorElm", "Capacitor", "capacitorIcon"],
     ["InductorElm", "Inductor", "inductIcon"],
     ["DCVoltageElm", "DC source", "voltage2Icon"],
-    ["ACVoltageElm", "AC source", "acSrcIcon"],
-    ["GroundElm", "Ground", "groundIcon"],
+    ["ACVoltageElm", "A/C source", "acSrcIcon"],
+    ["GroundElm", "ground", "groundIcon"],
     ["RailElm", "Rail (+V)", "railIcon"],
     ["DiodeElm", "Diode", "diodeIcon"],
     ["LEDElm", "LED", "text:LED"],
     ["NTransistorElm", "NPN", "transistorIcon"],
     ["PTransistorElm", "PNP", "pnpTransistorIcon"],
-    ["NMosfetElm", "N-MOSFET", "fetIcon"],
-    ["OpAmpElm", "Op amp", "opAmpBotIcon"],
+    ["NMosfetElm", "n-MOSFET", "fetIcon"],
+    ["OpAmpElm", "Op-Amp", "opAmpBotIcon"],
     ["SwitchElm", "Switch", "switchIcon"],
-    ["PushSwitchElm", "Push switch", "text:⏺"],
+    ["PushSwitchElm", "push switch (SPST)", "text:⏺"],
     ["PotElm", "Potentiometer", "text:POT"],
-    ["LampElm", "Lamp", "text:💡"],
-    ["ProbeElm", "Voltmeter", "text:V"],
+    ["LampElm", "lamp", "text:💡"],
+    ["ProbeElm", "voltmeter", "text:V"],
     ["AmmeterElm", "Ammeter", "text:A"],
-    ["LabeledNodeElm", "Label", "text:abc"],
+    ["LabeledNodeElm", "Label~", "text:abc"],
 ];
 
 export interface PaletteHost {
@@ -80,19 +80,20 @@ export class Palette {
         const search = document.createElement("input");
         search.type = "search";
         search.className = "mSearch";
-        search.placeholder = t("Search components…");
-        search.setAttribute("aria-label", t("Search components…"));
+        search.placeholder = Locale.LS("Search components...");
+        search.setAttribute("aria-label", Locale.LS("Search components..."));
         search.autocomplete = "off";
         search.spellcheck = false;
         body.appendChild(search);
 
         const grid = document.createElement("div");
         grid.className = "mTiles";
-        const wire = this.tile(t("Wire"), "wireIcon", () => this.host.startWire());
+        const wire = this.tile(capitalize(Locale.LS("wire")), "wireIcon", () => this.host.startWire());
         grid.appendChild(wire);
         for (const [cls, label, icon] of COMMON) {
+            const name = capitalize(Locale.LS(label));
             CirSim.preloadClass(cls);
-            grid.appendChild(this.tile(t(label), icon, () => this.host.startPlace(cls, t(label))));
+            grid.appendChild(this.tile(name, icon, () => this.host.startPlace(cls, name)));
         }
         body.appendChild(grid);
 
@@ -110,7 +111,7 @@ export class Palette {
             if (hits.length === 0) {
                 const e = document.createElement("div");
                 e.className = "mEmpty";
-                e.textContent = t("No matches");
+                e.textContent = Locale.LS("No matches");
                 results.appendChild(e);
             }
             for (const cmd of hits) {

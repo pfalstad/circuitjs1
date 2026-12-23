@@ -20,7 +20,6 @@
 import type { CirSim } from "../CirSim";
 import { Locale } from "../Locale";
 import { moduleBaseURL } from "../ModuleBase";
-import { t } from "./i18n";
 
 export interface CircuitNode {
     title: string;
@@ -107,8 +106,8 @@ export class CircuitBrowser {
         const search = document.createElement("input");
         search.type = "search";
         search.className = "mSearch";
-        search.placeholder = t("Search circuits…");
-        search.setAttribute("aria-label", t("Search circuits…"));
+        search.placeholder = Locale.LS("Search circuits...");
+        search.setAttribute("aria-label", Locale.LS("Search circuits..."));
         search.autocomplete = "off";
         search.spellcheck = false;
         body.appendChild(search);
@@ -121,8 +120,8 @@ export class CircuitBrowser {
         search.addEventListener("input", render);
 
         if (this.tree == null) {
-            list.textContent = t("Loading…");
-            this.fetchTree().then(render, () => { list.textContent = t("Can't load the circuit list"); });
+            list.textContent = Locale.LS("Loading...");
+            this.fetchTree().then(render, () => { list.textContent = Locale.LS("Can't load the circuit list"); });
         } else
             render();
         return body;
@@ -150,7 +149,7 @@ export class CircuitBrowser {
             if (hits.length === 0) {
                 const e = document.createElement("div");
                 e.className = "mEmpty";
-                e.textContent = t("No matches");
+                e.textContent = Locale.LS("No matches");
                 list.appendChild(e);
             }
             for (const h of hits.slice(0, 200))
@@ -161,22 +160,22 @@ export class CircuitBrowser {
         // the top: blank circuit, the recovered circuit, recently opened ones
         const special = document.createElement("div");
         special.className = "mSpecial";
-        special.appendChild(this.actionRow("＋ " + t("Blank circuit"), () => this.load("blank.txt", "Blank Circuit")));
+        special.appendChild(this.actionRow("＋ " + Locale.LS("Blank Circuit"), () => this.load("blank.txt", "Blank Circuit")));
         if (this.app.recovery != null)
-            special.appendChild(this.actionRow("↺ " + t("My circuit (last edited)"), () => this.recover()));
+            special.appendChild(this.actionRow("↺ " + Locale.LS("Recover Auto-Save"), () => this.recover()));
         list.appendChild(special);
 
         const recent = loadRecent();
         if (recent.length > 0) {
             const head = document.createElement("div");
             head.className = "mListHeading";
-            head.textContent = t("Recently opened");
+            head.textContent = Locale.LS("Recent");
             list.appendChild(head);
             for (const r of recent)
                 list.appendChild(this.circuitRow({ file: r.file, title: r.title }, ""));
             const head2 = document.createElement("div");
             head2.className = "mListHeading";
-            head2.textContent = t("Circuits");
+            head2.textContent = Locale.LS("Circuits");
             list.appendChild(head2);
         }
         this.renderFolder(list, this.tree, "", 0);

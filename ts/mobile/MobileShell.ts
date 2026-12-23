@@ -29,7 +29,7 @@ import { CircuitBrowser } from "./CircuitBrowser";
 import { ElementSheet, type ElementSheetHost } from "./ElementSheet";
 import { Palette, type PaletteHost } from "./Palette";
 import { ExportAsLocalFileDialog } from "../ExportAsLocalFileDialog";
-import { t } from "./i18n";
+import { capitalize } from "./capitalize";
 
 const SCOPE_HEIGHTS = [0.2, 0.35, 0.5];
 
@@ -75,30 +75,30 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         // ---- top bar ----
         const top = this.div("mTopBar");
         this.titleBtn = this.btn("mTitle", "CircuitJS", () => this.openBrowser());
-        this.titleBtn.setAttribute("aria-label", t("Circuits"));
+        this.titleBtn.setAttribute("aria-label", Locale.LS("Circuits"));
         top.appendChild(this.titleBtn);
-        this.runBtn = this.iconBtn("⏸\uFE0E", t("Pause"), () => this.app.setSimRunning(!this.app.simIsRunning()));
+        this.runBtn = this.iconBtn("⏸\uFE0E", Locale.LS("Pause"), () => this.app.setSimRunning(!this.app.simIsRunning()));
         top.appendChild(this.runBtn);
-        top.appendChild(this.iconBtn("⟲", t("Reset"), () => this.app.resetAction()));
-        top.appendChild(this.iconBtn("⋯", t("Menu"), () => this.openMenu()));
+        top.appendChild(this.iconBtn("⟲", Locale.LS("Reset"), () => this.app.resetAction()));
+        top.appendChild(this.iconBtn("⋯", Locale.LS("Menu"), () => this.openMenu()));
         this.root.appendChild(top);
 
         // ---- bottom bars ----
         this.viewBar = this.div("mBottomBar");
-        this.viewBar.appendChild(this.barBtn("☰", t("Circuits"), () => this.openBrowser()));
-        this.viewBar.appendChild(this.barBtn("⌖", t("Center"), () => this.center()));
-        this.viewBar.appendChild(this.barBtn("∿", t("Scopes"), () => this.cycleScopeHeight()));
-        this.viewBar.appendChild(this.barBtn("✎", t("Edit"), () => this.setMode("edit")));
+        this.viewBar.appendChild(this.barBtn("☰", Locale.LS("Circuits"), () => this.openBrowser()));
+        this.viewBar.appendChild(this.barBtn("⌖", Locale.LS("Center~"), () => this.center()));
+        this.viewBar.appendChild(this.barBtn("∿", Locale.LS("Scopes"), () => this.cycleScopeHeight()));
+        this.viewBar.appendChild(this.barBtn("✎", Locale.LS("Edit"), () => this.setMode("edit")));
         this.root.appendChild(this.viewBar);
 
         this.editBar = this.div("mBottomBar mEditBar");
-        this.editBar.appendChild(this.barBtn("＋", t("Add"), () => this.openPalette()));
-        this.editBar.appendChild(this.barBtn("╱", t("Wire"), () => this.startWire()));
-        this.undoBtn = this.barBtn("↶", t("Undo"), () => this.undoRedo("undo"));
-        this.redoBtn = this.barBtn("↷", t("Redo"), () => this.undoRedo("redo"));
+        this.editBar.appendChild(this.barBtn("＋", Locale.LS("Add"), () => this.openPalette()));
+        this.editBar.appendChild(this.barBtn("╱", capitalize(Locale.LS("wire")), () => this.startWire()));
+        this.undoBtn = this.barBtn("↶", Locale.LS("Undo"), () => this.undoRedo("undo"));
+        this.redoBtn = this.barBtn("↷", Locale.LS("Redo"), () => this.undoRedo("redo"));
         this.editBar.appendChild(this.undoBtn);
         this.editBar.appendChild(this.redoBtn);
-        this.editBar.appendChild(this.barBtn("✓", t("Done"), () => this.setMode("view"), "mPrimary"));
+        this.editBar.appendChild(this.barBtn("✓", Locale.LS("Done"), () => this.setMode("view"), "mPrimary"));
         this.editBar.hidden = true;
         this.root.appendChild(this.editBar);
 
@@ -107,13 +107,13 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         this.modeLabel = document.createElement("span");
         this.modeLabel.className = "mModeLabel";
         this.modeBar.appendChild(this.modeLabel);
-        this.verticalBtn = this.btn("mChip", t("Vertical"), () => {
+        this.verticalBtn = this.btn("mChip", Locale.LS("Vertical"), () => {
             this.placeVertical = !this.placeVertical;
             this.verticalBtn.setAttribute("aria-pressed", String(this.placeVertical));
         });
         this.verticalBtn.setAttribute("aria-pressed", "false");
         this.modeBar.appendChild(this.verticalBtn);
-        this.modeBar.appendChild(this.btn("mChip mChipStrong", t("Done"), () => this.setMode("edit")));
+        this.modeBar.appendChild(this.btn("mChip mChipStrong", Locale.LS("Done"), () => this.setMode("edit")));
         this.modeBar.hidden = true;
         this.root.appendChild(this.modeBar);
 
@@ -182,7 +182,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
     updateRunState(): void {
         const running = this.app.simIsRunning();
         this.runBtn.textContent = running ? "⏸\uFE0E" : "▶\uFE0E";
-        const label = running ? t("Pause") : t("Run");
+        const label = running ? Locale.LS("Pause") : Locale.LS("Run");
         this.runBtn.setAttribute("aria-label", label);
         this.runBtn.title = label;
         this.runBtn.classList.toggle("mStopped", !running);
@@ -226,7 +226,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         }
         if (prev === "view" && m === "edit" && !this.editHintShown) {
             this.editHintShown = true;
-            this.toast(t("Drag an element to move it"));
+            this.toast(Locale.LS("Drag an element to move it"));
         }
         this.updateUndoButtons();
         this.app.repaint();
@@ -239,7 +239,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         this.sheet.close();
         this.setMode("place");
         this.placeClass = cls;
-        this.modeLabel.textContent = t("Tap the circuit to place: ") + label;
+        this.modeLabel.textContent = Locale.LS("Tap the circuit to place: ") + label;
     }
 
     startWire(): void {
@@ -247,7 +247,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
             return;
         this.sheet.close();
         this.setMode("wire");
-        this.modeLabel.textContent = t("Draw wires with your finger");
+        this.modeLabel.textContent = Locale.LS("Draw wires with your finger");
     }
 
     onPlaced(elm: CircuitElm | null): void {
@@ -286,11 +286,11 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
     }
 
     openBrowser(): void {
-        this.sheet.open({ title: t("Circuits"), body: this.browser.build(), size: "full" });
+        this.sheet.open({ title: Locale.LS("Circuits"), body: this.browser.build(), size: "full" });
     }
 
     openPalette(): void {
-        this.sheet.open({ title: t("+ Element"), body: this.palette.build(), size: "half" });
+        this.sheet.open({ title: Locale.LS("Add"), body: this.palette.build(), size: "half" });
     }
 
     openElement(elm: CircuitElm): void {
@@ -375,16 +375,16 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
             this.app.repaint();
         };
         const row = this.div("mActions");
-        row.appendChild(this.btn("mAction", t("Settings"), () => run("properties", true)));
-        row.appendChild(this.btn("mAction", "½× " + t("Slower"), () => run("speed1/2", false)));
-        row.appendChild(this.btn("mAction", "2× " + t("Faster"), () => run("speed2", false)));
-        row.appendChild(this.btn("mAction", t("Clear"), () => run("reset", false)));
-        row.appendChild(this.btn("mAction mDanger", t("Remove"), () => run("remove", true)));
+        row.appendChild(this.btn("mAction", Locale.LS("Properties..."), () => run("properties", true)));
+        row.appendChild(this.btn("mAction", "½× " + Locale.LS("Slower"), () => run("speed1/2", false)));
+        row.appendChild(this.btn("mAction", "2× " + Locale.LS("Faster"), () => run("speed2", false)));
+        row.appendChild(this.btn("mAction", Locale.LS("Clear"), () => run("reset", false)));
+        row.appendChild(this.btn("mAction mDanger", Locale.LS("Remove"), () => run("remove", true)));
         body.appendChild(row);
 
         const h = this.div("mField");
         const hl = this.div("mFieldLabel");
-        hl.textContent = t("Scope height");
+        hl.textContent = Locale.LS("Scope height");
         h.appendChild(hl);
         const seg = this.div("mSegmented");
         for (const f of SCOPE_HEIGHTS) {
@@ -395,7 +395,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         body.appendChild(h);
 
         const elm = sm.scopes[index].getElm();
-        const title = t("Scope") + (elm != null ? ": " + ElementSheet.titleFor(elm) : "");
+        const title = Locale.LS("Scope") + (elm != null ? ": " + ElementSheet.titleFor(elm) : "");
         this.sheet.open({ title, body, size: "peek" });
     }
 
@@ -408,7 +408,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
     private cycleScopeHeight(): void {
         const sm = this.app.scopeManager;
         if (sm.scopeCount === 0) {
-            this.toast(t("No scopes. Tap an element and choose “Show in scope”."));
+            this.toast(Locale.LS("No scopes. Tap an element and choose View in Scope."));
             return;
         }
         const cur = sm.scopeHeightFraction;
@@ -430,17 +430,17 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         const menus = app.menus;
         const body = this.div("mMenu");
 
-        body.appendChild(this.sliderRow(t("Simulation speed"), 0, 259, app.ui.speedBar.getValue(),
+        body.appendChild(this.sliderRow(Locale.LS("Simulation Speed"), 0, 259, app.ui.speedBar.getValue(),
             v => app.ui.speedBar.setValue(v)));
-        body.appendChild(this.sliderRow(t("Current speed"), 1, 99, app.ui.currentBar.getValue(),
+        body.appendChild(this.sliderRow(Locale.LS("Current Speed"), 1, 99, app.ui.currentBar.getValue(),
             v => app.ui.currentBar.setValue(v)));
 
         const toggles: [string, CheckItem][] = [
-            [t("Show current"), menus.dotsCheckItem],
-            [t("Show voltage colors"), menus.voltsCheckItem],
-            [t("Show values"), menus.showValuesCheckItem],
-            [t("European resistors"), menus.euroResistorCheckItem],
-            [t("White background"), menus.printableCheckItem],
+            [Locale.LS("Show Current"), menus.dotsCheckItem],
+            [Locale.LS("Show Voltage"), menus.voltsCheckItem],
+            [Locale.LS("Show Values"), menus.showValuesCheckItem],
+            [Locale.LS("European Resistors"), menus.euroResistorCheckItem],
+            [Locale.LS("White Background"), menus.printableCheckItem],
         ];
         const boxes: [HTMLInputElement, CheckItem][] = [];
         for (const [label, item] of toggles) {
@@ -466,19 +466,19 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         }
 
         const list = this.div("mMenuList");
-        list.appendChild(this.btn("mRow", "🔗 " + t("Share link"), () => this.shareLink()));
-        list.appendChild(this.btn("mRow", "💾 " + t("Save file"), () => this.saveFile()));
-        list.appendChild(this.btn("mRow", "📋 " + t("Import from text"), () => {
+        list.appendChild(this.btn("mRow", "🔗 " + Locale.LS("Export As Link..."), () => this.shareLink()));
+        list.appendChild(this.btn("mRow", "💾 " + Locale.LS("Save As..."), () => this.saveFile()));
+        list.appendChild(this.btn("mRow", "📋 " + Locale.LS("Import From Text..."), () => {
             this.sheet.close();
             app.commands.menuPerformed("file", "importfromtext");
         }));
-        list.appendChild(this.btn("mRow", "🖥 " + t("Open full version"), () => {
+        list.appendChild(this.btn("mRow", "🖥 " + Locale.LS("Open full version"), () => {
             window.location.href = "circuitjs.html?ctz=" + this.compressedCircuit();
         }));
-        list.appendChild(this.btn("mRow", "ⓘ " + t("About / license"), () => this.openAbout()));
+        list.appendChild(this.btn("mRow", "ⓘ " + Locale.LS("About / license"), () => this.openAbout()));
         body.appendChild(list);
 
-        this.sheet.open({ title: t("Menu"), body, size: "full" });
+        this.sheet.open({ title: Locale.LS("Menu"), body, size: "full" });
     }
 
     private sliderRow(label: string, min: number, max: number, value: number, set: (v: number) => void): HTMLElement {
@@ -544,16 +544,16 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         }
         try {
             await navigator.clipboard.writeText(link);
-            this.toast(t("Link copied"));
+            this.toast(Locale.LS("Link copied"));
         } catch (e) {
-            window.prompt(t("Share link"), link);
+            window.prompt(Locale.LS("Export As Link..."), link);
         }
     }
 
     private openAbout(): void {
         const body = this.div("mAbout");
         const p1 = document.createElement("p");
-        p1.textContent = "CircuitJS1 " + CirSimClass.versionString + " — " + t("Mobile UI for CircuitJS1") + ".";
+        p1.textContent = "CircuitJS1 " + CirSimClass.versionString + " — " + Locale.LS("Mobile UI for CircuitJS1") + ".";
         const p2 = document.createElement("p");
         p2.textContent = "© Paul Falstad, Iain Sharp et al. " +
             "GNU General Public License v2 (or later).";
@@ -562,7 +562,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
         a.href = "https://github.com/pfalstad/circuitjs1";
         a.target = "_blank";
         a.rel = "noopener";
-        a.textContent = t("Source code") + ": github.com/pfalstad/circuitjs1";
+        a.textContent = Locale.LS("Source code") + ": github.com/pfalstad/circuitjs1";
         p3.appendChild(a);
         body.appendChild(p1);
         body.appendChild(p2);
@@ -572,11 +572,11 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
             this.sheet.close();
             this.app.commands.menuPerformed("file", "about");
         }));
-        row.appendChild(this.btn("mAction", t("Desktop version"), () => {
+        row.appendChild(this.btn("mAction", Locale.LS("Open full version"), () => {
             window.location.href = "circuitjs.html?ctz=" + this.compressedCircuit();
         }));
         body.appendChild(row);
-        this.sheet.open({ title: t("About / license"), body, size: "half" });
+        this.sheet.open({ title: Locale.LS("About / license"), body, size: "half" });
     }
 
     // ---- battery ----

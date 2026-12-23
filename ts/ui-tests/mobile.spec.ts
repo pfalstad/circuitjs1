@@ -345,11 +345,11 @@ test("held sideways, the bars are at the sides and the sheet is a panel", async 
     await expect(page.locator(".mTopBar .mTitle")).toBeVisible();
 });
 
-test("Save file shares the circuit as a file, or offers a download", async ({ page }) => {
+test("Save As shares the circuit as a file, or offers a download", async ({ page }) => {
     await open(page, "&startCircuit=lrc.txt");
     const save = async () => {
         await page.locator(".mTopBar .mIconBtn[aria-label=Menu]").tap();
-        await page.locator(".mRow", { hasText: "Save file" }).tap();
+        await page.locator(".mRow", { hasText: "Save As..." }).tap();
     };
     await page.evaluate(() => {
         const nav = navigator as any;
@@ -367,4 +367,17 @@ test("Save file shares the circuit as a file, or offers a download", async ({ pa
     const download = page.waitForEvent("download");
     await page.locator(".circuitDialog").getByRole("button", { name: "OK" }).tap();
     expect((await download).suggestedFilename()).toMatch(/\.txt$/);
+});
+
+test("the language comes from the same setting and catalogs as the desktop page", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("language", "de"));
+    await open(page);
+    const edit = page.locator(".mBarBtn").nth(3);
+    await expect(edit).toContainText("Bearbeiten");
+    await edit.tap();
+    await page.locator(".mEditBar .mBarBtn").first().tap();
+    await expect(page.locator(".mTile", { hasText: "Widerstand" })).toBeVisible();
+
+    await open(page, "&lang=pl");
+    await expect(page.locator(".mBarBtn").nth(1)).toContainText("Wyśrodkuj");
 });
