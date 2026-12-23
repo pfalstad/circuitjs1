@@ -2,7 +2,7 @@
 // given with test.use({ circuit })) and helpers that work in circuit coordinates, so
 // tests don't depend on where the canvas is or how it's zoomed.
 //
-// The app is reached through window.__app, which main.ts sets when the URL has ?uitest.
+// The app is reached through window.__app, which startup.ts sets when the URL has ?uitest.
 
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 

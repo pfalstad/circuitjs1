@@ -1,7 +1,7 @@
 // UI tests of the touch UI (mobile.html), on an emulated iPhone. Touches are sent with the
 // Chrome DevTools protocol (Input.dispatchTouchEvent), which gives real multi-touch.
 //
-// The app is reached through window.__app, which mobile-main.ts sets when the URL has ?uitest.
+// The app is reached through window.__app, which startup.ts sets when the URL has ?uitest.
 
 import { test, expect, devices, type Page, type CDPSession } from "@playwright/test";
 

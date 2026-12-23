@@ -8,7 +8,7 @@ the second entry (and the icon copy) in `vite.config.ts`, and a few hooks:
 ```
 ts/
   mobile.html            viewport-fit=cover, manifest, icons; loads mobile-main.ts
-  mobile-main.ts         main.ts with MobileUIManager instead of UIManager (keep in step)
+  mobile-main.ts         starts the app (startup.ts, shared with main.ts) with MobileUIManager
   mobile/
     MobileUIManager.ts   extends UIManager: hides the desktop chrome, sizes the canvas
                          from its wrapper (between the bars), recenters on rotation
