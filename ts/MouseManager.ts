@@ -1019,24 +1019,15 @@ export class MouseManager {
     }
 
     enableDisableMenuItems(): void {
-	let canFlipX = true;
-	let canFlipY = true;
-	let canFlipXY = true;
 	const selCount = this.sim.commands.countSelected();
-	for (const elm of this.ui.elmList) {
-	    if (elm.isSelected() || selCount === 0) {
-		if (!elm.canFlipX()) canFlipX = false;
-		if (!elm.canFlipY()) canFlipY = false;
-		if (!elm.canFlipXY()) canFlipXY = false;
-	    }
-	}
+	const allowed = this.sim.commands.getFlipsAllowed(null);
 	this.sim.menus.cutItem.setEnabled(selCount > 0);
 	this.sim.menus.copyItem.setEnabled(selCount > 0);
 	this.sim.menus.duplicateMultipleItem.setEnabled(selCount > 0);
-	this.sim.menus.rotateCCWItem.setEnabled(canFlipXY && canFlipY);
-	this.sim.menus.rotateCWItem.setEnabled(canFlipXY && canFlipY);
-	this.sim.menus.mirrorXItem.setEnabled(canFlipX);
-	this.sim.menus.mirrorYItem.setEnabled(canFlipY);
+	this.sim.menus.rotateCCWItem.setEnabled(allowed.rotate);
+	this.sim.menus.rotateCWItem.setEnabled(allowed.rotate);
+	this.sim.menus.mirrorXItem.setEnabled(allowed.mirrorX);
+	this.sim.menus.mirrorYItem.setEnabled(allowed.mirrorY);
     }
 
     setMouseElm(ce: CircuitElm | null): void {
@@ -1331,20 +1322,11 @@ export class MouseManager {
 		this.sim.menus.elmSplitMenuItem.setEnabled(this.mouseElm.isWireElm());
 		this.sim.menus.elmSliderMenuItem.setEnabled(this.sliderItemEnabled(this.mouseElm));
 
-		let canFlipX  = this.mouseElm.canFlipX();
-		let canFlipY  = this.mouseElm.canFlipY();
-		let canFlipXY = this.mouseElm.canFlipXY();
-		for (const elm of this.ui.elmList) {
-		    if (elm.isSelected()) {
-			if (!elm.canFlipX())  canFlipX  = false;
-			if (!elm.canFlipY())  canFlipY  = false;
-			if (!elm.canFlipXY()) canFlipXY = false;
-		    }
-		}
-		this.sim.menus.elmRotateCCWMenuItem.setEnabled(canFlipXY && canFlipY);
-		this.sim.menus.elmRotateCWMenuItem.setEnabled(canFlipXY && canFlipY);
-		this.sim.menus.elmMirrorXMenuItem.setEnabled(canFlipX);
-		this.sim.menus.elmMirrorYMenuItem.setEnabled(canFlipY);
+		const allowed = this.sim.commands.getFlipsAllowed(this.mouseElm);
+		this.sim.menus.elmRotateCCWMenuItem.setEnabled(allowed.rotate);
+		this.sim.menus.elmRotateCWMenuItem.setEnabled(allowed.rotate);
+		this.sim.menus.elmMirrorXMenuItem.setEnabled(allowed.mirrorX);
+		this.sim.menus.elmMirrorYMenuItem.setEnabled(allowed.mirrorY);
 		this.ui.showContextPanel(this.sim.menus.elmMenuBar, this.menuClientX, this.menuClientY);
 	    } else {
 		const s = this.mouseElm as any; // ScopeElm

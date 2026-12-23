@@ -167,6 +167,15 @@ export class CirSim {
     // format is "cmd:<menu>:<item>"
     static readonly RUNSTOP_SHORTCUT_ACTION = "cmd:key:runstop";
     static readonly COMMAND_PALETTE_SHORTCUT_ACTION = "cmd:key:commandpalette";
+    // commands (as opposed to components) that can be assigned a shortcut in the shortcuts dialog
+    static readonly SHORTCUT_COMMANDS: { label: string; action: string }[] = [
+        { label: "Start/Stop Simulation", action: CirSim.RUNSTOP_SHORTCUT_ACTION },
+        { label: "Command Palette",       action: CirSim.COMMAND_PALETTE_SHORTCUT_ACTION },
+        { label: "Mirror X",              action: "cmd:key:mirrorX" },
+        { label: "Mirror Y",              action: "cmd:key:mirrorY" },
+        { label: "Rotate CCW",            action: "cmd:key:rotateCCW" },
+        { label: "Rotate CW",             action: "cmd:key:rotateCW" },
+    ];
     classToLabelMap: Map<string, string> = new Map();
 
     random: { nextInt(): number; nextDouble(): number } = {

@@ -27,8 +27,8 @@ export class ShortcutsDialog extends Dialog {
     ui: any;
     textBoxes: HTMLInputElement[] = [];
     shortcuts: string[] = [];
-    // target each row applies to: a mainMenuItems index, -1 for run/stop, -2 for command palette
-    rowMenuItemIndex: number[] = [];
+    // target each row applies to: a mainMenuItems index, or a command ("cmd:<menu>:<item>")
+    rowTargets: (number | string)[] = [];
     okButton!: HTMLButtonElement;
 
     constructor(sim: CirSim) {
@@ -50,49 +50,41 @@ export class ShortcutsDialog extends Dialog {
         this.dialogEl.appendChild(sp);
 
         // build the list of things we can assign a shortcut to: every menu item that
-        // accepts a shortcut, plus the "start/stop simulation" action
-        const rowNames: string[] = [];
-        const rowInitialShortcuts: string[] = [];
+        // accepts a shortcut, plus the commands in SHORTCUT_COMMANDS
+        const rows: { name: string; shortcut: string; target: number | string }[] = [];
         let i: number;
         for (i = 0; i !== this.ui.mainMenuItems.length; i++) {
             const item = this.ui.mainMenuItems[i];
             if (item.getShortcut().length > 1)
                 break;
-            rowNames.push(item.getLabel());
-            rowInitialShortcuts.push(item.getShortcut());
-            this.rowMenuItemIndex.push(i);
+            rows.push({ name: item.getLabel(), shortcut: item.getShortcut(), target: i });
         }
-        let runStopShortcut = "";
-        let commandPaletteShortcut = "/";
-        for (const [key, value] of this.sim.shortcuts) {
-            if (value === CirSim.RUNSTOP_SHORTCUT_ACTION)
-                runStopShortcut = String.fromCharCode(key);
-            else if (value === CirSim.COMMAND_PALETTE_SHORTCUT_ACTION)
-                commandPaletteShortcut = String.fromCharCode(key);
+        for (const cmd of CirSim.SHORTCUT_COMMANDS) {
+            let shortcut = cmd.action === CirSim.COMMAND_PALETTE_SHORTCUT_ACTION ? "/" : "";
+            for (const [key, value] of this.sim.shortcuts)
+                if (value === cmd.action)
+                    shortcut = String.fromCharCode(key);
+            rows.push({ name: Locale.LS(cmd.label), shortcut, target: cmd.action });
         }
-        rowNames.push(Locale.LS("Start/Stop Simulation"));
-        rowInitialShortcuts.push(runStopShortcut);
-        this.rowMenuItemIndex.push(-1);
-        rowNames.push(Locale.LS("Command Palette"));
-        rowInitialShortcuts.push(commandPaletteShortcut);
-        this.rowMenuItemIndex.push(-2); // not a mainMenuItems row; see enterPressed()
+        rows.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+        this.rowTargets = rows.map(r => r.target);
 
         const table = document.createElement("table");
         sp.appendChild(table);
-        for (i = 0; i !== rowNames.length; i++) {
+        for (i = 0; i !== rows.length; i++) {
             const row = i;
             const tr = document.createElement("tr");
             table.appendChild(tr);
 
             const nameTd = document.createElement("td");
-            nameTd.textContent = rowNames[i];
+            nameTd.textContent = rows[i].name;
             tr.appendChild(nameTd);
 
             const text = document.createElement("input");
             text.type = "text";
             text.readOnly = true;
-            text.value = KeyNames.displayText(rowInitialShortcuts[i]) ?? "";
-            this.shortcuts.push(rowInitialShortcuts[i]);
+            text.value = KeyNames.displayText(rows[i].shortcut) ?? "";
+            this.shortcuts.push(rows[i].shortcut);
             text.addEventListener("keydown", (ev: KeyboardEvent) => {
                 const keyCode = ev.keyCode;
                 const placeholder = KeyNames.keyCodeToPlaceholder(keyCode, ev.shiftKey,
@@ -155,8 +147,9 @@ export class ShortcutsDialog extends Dialog {
         // load new ones
         for (let i = 0; i !== this.shortcuts.length; i++) {
             const str = this.shortcuts[i];
-            const menuItemIndex = this.rowMenuItemIndex[i];
-            if (menuItemIndex >= 0) {
+            const target = this.rowTargets[i];
+            if (typeof target === "number") {
+                const menuItemIndex = target;
                 const item = this.ui.mainMenuItems[menuItemIndex];
                 item.setShortcut(str);
                 // the element menu is built twice (right-click menu and Draw menu), so update
@@ -167,13 +160,8 @@ export class ShortcutsDialog extends Dialog {
                         this.ui.mainMenuItems[j].setShortcut(str);
                 if (str.length > 0)
                     this.sim.shortcuts.set(str.charCodeAt(0), this.ui.mainMenuItemNames[menuItemIndex]);
-            } else if (menuItemIndex === -1) {
-                if (str.length > 0)
-                    this.sim.shortcuts.set(str.charCodeAt(0), CirSim.RUNSTOP_SHORTCUT_ACTION);
-            } else if (menuItemIndex === -2) {
-                if (str.length > 0)
-                    this.sim.shortcuts.set(str.charCodeAt(0), CirSim.COMMAND_PALETTE_SHORTCUT_ACTION);
-            }
+            } else if (str.length > 0)
+                this.sim.shortcuts.set(str.charCodeAt(0), target);
         }
         // save to local storage
         this.sim.saveShortcuts();
