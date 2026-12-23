@@ -122,6 +122,7 @@ export class Scope {
 
     static cursorTime: number = -1;
     static dragStartTime: number = -1;
+    static dragStartScope: Scope | null = null;
     static cursorUnits: number = 0;
     static cursorScope: Scope | null = null;
     static draggingPlotYScope: Scope | null = null;
@@ -533,8 +534,13 @@ export class Scope {
         */
         this.plots = this.visiblePlots;
         this.plots.push(...s.visiblePlots);
+        // hidden plots were just dropped, so this only affects the ones that were showing
+        this.showV = this.showV || s.showV;
+        this.showI = this.showI || s.showI;
         s.plots.length = 0;
         this.calcVisiblePlots();
+        // the other scope's plots may have had a different width or speed
+        this.resetGraph();
     }
 
     // separate this scope's plots into separate scopes and return them in arr[pos], arr[pos+1], etc.  return new length of array.
@@ -1109,6 +1115,7 @@ export class Scope {
         if (this.plot2d.enabled || this.fftPlot.enabled || this.visiblePlots.length === 0)
             return;
         Scope.dragStartTime = this.mouseXToTime(mouseX);
+        Scope.dragStartScope = this;
     }
 
     // find selected plot
@@ -1201,7 +1208,7 @@ export class Scope {
             return;
 
         // draw drag-start cursor and delta readout
-        if (Scope.dragStartTime >= 0 && Scope.cursorScope === this && plot !== null && !this.plot2d.enabled && !this.fftPlot.enabled) {
+        if (Scope.dragStartTime >= 0 && Scope.dragStartScope === this && Scope.cursorScope === this && plot !== null && !this.plot2d.enabled && !this.fftPlot.enabled) {
             const dragX = this.timeToX(Scope.dragStartTime);
             if (dragX >= this.rect.x && dragX < this.rect.x + this.rect.width) {
                 g.setColor(CircuitElm.lightGrayColor);

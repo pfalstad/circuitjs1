@@ -313,6 +313,37 @@ export class ScopeManager {
         this.scopes[this.scopeCount++] = sc;
     }
 
+    isFull(): boolean { return this.scopeCount >= this.scopes.length; }
+
+    // rearrange the docked scopes; each column is listed top to bottom
+    setColumns(cols: Scope[][]): void {
+        let n = 0, pos = 0;
+        for (const col of cols) {
+            if (col.length === 0)
+                continue;
+            for (const s of col) {
+                s.position = pos;
+                this.scopes[n++] = s;
+            }
+            pos++;
+        }
+        this.scopeCount = n;
+        this.scopeSelected = -1;
+    }
+
+    // remove an undocked scope's element, but not the scope itself, which is going somewhere else
+    removeScopeElm(elm: ScopeElm): void {
+        elm.clearElmScope();
+        const i = this.sim.elmList.indexOf(elm);
+        if (i >= 0) {
+            elm.delete();
+            this.sim.elmList.splice(i, 1);
+        }
+        // (this is rebuilt when the circuit is analyzed, but the mouse could be pressed before that)
+        if (this.sim.scopeElmArr != null)
+            this.sim.scopeElmArr = this.sim.scopeElmArr.filter(e => e !== elm);
+    }
+
     clearScopes(): void {
         this.scopeCount = 0;
     }

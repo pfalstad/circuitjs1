@@ -1141,6 +1141,7 @@ export class UIManager {
 
         perfmon.startContext("drawBottomArea()");
         this.drawBottomArea(g);
+        this.mouse.scopeDragger.draw(g);
         perfmon.stopContext();
 
         g.setColor(Color.white);
@@ -1212,6 +1213,9 @@ export class UIManager {
         // while dragging the splitter, the mouse sits on the top edge of the scopes;
         // don't treat that as hovering over a plot
         if (this.mouse.tempMouseMode === MouseManager.MODE_DRAG_SPLITTER)
+            return;
+        // same when moving a scope over the others
+        if (this.mouse.scopeDragger.isActive())
             return;
         const ct = this.app.stopMessage != null ? 0 : this.app.scopeManager.scopeCount;
         for (let i = 0; i !== ct; i++)
@@ -1708,6 +1712,11 @@ export class UIManager {
         // anywhere on the page (not just over the canvas), so it needs to be tracked here.
         if (this.mouse.isToolbarDragPending() && code === KEY_ESCAPE)
             this.mouse.cancelToolbarDrag();
+
+        if (code === KEY_ESCAPE && this.mouse.cancelScopeDrag()) {
+            e.preventDefault();
+            return;
+        }
 
         // Handle Shift key for net highlighting (works regardless of dialog state)
         if (code === 16) {

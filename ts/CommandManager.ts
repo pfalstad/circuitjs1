@@ -287,19 +287,14 @@ export class CommandManager {
 
             if (item == "dock") {
                 const elm = this.app.mouse.menuElm as any;
-                if (sm.scopeCount == sm.scopes.length || !elm?.elmScope)
+                if (sm.isFull() || !elm?.elmScope)
                     return;
-                sm.scopes[sm.scopeCount] = elm.elmScope;
-                elm.clearElmScope();
-                sm.scopes[sm.scopeCount].position = sm.scopeCount;
-                sm.scopeCount++;
-                // remove the floating scope element itself.  (doDelete() would miss it, since
-                // it's not the mouse element any more, and would delete any selected elements)
-                const i = this.app.elmList.indexOf(elm);
-                if (i >= 0) {
-                    elm.delete();
-                    this.app.elmList.splice(i, 1);
-                }
+                const scope = elm.elmScope;
+                // (doDelete() would miss the floating scope element, since it's not the mouse
+                // element any more, and would delete any selected elements)
+                sm.removeScopeElm(elm);
+                scope.position = sm.scopeCount;
+                sm.scopes[sm.scopeCount++] = scope;
                 this.app.needAnalyze();      // need to rebuild scopeElmArr
             }
             if (item == "undock") {

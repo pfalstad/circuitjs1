@@ -24,6 +24,7 @@ import { CircuitElm } from "./CircuitElm";
 import { Point } from "./Point";
 import { CircuitNode } from "./CircuitNode";
 import { Scope } from "./Scope";
+import { ScopeDragger } from "./ScopeDragger";
 import { Graphics } from "./Graphics";
 import { Rectangle } from "./Rectangle";
 import { Locale } from "./Locale";
@@ -90,6 +91,7 @@ export class MouseManager {
     // shift is released, so shift-clicking through a selection doesn't keep lighting up nets
     netHighlightSuppressed: boolean = false;
     scopePlotRoles: Map<CircuitElm, string> = new Map();
+    readonly scopeDragger: ScopeDragger;
     draggingPost: number = -1;
     heldSwitchElm: CircuitElm | null = null; // SwitchElm
     private mouseDragging: boolean = false;
@@ -140,6 +142,7 @@ export class MouseManager {
     constructor(sim: CirSim, ui: any) {
 	this.sim = sim;
 	this.ui = ui;
+	this.scopeDragger = new ScopeDragger(sim);
     }
 
     register(canvas: HTMLCanvasElement): void {
@@ -206,6 +209,7 @@ export class MouseManager {
 		    this.dragElm.delete();
 		    this.dragElm = null;
 		}
+		this.scopeDragger.reset();
 		lastTap = 0; // a multi-touch gesture is never part of a double-tap sequence
 		this.twoFingerTouch(midX, midY - cv.getBoundingClientRect().top);
 		return;
@@ -430,6 +434,11 @@ export class MouseManager {
 
 	if (this.tempMouseMode === MouseManager.MODE_DRAG_SPLITTER) {
 	    this.dragSplitter(ex, ey);
+	    return;
+	}
+	// moving a scope into, around, or out of the scopes at the bottom
+	if (this.scopeDragger.mouseMoved(ex, ey)) {
+	    this.sim.repaint();
 	    return;
 	}
 	// mouse was pressed in one of the scopes at the bottom (scopeSelected isn't updated
@@ -1397,6 +1406,15 @@ export class MouseManager {
 	this.sim.repaint();
     }
 
+    // returns true if a scope was being moved
+    cancelScopeDrag(): boolean {
+	if (!this.scopeDragger.cancel())
+	    return false;
+	Scope.dragStartTime = -1;
+	this.sim.repaint();
+	return true;
+    }
+
     clearMouseElm(): void {
 	this.sim.scopeManager.scopeSelected = -1;
 	this.setMouseElm(null);
@@ -1490,6 +1508,14 @@ export class MouseManager {
 		Scope.cursorScope.startDragPlotY(ex, ey))
 	    return;
 
+	// dragging a docked scope moves it, once the mouse is outside it
+	const plainPress = e.button === 0 && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+	    !this.ui.isReadOnly() && !this.sim.modalDialogIsShowing();
+	const sm = this.sim.scopeManager;
+	this.scopeDragger.reset();
+	if (plainPress && sm.scopeSelected !== -1)
+	    this.scopeDragger.pressDocked(sm.scopes[sm.scopeSelected]);
+
 	const gx = this.inverseTransformX(ex);
 	const gy = this.inverseTransformY(ey);
 	if (!this.noSwitchToggle && this.doSwitch(gx, gy)) {
@@ -1511,6 +1537,11 @@ export class MouseManager {
 	    this.mouseElm.getHandleGrabbedClose(gx, gy, MouseManager.POSTGRABSQ, MouseManager.MINPOSTGRABSIZE) >= 0 &&
 	    !this.anySelectedButMouse())
 	    this.tempMouseMode = MouseManager.MODE_DRAG_POST;
+
+	// an undocked scope being moved (not resized) can be docked
+	if (plainPress && sm.scopeSelected === -1 && this.tempMouseMode === MouseManager.MODE_SELECT &&
+	    this.mouseElm != null && this.mouseElm.isScopeElm() && !this.anySelectedButMouse())
+	    this.scopeDragger.pressUndocked(this.mouseElm as any);
 
 	if (this.tempMouseMode !== MouseManager.MODE_SELECT && this.tempMouseMode !== MouseManager.MODE_DRAG_SELECTED)
 	    this.clearSelection();
@@ -1600,6 +1631,16 @@ export class MouseManager {
 	if (this.isToolbarDragPending())
 	    return;
 
+	if (this.scopeDragger.isActive() || this.scopeDragger.isCancelled()) {
+	    if (this.scopeDragger.drop()) {
+		this.clearSelection();
+		this.clearMouseElm();
+		this.dragChangedCircuit = true;	// save the recovery copy
+	    }
+	    this.endDrag();
+	    return;
+	}
+
 	// shift-click (no drag) on an element toggles it in or out of the selection.  this also
 	// covers a shift-click on a lone element's end, which mousedown turned into a post drag
 	// (so that shift-drag there still moves all the posts at that point)
@@ -1678,6 +1719,7 @@ export class MouseManager {
 	this.mouseDragging = false;
 	Scope.dragStartTime = -1;
 	Scope.endDragPlotY();
+	this.scopeDragger.reset();
 
 	this.tempMouseMode = this.mouseMode;
 	this.selectedArea = null;
