@@ -162,6 +162,7 @@ opint-invert-amp.txt 741 (inverting amplifier)
 opint-slew.txt 741 Slew Rate
 opint-current.txt 741 Current Limits
 lm393.txt LM393 Comparator Internals
+window-comparator.txt Window Comparator
 +Chaotic Circuits
 rossler.txt Rossler
 vilnius.txt Vilnius
@@ -406,6 +407,7 @@ tone-decoder.txt Two-Tone Decoder
 adsr.txt Envelope Generator (ADSR)
 moog-ladder.txt Moog Ladder Filter
 fuzz.txt Diode-Clipping Fuzz
+bbd.txt Bucket Brigade Delay
 -
 +Transmission Lines
 tl.txt Simple TL
