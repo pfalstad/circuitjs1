@@ -132,6 +132,51 @@ test("move an element by dragging it", async ({ sim, page }) => {
     expect((await sim.elements())[0]).toMatchObject({ x: 96, y: 144, x2: 192, y2: 144 });
 });
 
+test("dragging a part's body in draw mode moves it", async ({ sim, page }) => {
+    await sim.draw("r", 96, 96, 192, 96);
+    await sim.move(144, 96);
+    await expect(sim.canvas).toHaveCSS("cursor", "move");
+    await sim.drag(144, 96, 144, 150);
+    expect(await sim.elements()).toHaveLength(1);
+    expect((await sim.elements())[0]).toMatchObject({ x: 96, y: 144, x2: 192, y2: 144 });
+    // still drawing resistors
+    await sim.drag(96, 240, 192, 240);
+    expect(await sim.elements()).toHaveLength(2);
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+    expect(await sim.elements()).toHaveLength(1);
+    expect((await sim.elements())[0]).toMatchObject({ y: 96, y2: 96 });
+});
+
+test("in draw mode, dragging from a post, lead or wire draws", async ({ sim }) => {
+    await sim.draw("r", 96, 96, 192, 96);
+    await sim.draw("w", 192, 96, 288, 96);
+    for (const x of [96, 112, 240]) {    // post, lead, middle of the wire
+        await sim.drag(x, 96, x, 192);
+        expect(await sim.elements()).toContainEqual(
+            expect.objectContaining({ type: "WireElm", x, y: 96, x2: x, y2: 192 }));
+    }
+});
+
+test("in draw mode, dragging from beside a gate's output lead draws", async ({ sim }) => {
+    await sim.menu("Draw", "Logic Gates, Input and Output", "Add OR Gate");
+    await sim.drag(96, 96, 256, 96);
+    const gate = (await sim.elements())[0];
+    await sim.draw("w", 240, 80, 240, 16);
+    const elms = await sim.elements();
+    expect(elms[0]).toMatchObject({ x: gate.x, y: gate.y });
+    expect(elms).toContainEqual(expect.objectContaining({ type: "WireElm", x: 240, y: 80, x2: 240, y2: 16 }));
+});
+
+test("a box can be drawn starting on a part", async ({ sim }) => {
+    await sim.draw("r", 96, 96, 192, 96);
+    await sim.menu("Draw", "Outputs and Labels", "Add Box");
+    await sim.drag(144, 96, 304, 208);
+    const elms = await sim.elements();
+    expect(elms.map(e => e.type).sort()).toEqual(["BoxElm", "ResistorElm"]);
+    expect(elms.find(e => e.type === "ResistorElm")).toMatchObject({ x: 96, y: 96 });
+});
+
 test("clicking an element opens its properties", async ({ sim, page }) => {
     await sim.draw("r", 96, 96, 192, 96);
     await page.keyboard.press("Escape");

@@ -46,6 +46,8 @@ export class MouseManager {
 
     static readonly POSTGRABSQ     = 25;
     static readonly MINPOSTGRABSIZE = 256;
+    // things that are often drawn on top of parts
+    private static readonly OVERLAY_CLASSES = new Set(["TextElm", "BoxElm", "LineElm", "LinkElm", "ScopeElm"]);
 
     static lastSubcircuitMenuUpdate: number = 0;
 
@@ -1131,7 +1133,11 @@ export class MouseManager {
 	this.mouseSelect(e);
 	const overLink = this.mouseElm != null && this.mouseElm.isLinkElm() && this.mouseMode !== MouseManager.MODE_ADD_ELM;
 	const overTimeStep = this.mouseElm == null && this.ui.isOverTimeStep(this.mouseCursorX, this.mouseCursorY);
-	(canvas as HTMLElement).style.cursor = (overLink || overTimeStep) ? "pointer" : "";
+	// (clicking a switch flips it, so don't suggest it can be moved)
+	const canGrab = !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey &&
+	    !(this.mouseElm?.isSwitchElm()) &&
+	    this.canGrabInDrawMode(this.inverseTransformX(this.mouseCursorX), this.inverseTransformY(this.mouseCursorY));
+	(canvas as HTMLElement).style.cursor = (overLink || overTimeStep) ? "pointer" : canGrab ? "move" : "";
 	this.sim.scopeManager.scopeMenuSelected = -1;
     }
 
@@ -1421,6 +1427,40 @@ export class MouseManager {
 	this.scopePlotRoles.clear();
     }
 
+    // are we in draw mode with the mouse on the body of a part, so that dragging should move
+    // the part instead of drawing a new one?  Not if the user could be making a connection
+    // (at a post, or partway along a wire or lead, which gets split), or if either the part
+    // or the thing being drawn is just graphics, which can overlap other things.
+    private canGrabInDrawMode(gx: number, gy: number): boolean {
+	const me = this.mouseElm;
+	if (this.mouseMode !== MouseManager.MODE_ADD_ELM || me == null || this.ui.isReadOnly() ||
+	    this.sim.scopeManager.scopeSelected !== -1 || this.mousePost !== -1)
+	    return false;
+	if (me.isWireElm() || me.isGraphicElm() || me.isScopeElm() ||
+	    MouseManager.OVERLAY_CLASSES.has(this.ui.mouseModeStr))
+	    return false;
+	// a new part would start at the nearest grid point, so check for connections there
+	const x = this.snapGrid(gx), y = this.snapGrid(gy);
+	if (me.getLeadPost(x, y) >= 0)
+	    return false;
+	// the bounding box also takes in the empty space beside the leads, where wires often
+	// start (next to a gate's output, say), so only count the part between the leads
+	const dx = me.x2 - me.x, dy = me.y2 - me.y;
+	const along = (px: number, py: number) => (px - me.x) * dx + (py - me.y) * dy;
+	if (me.lead1 != null && along(gx, gy) < along(me.lead1.x, me.lead1.y))
+	    return false;
+	if (me.lead2 != null && me.getPostCount() > 1 && along(gx, gy) > along(me.lead2.x, me.lead2.y))
+	    return false;
+	for (const ce of this.ui.elmList as CircuitElm[]) {
+	    for (let i = 0; i < ce.getPostCount(); i++) {
+		const p = ce.getPost(i);
+		if (p != null && p.x === x && p.y === y)
+		    return false;
+	    }
+	}
+	return true;
+    }
+
     private onMouseDown(e: MouseEvent): void {
 	e.preventDefault();
 
@@ -1542,6 +1582,13 @@ export class MouseManager {
 	if (plainPress && sm.scopeSelected === -1 && this.tempMouseMode === MouseManager.MODE_SELECT &&
 	    this.mouseElm != null && this.mouseElm.isScopeElm() && !this.anySelectedButMouse())
 	    this.scopeDragger.pressUndocked(this.mouseElm as any);
+
+	// in draw mode, dragging the body of an existing part moves it rather than drawing a new one
+	if (plainPress && this.canGrabInDrawMode(gx, gy)) {
+	    this.tempMouseMode = MouseManager.MODE_SELECT;
+	    if (!this.mouseElmWasSelected)
+		this.clearSelection();
+	}
 
 	if (this.tempMouseMode !== MouseManager.MODE_SELECT && this.tempMouseMode !== MouseManager.MODE_DRAG_SELECTED)
 	    this.clearSelection();
