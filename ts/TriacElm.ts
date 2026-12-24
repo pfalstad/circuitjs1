@@ -23,6 +23,13 @@
 // 1,3 = variable resistor
 // 3,0 = back-to-back diodes
 // 2,1 = resistor
+//
+// The original model turns on and off once a time step, so it can switch back and forth
+// forever if neither one is consistent.  The v2 model (FLAG_V2) uses a ThyristorSwitch for the
+// variable resistor, which can settle part way on.  It also has one more internal node and
+// gate junctions:
+// 2,4 = gate series resistance
+// 4,1 = back-to-back diodes
 // MT1 and MT2 are nodes 1 and 0 (instead of 0 and 1) so that MT1 will be at the bottom when drawn bottom-to-top
 
 import { CircuitElm } from "./CircuitElm";
@@ -34,6 +41,7 @@ import { Graphics } from "./Graphics";
 import { Point } from "./Point";
 import { Polygon } from "./Polygon";
 import { StringTokenizer } from "./StringTokenizer";
+import { ThyristorSwitch } from "./ThyristorSwitch";
 import { parseFloatStrict } from "./NumberParse";
 
 export class TriacElm extends CircuitElm {
@@ -41,9 +49,16 @@ export class TriacElm extends CircuitElm {
     readonly mt2node = 0;
     readonly gnode   = 2;
     readonly mtinode = 3;
+    readonly gjnode  = 4;
+    readonly FLAG_V2 = 2;
+
+    static readonly gateSeriesResistance = 5;
 
     diode03!: Diode;
     diode30!: Diode;
+    gateDiode41!: Diode;
+    gateDiode14!: Diode;
+    v2switch!: ThyristorSwitch;
     state: boolean = false;
 
     i1: number = 0;
@@ -63,6 +78,7 @@ export class TriacElm extends CircuitElm {
         if (xb === undefined) {
             super(xxOrXa, yyOrYa);
             this.setDefaults();
+            this.flags |= this.FLAG_V2;
         } else {
             super(xxOrXa, yyOrYa, xb, yb!, f!);
             this.setDefaults();
@@ -81,17 +97,34 @@ export class TriacElm extends CircuitElm {
     }
 
     setup(): void {
+        this.allocNodes(); // the flags affect how many we need
         this.diode03 = new Diode(CircuitElm.sim);
         this.diode03.setupForDefaultModel();
         this.diode30 = new Diode(CircuitElm.sim);
         this.diode30.setupForDefaultModel();
+        this.gateDiode41 = new Diode(CircuitElm.sim);
+        this.gateDiode41.setupForDefaultModel();
+        this.gateDiode14 = new Diode(CircuitElm.sim);
+        this.gateDiode14.setupForDefaultModel();
+        this.v2switch = new ThyristorSwitch(CircuitElm.sim, this.v2switch?.state ?? (this.state ? ThyristorSwitch.xMax : 0));
+        if (this.isV2())
+            this.aresistance = this.v2switch.resistance;
     }
+
+    isV2(): boolean { return (this.flags & this.FLAG_V2) !== 0; }
 
     nonLinear(): boolean { return true; }
 
     reset(): void {
         this.diode03.reset();
         this.diode30.reset();
+        if (this.isV2()) {
+            this.gateDiode41.reset();
+            this.gateDiode14.reset();
+            this.v2switch.setState(0);
+            this.aresistance = this.v2switch.resistance;
+            this.state = false;
+        }
         this.curcount_1 = this.curcount_2 = this.curcount_g = 0;
     }
 
@@ -106,6 +139,8 @@ export class TriacElm extends CircuitElm {
 
     dumpXmlState(doc: Document, elem: Element): void {
         CircuitXMLSerializer.dumpAttr(elem, "st", this.state);
+        if (this.isV2())
+            CircuitXMLSerializer.dumpAttr(elem, "sx", this.v2switch.state);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
@@ -114,6 +149,7 @@ export class TriacElm extends CircuitElm {
         this.holdingI    = xml.parseDoubleAttr("hi",  this.holdingI);
         this.cresistance  = xml.parseDoubleAttr("cr",  this.cresistance);
         this.state        = xml.parseBooleanAttr("st", this.state);
+        this.v2switch.setState(xml.parseDoubleAttr("sx", this.state ? ThyristorSwitch.xMax : 0));
         this.setup();
     }
 
@@ -220,7 +256,7 @@ export class TriacElm extends CircuitElm {
     }
 
     getPostCount(): number { return 3; }
-    getInternalNodeCount(): number { return 1; }
+    getInternalNodeCount(): number { return this.isV2() ? 2 : 1; }
 
     stamp(): void {
         CircuitElm.sim.stampNonLinear(this.nodes[this.mt1node]);
@@ -230,17 +266,45 @@ export class TriacElm extends CircuitElm {
         CircuitElm.sim.stampResistor(this.nodes[this.gnode], this.nodes[this.mt1node], this.cresistance);
         this.diode03.stamp(this.nodes[this.mt2node], this.nodes[this.mtinode]);
         this.diode30.stamp(this.nodes[this.mtinode], this.nodes[this.mt2node]);
+        if (this.isV2()) {
+            CircuitElm.sim.stampResistor(this.nodes[this.gnode], this.nodes[this.gjnode], TriacElm.gateSeriesResistance);
+            this.gateDiode41.stamp(this.nodes[this.gjnode], this.nodes[this.mt1node]);
+            this.gateDiode14.stamp(this.nodes[this.mt1node], this.nodes[this.gjnode]);
+        }
     }
 
     startIteration(): void {
+        if (this.isV2()) {
+            this.v2switch.startIteration();
+            return;
+        }
         if (Math.abs(this.i2) < this.holdingI) this.state = false;
         if (Math.abs(this.ig) > this.triggerI)  this.state = true;
         this.aresistance = this.state ? .01 : 10e5;
     }
 
+    stepFinished(): void {
+        if (this.isV2()) {
+            this.v2switch.stepFinished();
+            this.state = this.v2switch.isOn();
+        }
+    }
+
     doStep(): void {
         this.diode03.doStep(this.nodes[this.mt2node].v - this.nodes[this.mtinode].v);
         this.diode30.doStep(this.nodes[this.mtinode].v - this.nodes[this.mt2node].v);
+        if (this.isV2()) {
+            const vd = this.nodes[this.mt2node].v - this.nodes[this.mtinode].v;
+            const vgd = this.nodes[this.gjnode].v - this.nodes[this.mt1node].v;
+            this.gateDiode41.doStep(vgd);
+            this.gateDiode14.doStep(-vgd);
+            const settled = (d: Diode, v: number) => Math.abs(v - d.lastvoltdiff) < .01;
+            // either direction of gate current triggers it
+            this.v2switch.doStep(Math.abs(this.ig) / this.triggerI + Math.abs(this.i2) / this.holdingI,
+                settled(this.diode03, vd) && settled(this.diode30, -vd) &&
+                settled(this.gateDiode41, vgd) && settled(this.gateDiode14, -vgd));
+            this.aresistance = this.v2switch.resistance;
+        }
         CircuitElm.sim.stampResistor(this.nodes[this.mtinode], this.nodes[this.mt1node], this.aresistance);
     }
 
@@ -260,6 +324,8 @@ export class TriacElm extends CircuitElm {
         else
             this.i2 = (this.nodes[this.mtinode].v - this.nodes[this.mt1node].v) / this.aresistance;
         this.ig = -(this.nodes[this.mt1node].v - this.nodes[this.gnode].v) / this.cresistance;
+        if (this.isV2())
+            this.ig += (this.nodes[this.gnode].v - this.nodes[this.gjnode].v) / TriacElm.gateSeriesResistance;
         this.i1 = -this.i2 - this.ig;
     }
 
@@ -273,6 +339,7 @@ export class TriacElm extends CircuitElm {
         if (n === 0) return new EditInfo("Trigger Current (A)",        this.triggerI,    0, 0).setPositive();
         if (n === 1) return new EditInfo("Holding Current (A)",        this.holdingI,    0, 0).setPositive();
         if (n === 2) return new EditInfo("Gate-MT1 Resistance (ohms)", this.cresistance, 0, 0).setPositive();
+        if (n === 3) return EditInfo.createCheckbox("V2 Model", this.isV2());
         return null;
     }
 
@@ -280,6 +347,13 @@ export class TriacElm extends CircuitElm {
         if (n === 0) this.triggerI    = ei.value;
         if (n === 1) this.holdingI    = ei.value;
         if (n === 2) this.cresistance = ei.value;
+        if (n === 3) {
+            // keep it on if it's on
+            if (!this.isV2())
+                this.v2switch.setState(this.state ? ThyristorSwitch.xMax : 0);
+            this.flags = ei.changeFlag(this.flags, this.FLAG_V2);
+            this.setup();
+        }
     }
 
     canViewInScope(): boolean { return true; }

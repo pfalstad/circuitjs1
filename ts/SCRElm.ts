@@ -23,6 +23,15 @@
 // 0, 3 = variable resistor
 // 3, 1 = diode
 // 2, 1 = 50 ohm resistor
+//
+// The original model switches the variable resistor between two values, on every
+// subiteration, which fails to converge if neither one is consistent (with a load on
+// the cathode, say, so that turning on takes away the gate current).
+//
+// The v2 model (FLAG_V2) has one more internal node and a gate junction:
+// 2, 4 = gate series resistance
+// 4, 1 = diode
+// Its resistor is a ThyristorSwitch, which can settle part way on.
 
 import { CircuitElm } from "./CircuitElm";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
@@ -33,6 +42,7 @@ import { Graphics } from "./Graphics";
 import { Point } from "./Point";
 import { Polygon } from "./Polygon";
 import { StringTokenizer } from "./StringTokenizer";
+import { ThyristorSwitch } from "./ThyristorSwitch";
 import { parseFloatStrict } from "./NumberParse";
 
 export class SCRElm extends CircuitElm {
@@ -40,8 +50,14 @@ export class SCRElm extends CircuitElm {
     readonly cnode = 1;
     readonly gnode = 2;
     readonly inode = 3;
+    readonly gjnode = 4;
     readonly FLAG_GATE_FIX = 1;
+    readonly FLAG_V2 = 2;
+    static readonly gateSeriesResistance = 5;
+
     diode: Diode;
+    gateDiode: Diode;
+    v2switch: ThyristorSwitch;
     dir: number;
 
     constructor(xx: number, yy: number);
@@ -60,7 +76,7 @@ export class SCRElm extends CircuitElm {
                 this.gresistance = parseFloatStrict(st.nextToken());
             } catch (e) {}
         } else {
-            this.flags |= this.FLAG_GATE_FIX;
+            this.flags |= this.FLAG_GATE_FIX | this.FLAG_V2;
         }
         this.setup();
     }
@@ -72,16 +88,26 @@ export class SCRElm extends CircuitElm {
     }
 
     setup(): void {
+        this.allocNodes(); // the flags affect how many we need
         this.diode = new Diode(CircuitElm.sim);
         this.diode.setupForDefaultModel();
-        this.aresistance = 1; // to avoid divide by zero
+        this.gateDiode = new Diode(CircuitElm.sim);
+        this.gateDiode.setupForDefaultModel();
+        this.v2switch = new ThyristorSwitch(CircuitElm.sim, this.v2switch?.state ?? 0);
+        this.aresistance = this.isV2() ? this.v2switch.resistance : 1; // to avoid divide by zero
     }
+
+    isV2(): boolean { return (this.flags & this.FLAG_V2) !== 0; }
 
     nonLinear(): boolean { return true; }
 
     reset(): void {
         this.nodes[this.anode].v = this.nodes[this.cnode].v = this.nodes[this.gnode].v = 0;
         this.diode.reset();
+        this.gateDiode.reset();
+        this.v2switch.setState(0);
+        if (this.isV2())
+            this.aresistance = this.v2switch.resistance;
         this.lastvag = this.lastvac = this.curcount_a = this.curcount_c = this.curcount_g = 0;
     }
 
@@ -94,11 +120,17 @@ export class SCRElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "gr", this.gresistance);
     }
 
+    dumpXmlState(doc: Document, elem: Element): void {
+        if (this.isV2())
+            CircuitXMLSerializer.dumpAttr(elem, "sx", this.v2switch.state);
+    }
+
     undumpXml(xml: CircuitXMLDeserializer): void {
         super.undumpXml(xml);
         this.triggerI = xml.parseDoubleAttr("tr", this.triggerI);
         this.holdingI = xml.parseDoubleAttr("ho", this.holdingI);
         this.gresistance = xml.parseDoubleAttr("gr", this.gresistance);
+        this.v2switch.setState(xml.parseDoubleAttr("sx", this.v2switch.state));
         this.setup();
     }
 
@@ -219,7 +251,7 @@ export class SCRElm extends CircuitElm {
     }
 
     getPostCount(): number { return 3; }
-    getInternalNodeCount(): number { return 1; }
+    getInternalNodeCount(): number { return this.isV2() ? 2 : 1; }
 
     getPower(): number {
         return (this.nodes[this.anode].v - this.nodes[this.gnode].v) * this.ia +
@@ -235,9 +267,39 @@ export class SCRElm extends CircuitElm {
         CircuitElm.sim.stampNonLinear(this.nodes[this.inode]);
         CircuitElm.sim.stampResistor(this.nodes[this.gnode], this.nodes[this.cnode], this.gresistance);
         this.diode.stamp(this.nodes[this.inode], this.nodes[this.cnode]);
+        if (this.isV2()) {
+            CircuitElm.sim.stampResistor(this.nodes[this.gnode], this.nodes[this.gjnode], SCRElm.gateSeriesResistance);
+            this.gateDiode.stamp(this.nodes[this.gjnode], this.nodes[this.cnode]);
+        }
+    }
+
+    startIteration(): void {
+        if (this.isV2())
+            this.v2switch.startIteration();
+    }
+
+    stepFinished(): void {
+        if (this.isV2())
+            this.v2switch.stepFinished();
+    }
+
+    doStepV2(): void {
+        const vc = this.nodes[this.cnode].v;
+        const vd = this.nodes[this.inode].v - vc;
+        const vgd = this.nodes[this.gjnode].v - vc;
+        this.diode.doStep(vd);
+        this.gateDiode.doStep(vgd);
+        this.v2switch.doStep(this.ig / this.triggerI + this.ia / this.holdingI,
+            Math.abs(vd - this.diode.lastvoltdiff) < .01 && Math.abs(vgd - this.gateDiode.lastvoltdiff) < .01);
+        this.aresistance = this.v2switch.resistance;
+        CircuitElm.sim.stampResistor(this.nodes[this.anode], this.nodes[this.inode], this.aresistance);
     }
 
     doStep(): void {
+        if (this.isV2()) {
+            this.doStepV2();
+            return;
+        }
         const vac = this.nodes[this.anode].v - this.nodes[this.cnode].v; // typically negative
         const vag = this.nodes[this.anode].v - this.nodes[this.gnode].v; // typically positive
         if (Math.abs(vac - this.lastvac) > 0.01 ||
@@ -267,6 +329,8 @@ export class SCRElm extends CircuitElm {
 
     calculateCurrent(): void {
         this.ig = (this.nodes[this.gnode].v - this.nodes[this.cnode].v) / this.gresistance;
+        if (this.isV2())
+            this.ig += (this.nodes[this.gnode].v - this.nodes[this.gjnode].v) / SCRElm.gateSeriesResistance;
         this.ia = (this.nodes[this.anode].v - this.nodes[this.inode].v) / this.aresistance;
         this.ic = -this.ig - this.ia;
     }
@@ -279,6 +343,8 @@ export class SCRElm extends CircuitElm {
             return new EditInfo("Holding Current (A)", this.holdingI, 0, 0).setPositive();
         if (n === 2)
             return new EditInfo("Gate Resistance (ohms)", this.gresistance, 0, 0).setPositive();
+        if (n === 3)
+            return EditInfo.createCheckbox("V2 Model", this.isV2());
         return null;
     }
 
@@ -289,6 +355,13 @@ export class SCRElm extends CircuitElm {
             this.holdingI = ei.value;
         if (n === 2)
             this.gresistance = ei.value;
+        if (n === 3) {
+            // keep it on if it's on
+            if (!this.isV2())
+                this.v2switch.setState((this.aresistance < 1) ? ThyristorSwitch.xMax : 0);
+            this.flags = ei.changeFlag(this.flags, this.FLAG_V2);
+            this.setup();
+        }
     }
 
     // if point1 and point2 are in line, then we don't know which way the gate
