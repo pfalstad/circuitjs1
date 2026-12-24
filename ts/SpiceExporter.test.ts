@@ -10,6 +10,7 @@ import { DCVoltageElm } from "./DCVoltageElm";
 import { LogicOutputElm } from "./LogicOutputElm";
 import { ProbeElm } from "./ProbeElm";
 import { SCRElm } from "./SCRElm";
+import { TriacElm } from "./TriacElm";
 import { RelayCoilElm } from "./RelayCoilElm";
 import { RelayContactElm } from "./RelayContactElm";
 import { LampElm } from "./LampElm";
@@ -70,7 +71,7 @@ describe("SPICE export", () => {
         // the exporters only find element classes that are registered (see Loaded)
         for (const c of [
             CircuitElm, ResistorElm, GroundElm, WireElm, RailElm, ACRailElm,
-            DiodeElm, DCVoltageElm, LogicOutputElm, ProbeElm, SCRElm, RelayCoilElm,
+            DiodeElm, DCVoltageElm, LogicOutputElm, ProbeElm, SCRElm, TriacElm, RelayCoilElm,
             RelayContactElm, LampElm, LabeledNodeElm, NTransistorElm, SwitchElm, AnalogSwitchElm,
             AnalogSwitch2Elm, NandGateElm, AndGateElm, CapacitorElm, TimerElm, MonostableElm,
             SchmittElm, LogicInputElm, DFlipFlopElm, CounterElm, FullAdderElm, SevenSegDecoderElm,
@@ -466,8 +467,32 @@ describe("SPICE export", () => {
             .toEqual(["XU1", n[7], n[1], n[5], n[6], n[4], n[2], n[0], n[3], "NE555"]);
     });
 
-    it("exports an SCR as a latch and a switch", () => {
-        const scr = place(new SCRElm(0, 0), 0, 0, 64, 0);
+    it("exports a v2 SCR or triac with its state and gate junction", () => {
+        for (const [C, name, posts] of [[SCRElm, "SCR", "a c g"], [TriacElm, "TRIAC", "mt2 mt1 g"]] as const) {
+            const e: any = place(new C(0, 0), 0, 0, 64, 0);
+            const res = exportSpiceNetlist([e]);
+            expect(res.warnings).toEqual([]);
+            expect(res.text).toContain(`.subckt ${name} ${posts} params: ic_x=0\n`);
+            expect(res.text).toMatch(/^Rgs g1 gj 5$/m);
+            expect(res.text).toMatch(/^Dg1 gj \w+ DT$/m);
+            expect(/^Dg2 /m.test(res.text)).toBe(C === TriacElm);
+            expect(res.text).not.toMatch(/^Cj /m);
+            expect(devices(res.text).find(l => l[0] === "XU1")).toEqual(["XU1", ...res.postNets.get(e)!, name]);
+            // junction capacitance, and starting from its present state
+            e.junctionCap.capacitance = 1e-10;
+            expect(exportSpiceNetlist([e]).text).toContain("+u(time-0.000005)*I(Vcj)");
+            e.junctionCap.voltage = 5;
+            e.v2switch.setState(2);
+            const text = exportSpiceNetlist([e]).text;
+            expect(text).toMatch(/^Cj cj gj 100p IC=\{ic_cj\}$/m);
+            expect(text).toMatch(/^XU1 .* ic_x=2 ic_cj=5$/m);
+        }
+    });
+
+    it("exports an original SCR as a latch and a switch", () => {
+        const scr: any = place(new SCRElm(0, 0), 0, 0, 64, 0);
+        scr.flags &= ~scr.FLAG_V2;
+        scr.setup();
         const res = exportSpiceNetlist([scr]);
         expect(res.warnings).toEqual([]);
         expect(res.text).toContain(".subckt SCR a c g params: ic_s=0\n");

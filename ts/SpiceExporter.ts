@@ -126,6 +126,7 @@ import type { FMElm } from "./FMElm";
 import type { SweepElm } from "./SweepElm";
 import type { VarRailElm } from "./VarRailElm";
 import { DiodeModel } from "./DiodeModel";
+import { ThyristorSwitch } from "./ThyristorSwitch";
 import { CirSim } from "./CirSim";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 
@@ -458,6 +459,46 @@ export function mosfetParams(e: any): string {
     return params;
 }
 
+// the v2 model of an SCR or triac.  posts: anode (or MT2), cathode (or MT1) and gate.
+//   the gate has a resistance to the cathode, and a resistance and a junction in parallel with
+//   it.  the anode goes through a diode and a resistance that depends smoothly on a state x to
+//   the cathode (for a triac, the diodes and junctions are in both directions).  x follows
+//   (gate current)/(trigger current) + (anode current)/(holding current), limited to 0-2, with a
+//   short time constant.  current through the junction capacitance, if there is any, counts as
+//   gate current.  see ThyristorSwitch
+function thyristorV2Part(e: any, triac: boolean, timeStep: number): ChipPart {
+    const S = ThyristorSwitch, a = triac ? "mt2" : "a", c = triac ? "mt1" : "c";
+    const size = (x: string) => triac ? `abs(${x})` : `(${x})`;
+    const params: StateParams = [["ic_x", e.v2switch.state]];
+    const cap = e.junctionCap, hasCap = cap.capacitance > 0, body: string[] = [];
+    let trigger = "I(Vgate)";
+    if (hasCap) {
+        // if the circuit hasn't run yet, the capacitance starts at 0V here, not at the voltage
+        // across it as in the simulator, so ignore it while it charges
+        trigger += cap.voltage === null ? `+u(time-${num(Math.max(timeStep, S.timeConstant))})*I(Vcj)` : "+I(Vcj)";
+        params.push(["ic_cj", cap.voltage ?? 0]);
+        body.push(`Vcj ${a} cj 0`, `Cj cj gj ${spiceValue(cap.capacitance)} IC={ic_cj}`);
+    }
+    const drive = `${size(trigger)}/${num(e.triggerI)}+${size("I(Vsense)")}/${num(e.holdingI)}`;
+    const u = `min(max((V(x)-${num(S.xOff)})/${num(S.xOn - S.xOff)},0),1)`;
+    body.push(`Vgate g g1 0`,
+              `Rgate g1 ${c} ${spiceValue(triac ? e.cresistance : e.gresistance)}`,
+              `Rgs g1 gj ${spiceValue(e.constructor.gateSeriesResistance)}`,
+              `Dg1 gj ${c} DT`,
+              ...(triac ? [`Dg2 ${c} gj DT`] : []),
+              `Vsense ${a} a1 0`,
+              // the state, on a capacitor.  past its limits, a large current pulls it back
+              `Cx x 0 ${spiceValue(S.timeConstant)} IC={ic_x}`,
+              `Bx 0 x I=min(max(${drive},-1000),1000)-V(x)-1e5*(max(V(x)-${S.xMax},0)+min(V(x),0))`,
+              `Bu u 0 V=${u}`,
+              `Bsw a1 i I=V(a1,i)*exp(${num(Math.log(S.offResistance / S.onResistance))}*V(u)*V(u)*(3-2*V(u)))/${num(S.offResistance)}`,
+              `D1 i ${c} DT`,
+              ...(triac ? [`D2 ${c} i DT`] : []),
+              `.model DT D (${diodeParams(DiodeModel.getDefaultModel())})`);
+    return { want: triac ? "TRIAC" : "SCR", size: 1, pins: [a, c, "g"], params,
+             desc: `${triac ? "triac" : "SCR"}, trigger ${spiceValue(e.triggerI)}A, holding ${spiceValue(e.holdingI)}A`, body };
+}
+
 // an SCR, triac, diac or spark gap as a part, with its on state held like a latch's and a
 // switch for its on and off resistances.  posts: the SCR's anode, cathode and gate; the
 // triac's MT2, MT1 and gate; the diac's and spark gap's two ends.
@@ -477,6 +518,8 @@ function thyristorPart(ce: CircuitElm, timeStep: number): ChipPart {
     const dmodel = `.model DT D (${diodeParams(DiodeModel.getDefaultModel())})`;
     // turns on once on is, and off once hold isn't
     const latch = (on: string, hold: string) => heldState("s", `${on}+(1-${on})*${hold}*V(s)`, timeStep, "{ic_s}");
+    if ((C === Loaded.SCRElm || C === Loaded.TriacElm) && e.isV2())
+        return thyristorV2Part(e, C === Loaded.TriacElm, timeStep);
     if (C === Loaded.SCRElm) {
         const ig = `(V(g)-V(c))/${spiceValue(e.gresistance)}`, ia = "I(Vsense)";
         return { want: "SCR", size: 1, pins: ["a", "c", "g"], params: [["ic_s", e.aresistance < 1 ? 1 : 0]],
