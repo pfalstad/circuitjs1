@@ -1819,7 +1819,8 @@ bool SimulationManager::lu_factor_dense(std::vector<std::vector<double>> &a, int
             return false;
     }
 
-    // use Crout's method; loop through the columns
+    // use Crout's method, column by column with partial pivoting.
+    // (L has the implicit unit diagonal, so strictly this is a Doolittle decomposition)
     for (int j = 0; j != n; j++) {
 
         // calculate upper triangular elements for this column

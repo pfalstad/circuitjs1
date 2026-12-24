@@ -1981,7 +1981,8 @@ export class SimulationManager {
 		return false;
 	}
 
-	// use Crout's method; loop through the columns
+	// use Crout's method, column by column with partial pivoting.
+	// (L has the implicit unit diagonal, so strictly this is a Doolittle decomposition)
 	for (j = 0; j !== n; j++) {
 
 	    // calculate upper triangular elements for this column
