@@ -531,6 +531,7 @@ latchingrelay.txt Latching Relay
 gyratorelm.txt Gyrator
 thermostat.txt Thermostat
 battery-charger.txt Battery Charger
+igbt-switching.txt IGBT Switching
 -
 +2-D Scope
 lissa.txt Lissajous Figures
