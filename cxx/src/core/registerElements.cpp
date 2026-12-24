@@ -63,6 +63,7 @@
 #include "../elements/NoiseElm.h"
 #include "../elements/SubcircuitElm.h"
 #include "../elements/DarlingtonElm.h"
+#include "../elements/IGBTElm.h"
 #include "../elements/UnijunctionElm.h"
 #include "../elements/CrystalElm.h"
 #include "../elements/OTAElm.h"
@@ -280,6 +281,7 @@ void registerElements() {
     reg<DarlingtonElm>("DarlingtonElm");
     reg<NDarlingtonElm>("NDarlingtonElm");
     reg<PDarlingtonElm>("PDarlingtonElm");
+    reg<IGBTElm>("IGBTElm");
     reg<UnijunctionElm>("UnijunctionElm");
     reg<CrystalElm>("CrystalElm");
     reg<OTAElm>("OTAElm");

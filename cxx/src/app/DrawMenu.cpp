@@ -127,6 +127,7 @@ static const MenuItemDef activeItems[] = {
     {"Add MOSFET (P-Channel)", "PMosfetElm"},
     {"Add JFET (N-Channel)", "NJfetElm"},
     {"Add JFET (P-Channel)", "PJfetElm"},
+    {"Add IGBT", "IGBTElm"},
     {"Add SCR", "SCRElm"},
     {"Add DIAC", "DiacElm"},
     {"Add TRIAC", "TriacElm"},
