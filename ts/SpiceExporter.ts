@@ -44,6 +44,7 @@ import { Switch2Elm } from "./Switch2Elm";
 import type { AnalogSwitchElm } from "./AnalogSwitchElm";
 import type { AnalogSwitch2Elm } from "./AnalogSwitch2Elm";
 import { VoltageElm } from "./VoltageElm";
+import { NoiseFilter } from "./NoiseFilter";
 import { RailElm } from "./RailElm";
 import type { CurrentElm } from "./CurrentElm";
 import { GroundElm } from "./GroundElm";
@@ -246,6 +247,16 @@ function sourceSpec(e: any, timeStep: number): string | null {
     // gaussian, so it gets the same rms, max/sqrt(3).  (LTspice has no TRNOISE; its nearest
     // is a behavioral source, V=bias+2*max*white(time/step).)
     case VoltageElm.WF_NOISE:
+        // sloped noise is filtered from white, with 3 sigma at max.  ngspice's 1/f^a noise is
+        // the same filter, given the rms of the white noise going in, for a between 0 and 2.
+        // it has nothing for a rising spectrum, so that gets white noise with the same rms
+        if (e.noiseSlope < 0) {
+            const exponent = e.getNoiseExponent();
+            const rms = max / 3 / new NoiseFilter(exponent).gain;
+            return `DC ${num(bias)} TRNOISE(0 ${spiceValue(timeStep)} ${num(Math.min(-exponent, 1.99))} ${num(rms)})`;
+        }
+        if (e.noiseSlope > 0)
+            return `DC ${num(bias)} TRNOISE(${num(max / 3)} ${spiceValue(timeStep)} 0 0)`;
         return `DC ${num(bias)} TRNOISE(${num(max / Math.sqrt(3))} ${spiceValue(timeStep)} 0 0)`;
     }
     return null;
@@ -1729,6 +1740,8 @@ class NetlistWriter {
                 this.leftOut(ce, n);
                 return;
             }
+            if (e.waveform === VoltageElm.WF_NOISE && e.noiseSlope > 0)
+                this.warnings.push("noise spectral slope");
             // SPICE's current is into the + end, which is CircuitJS's post 1 (or a rail's post)
             const ref = this.ref("V");
             this.vsources.set(ce, `(-I(${ref}))`);
