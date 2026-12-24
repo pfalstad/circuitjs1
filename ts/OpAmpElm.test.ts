@@ -50,3 +50,44 @@ describe("OpAmpElm output", () => {
         expect(v).toBeGreaterThan(-5);
     });
 });
+
+// with its inputs swapped, a buffer's linear solution is an equilibrium, but not a stable one
+// (sharpie7#1009)
+describe("OpAmpElm stability", () => {
+    let app: any;
+    beforeEach(async () => { vi.useFakeTimers(); app = await makeApp(); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    // the output voltage of a buffer with a 1V input
+    function buffer(swap: boolean, gain: number, feedback = "w 300 300 200 300 0"): number[] {
+        const [vin, fb] = swap ? [184, 216] : [216, 184];
+        const timeStep = loadCircuit(`$ 1 0.000005 10 50 5 50
+a 200 200 300 200 8 15 -15 1000000 0 0 ${gain}
+R 200 ${vin} 150 ${vin} 0 0 40 1 0 0 0.5
+w 300 200 300 300 0
+${feedback}
+w 200 300 200 ${fb} 0
+`, app);
+        startSimulator(app, timeStep);
+        const op = app.elmList[0];
+        return runSimulator(app, 1e-4, 10, () => [op.nodes[2].v]).map(r => r[1]);
+    }
+
+    for (const gain of [1000, 100000]) {
+        it(`a buffer follows its input, gain ${gain}`, () => {
+            for (const v of buffer(false, gain))
+                expect(v).toBeCloseTo(1, 2);
+        });
+
+        it(`a buffer with its inputs swapped goes to a limit and stays there, gain ${gain}`, () => {
+            // the output starts at 0, below the input, so it goes down
+            for (const v of buffer(true, gain))
+                expect(v).toBeCloseTo(-15, 1);
+        });
+    }
+
+    it("positive feedback through a resistor is unstable too", () => {
+        for (const v of buffer(true, 100000, "r 300 300 200 300 0 10000\nr 200 300 200 400 0 10000\ng 200 400 200 430 0 0"))
+            expect(v).toBeCloseTo(-15, 1);
+    });
+});
