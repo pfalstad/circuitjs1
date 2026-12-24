@@ -196,3 +196,27 @@ test("drop targets are drawn", async ({ sim, page }, info) => {
     await shot("undock");
     await page.mouse.up();
 });
+
+test("the wheel shows the scale for a moment", async ({ sim, page }, info) => {
+    await setup(sim, page);
+    // record whether the scale was drawn in the last frame
+    await page.evaluate(() => {
+        const o = (window as any).__app.scopeManager.scopes[1].overlays;
+        const draw = o.draw, drawScale = o.drawScale;
+        o.draw = function(g: any) { (window as any).__scale = false; draw.call(this, g); };
+        o.drawScale = function(g: any) { (window as any).__scale = true; drawScale.call(this, g); };
+    });
+    const shown = () => page.evaluate(() => (window as any).__scale);
+    const s = (await docked(page))[1];
+    await page.mouse.move(s.x + s.w / 2, s.y + s.h / 2);
+    await expect.poll(shown).toBe(false);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(async () => (await docked(page))[1].speed).toBe(s.speed * 2);
+    await expect.poll(shown).toBe(true);
+    await page.screenshot({ path: info.outputPath("hint.png") });
+    // it goes away the next time the scope is drawn (the simulation is stopped, so that's
+    // when the mouse moves)
+    await page.waitForTimeout(1600);
+    await page.mouse.move(s.x + s.w / 2 + 20, s.y + s.h / 2);
+    await expect.poll(shown).toBe(false);
+});

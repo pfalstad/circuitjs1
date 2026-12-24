@@ -104,6 +104,8 @@ export class Scope {
     reduceRange: boolean[];
     wheelDeltaY: number = 0;
     wheelDeltaScale: number = 0;
+    // show the scale until this time (in ms), after the time scale is changed with the mouse wheel
+    scaleHintEnd: number = 0;
     selectedPlot: number = -1;
     properties: ScopePropertiesDialog | null = null;
     curColor: string = "";
@@ -1665,11 +1667,19 @@ export class Scope {
         if (this.wheelDeltaY > 5) {
             this.slowDown();
             this.wheelDeltaY = 0;
+            this.showScaleHint();
         }
         if (this.wheelDeltaY < -5) {
             this.speedUp();
             this.wheelDeltaY = 0;
+            this.showScaleHint();
         }
+    }
+
+    // show the scale for a moment, as if showScale was set
+    private showScaleHint(): void {
+        const ms = 1500;
+        this.scaleHintEnd = Date.now() + ms;
     }
 
     // shift+wheel adjusts the vertical scale of the selected plot (manual scale mode only)

@@ -268,7 +268,7 @@ export class ScopeOverlays {
         const plot = this.plot = (sel >= 0 && sel < plots.length) ? plots[sel] : plots[0];
         [this.plotMax, this.plotMin] = this.scope.calcPlotMaxAndMin(plot);
         this.bulletColor = (plots.length > 1) ? plot.color : null;
-        if (this.scope.showScale)
+        if (this.scope.showScale || (!this.scope.exporting && Date.now() < this.scope.scaleHintEnd))
             this.drawScale(g);
         if (this.scope.showMax)
             this.drawMeasurement(g, "Max=" + plot.getUnitText(this.plotMax));
