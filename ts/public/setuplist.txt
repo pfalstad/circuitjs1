@@ -154,6 +154,7 @@ gyrator.txt Gyrator
 capmult.txt Capacitance Multiplier
 howland.txt Howland Current Source
 itov.txt I-to-V Converter
+lockin.txt Lock-in Amplifier
 delta-pwm.txt Delta PWM Encoder
 opamp-regulator.txt Voltage Regulator
 opint.txt 741 Internals
