@@ -48,14 +48,18 @@ public:
 
     double ic = 0, ie = 0, ib = 0;
     double curcount_c = 0, curcount_e = 0, curcount_b = 0;
-    // Junction capacitance state (trapezoidal companion model)
-    double capVoltBE = 0;  // junction voltages from end of previous time step
-    double capVoltBC = 0;
-    double capCurBE = 0;   // junction cap currents from end of previous time step
+    // Charge stored in the junctions, from depletion capacitance (CJE/CJC) and transit time
+    // (TF/TR), and the current into them.  All of these are in circuit reference (not
+    // pnp-adjusted), from base to emitter or collector.
+    bool chargeValid = false;  // false if we need to get chargeBE/BC from the present voltages
+    double chargeBE = 0;       // at end of previous time step
+    double chargeBC = 0;
+    double capCurBE = 0;       // currents at end of previous time step
     double capCurBC = 0;
-    double geqBE = 0;      // companion conductances (computed in startIteration)
+    double geqBE = 0;          // companion model at the present iteration (computed in doStep)
     double geqBC = 0;
-    double ceqBE = 0;      // companion current sources (computed in startIteration)
+    double geqCB = 0;          // how the BE current depends on vbc, through the base charge
+    double ceqBE = 0;
     double ceqBC = 0;
 
     std::vector<Point> rect, coll, emit;
@@ -93,7 +97,8 @@ public:
     void setPoints() override;
     double limitStep(double vnew, double vold);
     static double calcJunctionCap(double vj, double cj0, double vj0, double mj);
-    void startIteration() override;
+    static double calcJunctionCharge(double vj, double cj0, double vj0, double mj);
+    bool hasCharge();
     void stamp() override;
     void doStep() override;
     bool isTransistorElm() override { return true; }

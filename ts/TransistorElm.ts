@@ -91,6 +91,7 @@ export class TransistorElm extends CircuitElm {
         this.modelName = this.model.name;   // in case we couldn't find that model
         this.vcrit = TransistorElm.vt * Math.log(TransistorElm.vt / (Math.sqrt(2) * this.model.satCur));
         this.noDiagonal = true;
+        this.chargeValid = false;   // the model may have changed
     }
 
     nonLinear(): boolean { return true; }
@@ -105,8 +106,9 @@ export class TransistorElm extends CircuitElm {
 
     reset(): void {
         this.lastvbc = this.lastvbe = this.curcount_c = this.curcount_e = this.curcount_b = 0;
-        this.capVoltBE = this.capVoltBC = this.capCurBE = this.capCurBC = 0;
-        this.geqBE = this.geqBC = this.ceqBE = this.ceqBC = 0;
+        this.chargeBE = this.chargeBC = this.capCurBE = this.capCurBC = 0;
+        this.geqBE = this.geqBC = this.geqCB = this.ceqBE = this.ceqBC = 0;
+        this.chargeValid = false;
         this.badIters = 0;
         this.localSubIters = 0;
         // start from zero, not from the voltages that were loaded
@@ -168,14 +170,18 @@ export class TransistorElm extends CircuitElm {
     curcount_e: number = 0;
     curcount_b: number = 0;
 
-    // Junction capacitance state (trapezoidal companion model)
-    capVoltBE: number = 0;   // junction voltages from end of previous time step
-    capVoltBC: number = 0;
-    capCurBE: number = 0;    // junction cap currents from end of previous time step
+    // Charge stored in the junctions, from depletion capacitance (CJE/CJC) and transit time
+    // (TF/TR), and the current into them.  All of these are in circuit reference (not
+    // pnp-adjusted), from base to emitter or collector.
+    chargeValid: boolean = false;   // false if we need to get chargeBE/BC from the present voltages
+    chargeBE: number = 0;    // at end of previous time step
+    chargeBC: number = 0;
+    capCurBE: number = 0;    // currents at end of previous time step
     capCurBC: number = 0;
-    geqBE: number = 0;       // companion conductances (computed in startIteration)
+    geqBE: number = 0;       // companion model at the present iteration (computed in doStep)
     geqBC: number = 0;
-    ceqBE: number = 0;       // companion current sources (computed in startIteration)
+    geqCB: number = 0;       // how the BE current depends on vbc, through the base charge
+    ceqBE: number = 0;
     ceqBC: number = 0;
 
     rectPoly: Polygon;
@@ -340,36 +346,23 @@ export class TransistorElm extends CircuitElm {
         }
     }
 
-    startIteration(): void {
-        // Compute junction capacitance companion model for this time step.
-        // Uses trapezoidal integration (same as CapacitorElm).
-        // Total cap = depletion cap (CJE/CJC) + diffusion cap (TF*gm / TR*gm).
-        const hasBEcap = this.model.junctionCapBE > 0 || this.model.transitTimeF > 0;
-        const hasBCcap = this.model.junctionCapBC > 0 || this.model.transitTimeR > 0;
+    // Charge stored in that capacitance: its integral from 0 to vj (qbe and qbc in SPICE)
+    static calcJunctionCharge(vj: number, cj0: number, vj0: number, mj: number): number {
+        if (cj0 <= 0)
+            return 0;
+        if (Math.abs(1 - mj) < 1e-6)
+            mj = 1 - 1e-6;    // avoid dividing by zero
+        const fc = 0.5;
+        const vf = fc * vj0;
+        if (vj < vf)
+            return cj0 * vj0 * (1 - Math.pow(1 - vj/vj0, 1 - mj)) / (1 - mj);
+        const f1 = vj0 * (1 - Math.pow(1 - fc, 1 - mj)) / (1 - mj);
+        return cj0 * (f1 + ((1 - fc*(1+mj)) * (vj - vf) + mj/(2*vj0) * (vj*vj - vf*vf)) / Math.pow(1 - fc, 1 + mj));
+    }
 
-        if (hasBEcap && CircuitElm.sim.timeStep > 0) {
-            const vjBE = this.pnp * this.capVoltBE;  // physical junction voltage
-            let cje = TransistorElm.calcJunctionCap(vjBE, this.model.junctionCapBE, this.model.junctionPotBE, this.model.junctionExpBE);
-            // Add diffusion capacitance only in forward bias (like SPICE)
-            if (this.model.transitTimeF > 0 && vjBE > 0) {
-                const vtn = TransistorElm.vt * this.model.emissionCoeffF;
-                cje += this.model.transitTimeF * this.model.satCur * Math.exp(vjBE / vtn) / vtn;
-            }
-            this.geqBE = 2 * cje / CircuitElm.sim.timeStep;
-            if (this.geqBE < 1e-20) { this.geqBE = this.ceqBE = this.capCurBE = 0; }
-            else this.ceqBE = -this.geqBE * this.capVoltBE - this.capCurBE;
-        }
-        if (hasBCcap && CircuitElm.sim.timeStep > 0) {
-            const vjBC = this.pnp * this.capVoltBC;  // physical junction voltage
-            let cjc = TransistorElm.calcJunctionCap(vjBC, this.model.junctionCapBC, this.model.junctionPotBC, this.model.junctionExpBC);
-            // Add diffusion capacitance only in forward bias (like SPICE)
-            if (this.model.transitTimeR > 0 && vjBC > 0) {
-                cjc += this.model.transitTimeR * this.model.satCur * Math.exp(vjBC / (TransistorElm.vt * this.model.emissionCoeffR)) / (TransistorElm.vt * this.model.emissionCoeffR);
-            }
-            this.geqBC = 2 * cjc / CircuitElm.sim.timeStep;
-            if (this.geqBC < 1e-20) { this.geqBC = this.ceqBC = this.capCurBC = 0; }
-            else this.ceqBC = -this.geqBC * this.capVoltBC - this.capCurBC;
-        }
+    hasCharge(): boolean {
+        const m = this.model;
+        return m.junctionCapBE > 0 || m.junctionCapBC > 0 || m.transitTimeF > 0 || m.transitTimeR > 0;
     }
 
     stamp(): void {
@@ -382,8 +375,12 @@ export class TransistorElm extends CircuitElm {
         let vbc = this.justLoaded ? this.pnp * this.lastvbc : this.pnp * (this.nodes[0].v - this.nodes[1].v); // typically negative
         let vbe = this.justLoaded ? this.pnp * this.lastvbe : this.pnp * (this.nodes[0].v - this.nodes[2].v); // typically positive
         this.justLoaded = false;
-        const notConverged = Math.abs(vbc - this.lastvbc) > .01 ||
-            Math.abs(vbe - this.lastvbe) > .01;
+        // the stored charge is exponential in the voltage, and errors in it add up, so be stricter
+        // if there is any (unless we're having trouble)
+        const hasCharge = this.hasCharge();
+        const tol = hasCharge && this.localSubIters < 30 ? .001 : .01;
+        const notConverged = Math.abs(vbc - this.lastvbc) > tol ||
+            Math.abs(vbe - this.lastvbe) > tol;
         if (notConverged)
             CircuitElm.sim.converged = false;
 
@@ -538,23 +535,51 @@ export class TransistorElm extends CircuitElm {
         CircuitElm.sim.stampRightSide(this.nodes[1], ceqbc);
         CircuitElm.sim.stampRightSide(this.nodes[2], ceqbe);
 
-        // Junction capacitance companion model stamps.
-        // Each junction cap is modeled as a conductance (Geq) in parallel
-        // with a current source (Ceq), using trapezoidal integration.
-        // This is identical to how CapacitorElm works, but embedded inside
-        // the transistor and with voltage-dependent capacitance.
-        if (this.geqBE > 0) {
-            // BE junction cap: conductance between base (node 0) and emitter (node 2)
-            CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[0],  this.geqBE);
-            CircuitElm.sim.stampMatrix(this.nodes[2], this.nodes[2],  this.geqBE);
+        // Junction charge storage, as in SPICE: the current into each junction is the change in
+        // its charge at the present iteration's voltages, using trapezoidal integration.
+        // It's linearized as a conductance (Geq) in parallel with a current source (Ceq).
+        if (hasCharge) {
+            const m = this.model;
+            let qbe = TransistorElm.calcJunctionCharge(vbe, m.junctionCapBE, m.junctionPotBE, m.junctionExpBE);
+            let capbe = TransistorElm.calcJunctionCap(vbe, m.junctionCapBE, m.junctionPotBE, m.junctionExpBE);
+            let capcb = 0;
+            if (m.transitTimeF > 0 && vbe > 0) {
+                // leave out gmin, which can be large if we're having trouble converging
+                const cf = (cbe - this.gmin*vbe)/qb;
+                qbe += m.transitTimeF*cf;
+                capbe += m.transitTimeF*(gbe - this.gmin - cf*dqbdve)/qb;
+                capcb = -m.transitTimeF*cf*dqbdvc/qb;
+            }
+            const qbc = TransistorElm.calcJunctionCharge(vbc, m.junctionCapBC, m.junctionPotBC, m.junctionExpBC) +
+                m.transitTimeR*(cbc - this.gmin*vbc);
+            const capbc = TransistorElm.calcJunctionCap(vbc, m.junctionCapBC, m.junctionPotBC, m.junctionExpBC) +
+                m.transitTimeR*(gbc - this.gmin);
+            if (!this.chargeValid) {
+                // first iteration, so these are the voltages we're starting from
+                this.chargeBE = this.pnp*qbe;
+                this.chargeBC = this.pnp*qbc;
+                this.capCurBE = this.capCurBC = 0;
+                this.chargeValid = true;
+            }
+            const ag = 2/CircuitElm.sim.timeStep;
+            this.geqBE = ag*capbe;
+            this.geqCB = ag*capcb;
+            this.geqBC = ag*capbc;
+            this.ceqBE = ag*(this.pnp*qbe - this.chargeBE) - this.capCurBE - this.pnp*(this.geqBE*vbe + this.geqCB*vbc);
+            this.ceqBC = ag*(this.pnp*qbc - this.chargeBC) - this.capCurBC - this.pnp*this.geqBC*vbc;
+
+            // BE: between base (node 0) and emitter (node 2), also controlled by base-collector voltage
+            CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[0],  this.geqBE + this.geqCB);
+            CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[1], -this.geqCB);
             CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[2], -this.geqBE);
-            CircuitElm.sim.stampMatrix(this.nodes[2], this.nodes[0], -this.geqBE);
+            CircuitElm.sim.stampMatrix(this.nodes[2], this.nodes[0], -this.geqBE - this.geqCB);
+            CircuitElm.sim.stampMatrix(this.nodes[2], this.nodes[1],  this.geqCB);
+            CircuitElm.sim.stampMatrix(this.nodes[2], this.nodes[2],  this.geqBE);
             // Current source (positive = base to emitter)
             CircuitElm.sim.stampRightSide(this.nodes[0], -this.ceqBE);
             CircuitElm.sim.stampRightSide(this.nodes[2],  this.ceqBE);
-        }
-        if (this.geqBC > 0) {
-            // BC junction cap: conductance between base (node 0) and collector (node 1)
+
+            // BC: between base (node 0) and collector (node 1)
             CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[0],  this.geqBC);
             CircuitElm.sim.stampMatrix(this.nodes[1], this.nodes[1],  this.geqBC);
             CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[1], -this.geqBC);
@@ -760,28 +785,20 @@ export class TransistorElm extends CircuitElm {
         else
             this.badIters = 0;
 
-        // Save junction cap state for next time step's companion model.
-        // capVoltXX = node voltage difference across junction (circuit reference, not pnp-adjusted).
-        // capCurXX  = actual capacitor current at end of this time step.
-        if (this.geqBE > 0) {
-            this.capVoltBE = this.nodes[0].v - this.nodes[2].v;
-            this.capCurBE = this.geqBE * this.capVoltBE + this.ceqBE;
-        }
-        if (this.geqBC > 0) {
-            this.capVoltBC = this.nodes[0].v - this.nodes[1].v;
-            this.capCurBC = this.geqBC * this.capVoltBC + this.ceqBC;
-        }
-
-        // Add junction cap currents to terminal currents for display.
-        // BE cap current flows base to emitter; BC cap current flows base to collector.
-        if (this.geqBE > 0) {
-            const icapBE = this.geqBE * (this.nodes[0].v - this.nodes[2].v) + this.ceqBE;
-            this.ib += icapBE;
+        // Save the junction charges and the currents into them for the next time step, and
+        // add those currents to the terminal currents.
+        if (this.chargeValid && this.hasCharge()) {
+            const v_be = this.nodes[0].v - this.nodes[2].v;
+            const v_bc = this.nodes[0].v - this.nodes[1].v;
+            const icapBE = this.geqBE*v_be + this.geqCB*v_bc + this.ceqBE;
+            const icapBC = this.geqBC*v_bc + this.ceqBC;
+            const h = CircuitElm.sim.timeStep/2;
+            this.chargeBE += h*(icapBE + this.capCurBE);
+            this.chargeBC += h*(icapBC + this.capCurBC);
+            this.capCurBE = icapBE;
+            this.capCurBC = icapBC;
+            this.ib += icapBE + icapBC;
             this.ie -= icapBE;
-        }
-        if (this.geqBC > 0) {
-            const icapBC = this.geqBC * (this.nodes[0].v - this.nodes[1].v) + this.ceqBC;
-            this.ib += icapBC;
             this.ic -= icapBC;
         }
 

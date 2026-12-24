@@ -72,12 +72,14 @@ void TransistorElm::setup() {
     modelName = model->name;  // in case we couldn't find that model
     vcrit = vt * jsmath::log(vt / (std::sqrt(2) * model->satCur));
     noDiagonal = true;
+    chargeValid = false;  // the model may have changed
 }
 
 void TransistorElm::reset() {
     lastvbc = lastvbe = curcount_c = curcount_e = curcount_b = 0;
-    capVoltBE = capVoltBC = capCurBE = capCurBC = 0;
-    geqBE = geqBC = ceqBE = ceqBC = 0;
+    chargeBE = chargeBC = capCurBE = capCurBC = 0;
+    geqBE = geqBC = geqCB = ceqBE = ceqBC = 0;
+    chargeValid = false;
     badIters = 0;
     localSubIters = 0;
     // start from zero, not from the voltages that were loaded
@@ -195,34 +197,22 @@ double TransistorElm::calcJunctionCap(double vj, double cj0, double vj0, double 
     }
 }
 
-void TransistorElm::startIteration() {
-    // Compute junction capacitance companion model for this time step.
-    // Uses trapezoidal integration (same as CapacitorElm).
-    // Total cap = depletion cap (CJE/CJC) + diffusion cap (TF*gm / TR*gm).
-    bool hasBEcap = model->junctionCapBE > 0 || model->transitTimeF > 0;
-    bool hasBCcap = model->junctionCapBC > 0 || model->transitTimeR > 0;
-    if (hasBEcap && sim->timeStep > 0) {
-        double vjBE = pnp * capVoltBE;  // physical junction voltage
-        double cje = calcJunctionCap(vjBE, model->junctionCapBE, model->junctionPotBE, model->junctionExpBE);
-        // Add diffusion capacitance only in forward bias (like SPICE)
-        if (model->transitTimeF > 0 && vjBE > 0) {
-            double vtn = vt * model->emissionCoeffF;
-            cje += model->transitTimeF * model->satCur * jsmath::exp(vjBE / vtn) / vtn;
-        }
-        geqBE = 2 * cje / sim->timeStep;
-        if (geqBE < 1e-20) { geqBE = ceqBE = capCurBE = 0; }
-        else ceqBE = -geqBE * capVoltBE - capCurBE;
-    }
-    if (hasBCcap && sim->timeStep > 0) {
-        double vjBC = pnp * capVoltBC;  // physical junction voltage
-        double cjc = calcJunctionCap(vjBC, model->junctionCapBC, model->junctionPotBC, model->junctionExpBC);
-        // Add diffusion capacitance only in forward bias (like SPICE)
-        if (model->transitTimeR > 0 && vjBC > 0)
-            cjc += model->transitTimeR * model->satCur * jsmath::exp(vjBC / (vt * model->emissionCoeffR)) / (vt * model->emissionCoeffR);
-        geqBC = 2 * cjc / sim->timeStep;
-        if (geqBC < 1e-20) { geqBC = ceqBC = capCurBC = 0; }
-        else ceqBC = -geqBC * capVoltBC - capCurBC;
-    }
+// Charge stored in that capacitance: its integral from 0 to vj (qbe and qbc in SPICE)
+double TransistorElm::calcJunctionCharge(double vj, double cj0, double vj0, double mj) {
+    if (cj0 <= 0)
+        return 0;
+    if (std::abs(1 - mj) < 1e-6)
+        mj = 1 - 1e-6;  // avoid dividing by zero
+    const double fc = 0.5;
+    const double vf = fc * vj0;
+    if (vj < vf)
+        return cj0 * vj0 * (1 - jsmath::pow(1 - vj / vj0, 1 - mj)) / (1 - mj);
+    double f1 = vj0 * (1 - jsmath::pow(1 - fc, 1 - mj)) / (1 - mj);
+    return cj0 * (f1 + ((1 - fc * (1 + mj)) * (vj - vf) + mj / (2 * vj0) * (vj * vj - vf * vf)) / jsmath::pow(1 - fc, 1 + mj));
+}
+
+bool TransistorElm::hasCharge() {
+    return model->junctionCapBE > 0 || model->junctionCapBC > 0 || model->transitTimeF > 0 || model->transitTimeR > 0;
 }
 
 void TransistorElm::stamp() {
@@ -235,7 +225,11 @@ void TransistorElm::doStep() {
     double vbc = justLoaded ? pnp * lastvbc : pnp * (nodes[0]->v - nodes[1]->v);  // typically negative
     double vbe = justLoaded ? pnp * lastvbe : pnp * (nodes[0]->v - nodes[2]->v);  // typically positive
     justLoaded = false;
-    bool notConverged = std::abs(vbc - lastvbc) > .01 || std::abs(vbe - lastvbe) > .01;
+    // the stored charge is exponential in the voltage, and errors in it add up, so be stricter
+    // if there is any (unless we're having trouble)
+    bool hasCharge = this->hasCharge();
+    double tol = hasCharge && localSubIters < 30 ? .001 : .01;
+    bool notConverged = std::abs(vbc - lastvbc) > tol || std::abs(vbe - lastvbe) > tol;
     if (notConverged)
         sim->converged = false;
     // track per-transistor convergence difficulty
@@ -364,28 +358,58 @@ void TransistorElm::doStep() {
     sim->stampRightSide(nodes[0], -ceqbe - ceqbc);
     sim->stampRightSide(nodes[1], ceqbc);
     sim->stampRightSide(nodes[2], ceqbe);
-    // Junction capacitance companion model stamps.
-    // Each junction cap is modeled as a conductance (Geq) in parallel
-    // with a current source (Ceq), using trapezoidal integration.
-    if (geqBE > 0) {
-        // BE junction cap: conductance between base (node 0) and emitter (node 2)
-        sim->stampMatrix(nodes[0], nodes[0], geqBE);
-        sim->stampMatrix(nodes[2], nodes[2], geqBE);
+    // Junction charge storage, as in SPICE: the current into each junction is the change in
+    // its charge at the present iteration's voltages, using trapezoidal integration.
+    // It's linearized as a conductance (Geq) in parallel with a current source (Ceq).
+    if (hasCharge) {
+        const TransistorModel *m = model;
+        double qbe = calcJunctionCharge(vbe, m->junctionCapBE, m->junctionPotBE, m->junctionExpBE);
+        double capbe = calcJunctionCap(vbe, m->junctionCapBE, m->junctionPotBE, m->junctionExpBE);
+        double capcb = 0;
+        if (m->transitTimeF > 0 && vbe > 0) {
+            // leave out gmin, which can be large if we're having trouble converging
+            double cf = (cbe - gmin * vbe) / qb;
+            qbe += m->transitTimeF * cf;
+            capbe += m->transitTimeF * (gbe - gmin - cf * dqbdve) / qb;
+            capcb = -m->transitTimeF * cf * dqbdvc / qb;
+        }
+        double qbc = calcJunctionCharge(vbc, m->junctionCapBC, m->junctionPotBC, m->junctionExpBC) +
+            m->transitTimeR * (cbc - gmin * vbc);
+        double capbc = calcJunctionCap(vbc, m->junctionCapBC, m->junctionPotBC, m->junctionExpBC) +
+            m->transitTimeR * (gbc - gmin);
+        if (!chargeValid) {
+            // first iteration, so these are the voltages we're starting from
+            chargeBE = pnp * qbe;
+            chargeBC = pnp * qbc;
+            capCurBE = capCurBC = 0;
+            chargeValid = true;
+        }
+        double ag = 2 / sim->timeStep;
+        geqBE = ag * capbe;
+        geqCB = ag * capcb;
+        geqBC = ag * capbc;
+        ceqBE = ag * (pnp * qbe - chargeBE) - capCurBE - pnp * (geqBE * vbe + geqCB * vbc);
+        ceqBC = ag * (pnp * qbc - chargeBC) - capCurBC - pnp * geqBC * vbc;
+
+        // BE: between base (node 0) and emitter (node 2), also controlled by base-collector voltage
+        sim->stampMatrix(nodes[0], nodes[0],  geqBE + geqCB);
+        sim->stampMatrix(nodes[0], nodes[1], -geqCB);
         sim->stampMatrix(nodes[0], nodes[2], -geqBE);
-        sim->stampMatrix(nodes[2], nodes[0], -geqBE);
+        sim->stampMatrix(nodes[2], nodes[0], -geqBE - geqCB);
+        sim->stampMatrix(nodes[2], nodes[1],  geqCB);
+        sim->stampMatrix(nodes[2], nodes[2],  geqBE);
         // Current source (positive = base to emitter)
         sim->stampRightSide(nodes[0], -ceqBE);
-        sim->stampRightSide(nodes[2], ceqBE);
-    }
-    if (geqBC > 0) {
-        // BC junction cap: conductance between base (node 0) and collector (node 1)
-        sim->stampMatrix(nodes[0], nodes[0], geqBC);
-        sim->stampMatrix(nodes[1], nodes[1], geqBC);
+        sim->stampRightSide(nodes[2],  ceqBE);
+
+        // BC: between base (node 0) and collector (node 1)
+        sim->stampMatrix(nodes[0], nodes[0],  geqBC);
+        sim->stampMatrix(nodes[1], nodes[1],  geqBC);
         sim->stampMatrix(nodes[0], nodes[1], -geqBC);
         sim->stampMatrix(nodes[1], nodes[0], -geqBC);
         // Current source (positive = base to collector)
         sim->stampRightSide(nodes[0], -ceqBC);
-        sim->stampRightSide(nodes[1], ceqBC);
+        sim->stampRightSide(nodes[1],  ceqBC);
     }
 }
 
@@ -429,27 +453,20 @@ void TransistorElm::stepFinished() {
         badIters++;
     else
         badIters = 0;
-    // Save junction cap state for next time step's companion model.
-    // capVoltXX = node voltage difference across junction (circuit reference, not pnp-adjusted).
-    // capCurXX  = actual capacitor current at end of this time step.
-    if (geqBE > 0) {
-        capVoltBE = nodes[0]->v - nodes[2]->v;
-        capCurBE = geqBE * capVoltBE + ceqBE;
-    }
-    if (geqBC > 0) {
-        capVoltBC = nodes[0]->v - nodes[1]->v;
-        capCurBC = geqBC * capVoltBC + ceqBC;
-    }
-    // Add junction cap currents to terminal currents for display.
-    // BE cap current flows base to emitter; BC cap current flows base to collector.
-    if (geqBE > 0) {
-        double icapBE = geqBE * (nodes[0]->v - nodes[2]->v) + ceqBE;
-        ib += icapBE;
+    // Save the junction charges and the currents into them for the next time step, and
+    // add those currents to the terminal currents.
+    if (chargeValid && hasCharge()) {
+        double v_be = nodes[0]->v - nodes[2]->v;
+        double v_bc = nodes[0]->v - nodes[1]->v;
+        double icapBE = geqBE * v_be + geqCB * v_bc + ceqBE;
+        double icapBC = geqBC * v_bc + ceqBC;
+        double h = sim->timeStep / 2;
+        chargeBE += h * (icapBE + capCurBE);
+        chargeBC += h * (icapBC + capCurBC);
+        capCurBE = icapBE;
+        capCurBC = icapBC;
+        ib += icapBE + icapBC;
         ie -= icapBE;
-    }
-    if (geqBC > 0) {
-        double icapBC = geqBC * (nodes[0]->v - nodes[1]->v) + ceqBC;
-        ib += icapBC;
         ic -= icapBC;
     }
     localSubIters = 0;
