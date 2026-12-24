@@ -72,13 +72,11 @@ export class ScopeFFT {
         const plot: ScopePlot = (this.scope.visiblePlots.length === 0)
             ? this.scope.plots[0]
             : this.scope.visiblePlots[0];
-        const maxV = plot.maxValues;
-        const minV = plot.minValues;
+        const mean = plot.meanValues;
         const ptr = plot.ptr;
         for (let i = 0; i < this.scope.scopePointCount; i++) {
             const ii = (ptr - i + this.scope.scopePointCount) & (this.scope.scopePointCount - 1);
-            // average max and min to prevent DC spike from masking rest of spectrum
-            real[i] = 0.5 * (maxV[ii] + minV[ii]);
+            real[i] = mean[ii];
             imag[i] = 0;
         }
         this.fft.fft(real, imag, true);

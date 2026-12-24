@@ -32,12 +32,19 @@ export class ScopePlot {
     // edge detection reads minValues/maxValues instead (see below).
     liveMin: number[];
     liveMax: number[];
+    // average value over each point's time steps, for the FFT.  The midpoint of min and max
+    // won't do: it lets frequencies above what the scope can show alias at full strength.
+    private liveMean: number[] = [];
+    private meanSum: number = 0;    // integral of the value over the current point so far
+    private meanTime: number = 0;   // time it covers
+    private lastSampleTime: number = 0;
     // Snapshot of liveMin/liveMax taken by ScopeTrigger once a triggered sweep has been fully
     // captured. The live buffer has to keep recording (the next trigger needs pre-trigger
     // history), so without this the displayed sweep gets overwritten as soon as the write pointer
     // laps it - long before a rare trigger event comes around again. null means show live data.
     private frozenMin: number[] | null = null;
     private frozenMax: number[] | null = null;
+    private frozenMean: number[] | null = null;
     scopePointCount: number;
     ptr: number; // ptr is pointer to the current sample
     value: number; // Value - the property being shown - e.g. VAL_CURRENT
@@ -108,8 +115,12 @@ export class ScopePlot {
         this.acCount = 0;
         const oldMin = this.liveMin;
         const oldMax = this.liveMax;
+        const oldMean = this.liveMean;
         this.liveMin = new Array(spc).fill(0);
         this.liveMax = new Array(spc).fill(0);
+        this.liveMean = new Array(spc).fill(0);
+        this.meanSum = this.meanTime = 0;
+        this.lastSampleTime = SimulationManager.theSim!.t;
         if (oldMin !== null && oldMin.length > 0 && !full) {
             // preserve old data if possible
             let i;
@@ -118,6 +129,7 @@ export class ScopePlot {
                 const i2 = (this.ptr - i) & (oldSpc - 1);
                 this.liveMin[i1] = oldMin[i2];
                 this.liveMax[i1] = oldMax[i2];
+                this.liveMean[i1] = oldMean[i2] ?? 0;
             }
         } else
             this.lastUpdateTime = SimulationManager.theSim!.t;
@@ -132,13 +144,16 @@ export class ScopePlot {
     get maxValues(): number[] { return this.frozenMax ?? this.liveMax; }
     set maxValues(a: number[]) { this.liveMax = a; this.thaw(); }
 
+    get meanValues(): number[] { return this.frozenMean ?? this.liveMean; }
+
     freeze(): void {
         this.frozenMin = this.liveMin.slice();
         this.frozenMax = this.liveMax.slice();
+        this.frozenMean = this.liveMean.slice();
     }
 
     thaw(): void {
-        this.frozenMin = this.frozenMax = null;
+        this.frozenMin = this.frozenMax = this.frozenMean = null;
     }
 
     timeStep(): void {
@@ -162,9 +177,17 @@ export class ScopePlot {
         if (v > this.liveMax[this.ptr])
             this.liveMax[this.ptr] = v;
         const maxTimeStep = SimulationManager.theSim!.maxTimeStep;
-        if (SimulationManager.theSim!.t - this.lastUpdateTime >= maxTimeStep * this.scopePlotSpeed) {
+        // weight by the time step, which can vary
+        const t = SimulationManager.theSim!.t;
+        const dt = t > this.lastSampleTime ? t - this.lastSampleTime : maxTimeStep;
+        this.lastSampleTime = t;
+        this.meanSum += v * dt;
+        this.meanTime += dt;
+        this.liveMean[this.ptr] = this.meanSum / this.meanTime;
+        if (t - this.lastUpdateTime >= maxTimeStep * this.scopePlotSpeed) {
             this.ptr = (this.ptr + 1) & (this.scopePointCount - 1);
-            this.liveMin[this.ptr] = this.liveMax[this.ptr] = v;
+            this.liveMin[this.ptr] = this.liveMax[this.ptr] = this.liveMean[this.ptr] = v;
+            this.meanSum = this.meanTime = 0;
             this.lastUpdateTime += maxTimeStep * this.scopePlotSpeed;
         }
     }
