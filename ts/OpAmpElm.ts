@@ -210,7 +210,17 @@ export class OpAmpElm extends CircuitElm {
             CircuitElm.getVoltageText(this.maxOut);
     }
 
+    // The output is an ideal voltage source up to this current (A).  Past it, the output voltage
+    // sags by overloadResistance ohms.  Without that, an output driving a PN junction into another
+    // ideal source has no finite solution, and ends in a singular matrix (sharpie7#1014).
+    // Iterations that haven't converged yet can have big currents even if the real ones are small
+    // (250A in delta-pwm.txt).  A limit below that is harmless, but changes which random numbers
+    // are used, and so the exact waveforms that test expects
+    static readonly overloadCurrent = 1000;
+    static readonly overloadResistance = 1e-3;
+
     lastvd: number = 0;
+    lastOverload: number = 0;   // 1 or -1 (the sign of the current) if overloaded, else 0
     savedVd: number = 0;
     justLoaded: boolean = false;
 
@@ -248,6 +258,18 @@ export class OpAmpElm extends CircuitElm {
         CircuitElm.sim.stampMatrixNV(this.voltSource!, this.nodes[1], -dx);
         CircuitElm.sim.stampMatrixNV(this.voltSource!, this.nodes[2], 1);
         CircuitElm.sim.stampRightSideVS(this.voltSource!, x);
+
+        // current is from the last iteration, and is positive flowing into the output
+        const overload = Math.abs(this.current) > OpAmpElm.overloadCurrent ? Math.sign(this.current) : 0;
+        if (overload !== this.lastOverload)
+            CircuitElm.sim.converged = false;
+        this.lastOverload = overload;
+        if (overload !== 0) {
+            // Vout = x + r * (I - overload * overloadCurrent)
+            const r = OpAmpElm.overloadResistance;
+            CircuitElm.sim.stampMatrixVV(this.voltSource!, this.voltSource!, -r);
+            CircuitElm.sim.stampRightSideVS(this.voltSource!, -r * overload * OpAmpElm.overloadCurrent);
+        }
 
         this.lastvd = vd;
     }
