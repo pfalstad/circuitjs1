@@ -1882,6 +1882,9 @@ class NetlistWriter {
         }
         // a logic input is a source at the high or low level (or in between, for ternary)
         if (C === LogicInputElm) {
+            // a disconnected tri-state input drives nothing
+            if (e.isDisconnected())
+                return;
             const v = e.isTernary() ? e.loV + e.position * (e.hiV - e.loV) * .5 : e.position === 0 ? e.loV : e.hiV;
             L(this.ref("V"), n[0], "0", "DC", num(v));
             return;

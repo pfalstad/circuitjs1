@@ -34,8 +34,16 @@ import { parseFloatStrict } from "./NumberParse";
 export class LogicInputElm extends SwitchElm {
     static readonly FLAG_TERNARY = 1;
     static readonly FLAG_NUMERIC = 2;
+    // (4 is SwitchElm.FLAG_LABEL)
+    static readonly FLAG_TRISTATE = 8;
+    // position when a tri-state input isn't driving its output
+    static readonly POS_X = 2;
     hiV: number;
     loV: number;
+    // whether we had a voltage source as of the last analysis.  position may have changed since
+    // (e.g. from a JavaScript time step hook), but the matrix is still set up for this
+    private driving: boolean = true;
+    private outputV: number = 0;
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -53,13 +61,36 @@ export class LogicInputElm extends SwitchElm {
                 this.hiV = 5;
                 this.loV = 0;
             }
-            if (this.isTernary())
-                this.posCount = 3;
+            this.setPosCount();
         }
     }
 
     isTernary(): boolean { return (this.flags & LogicInputElm.FLAG_TERNARY) !== 0; }
     isNumeric(): boolean { return (this.flags & (LogicInputElm.FLAG_TERNARY | LogicInputElm.FLAG_NUMERIC)) !== 0; }
+
+    // L, H, and X (disconnected), unlike ternary, which has three voltage levels
+    isTriState(): boolean { return (this.flags & LogicInputElm.FLAG_TRISTATE) !== 0; }
+    isDisconnected(): boolean { return this.isTriState() && this.position === LogicInputElm.POS_X; }
+
+    private setPosCount(): void {
+        this.posCount = (this.isTernary() || this.isTriState()) ? 3 : 2;
+        // a momentary switch goes back by toggling again, which needs two positions
+        if (this.posCount !== 2)
+            this.momentary = false;
+    }
+
+    // set FLAG_TERNARY, FLAG_TRISTATE, or neither (0).  They use the third position
+    // differently, so only one is allowed
+    private setThreePositionFlag(flag: number): void {
+        this.flags &= ~(LogicInputElm.FLAG_TERNARY | LogicInputElm.FLAG_TRISTATE);
+        this.flags |= flag;
+        this.setPosCount();
+        this.position = Math.min(this.position, this.posCount - 1);
+    }
+
+    // normally doStep() picks up the new voltage, but going to or from X adds or removes
+    // the voltage source
+    toggleNeedsAnalyze(): boolean { return this.isTriState(); }
 
     getDumpType(): number { return 'L'.charCodeAt(0); }
     showPropertiesOnCreate(): boolean { return false; }
@@ -76,8 +107,7 @@ export class LogicInputElm extends SwitchElm {
         super.undumpXml(xml);
         this.hiV = xml.parseDoubleAttr("hi", this.hiV);
         this.loV = xml.parseDoubleAttr("lo", this.loV);
-        if (this.isTernary())
-            this.posCount = 3;
+        this.setPosCount();
     }
 
     getPostCount(): number { return 1; }
@@ -95,6 +125,8 @@ export class LogicInputElm extends SwitchElm {
         let s = this.position === 0 ? "L" : "H";
         if (this.isNumeric())
             s = "" + this.position;
+        if (this.isDisconnected())
+            s = "X";
         this.setBbox(this.point1, this.lead1!, 0);
         this.drawCenteredText(g, s, this.x2, this.y2, true);
         this.setVoltageColor(g, this.nodes[0].v);
@@ -110,9 +142,15 @@ export class LogicInputElm extends SwitchElm {
     }
 
     setCurrent(vs: any, c: number): void { this.current = c; }
-    calculateCurrent(): void {}
+    calculateCurrent(): void {
+        // no voltage source to set it
+        if (!this.driving)
+            this.current = 0;
+    }
 
     stamp(): void {
+        if (!this.driving)
+            return;
         CircuitElm.sim.stampVoltageSource(CircuitNode.ground, this.nodes[0], this.voltSource);
     }
 
@@ -121,13 +159,17 @@ export class LogicInputElm extends SwitchElm {
     isRemovableWire(): boolean { return false; }
 
     doStep(): void {
-        let v = (this.position === 0) ? this.loV : this.hiV;
+        if (!this.driving)
+            return;
+        // (if we were just disconnected, hold the output until we're analyzed again)
         if (this.isTernary())
-            v = this.loV + this.position * (this.hiV - this.loV) * .5;
-        CircuitElm.sim.updateVoltageSource(CircuitNode.ground, this.nodes[0], this.voltSource, v);
+            this.outputV = this.loV + this.position * (this.hiV - this.loV) * .5;
+        else if (!this.isDisconnected())
+            this.outputV = (this.position === 0) ? this.loV : this.hiV;
+        CircuitElm.sim.updateVoltageSource(CircuitNode.ground, this.nodes[0], this.voltSource, this.outputV);
     }
 
-    getVoltageSourceCount(): number { return 1; }
+    getVoltageSourceCount(): number { return this.isDisconnected() ? 0 : 1; }
     getVoltageDiff(): number { return this.nodes[0].v; }
     getElmType(): string { return "logic input"; }
 
@@ -136,11 +178,13 @@ export class LogicInputElm extends SwitchElm {
         arr[1] = (this.position === 0) ? "low" : "high";
         if (this.isNumeric())
             arr[1] = "" + this.position;
+        if (this.isDisconnected())
+            arr[1] = "hi-Z";
         arr[1] += " (" + CircuitElm.getVoltageText(this.nodes[0].v) + ")";
         arr[2] = "I = " + CircuitElm.getCurrentText(this.getCurrent());
     }
 
-    hasGroundConnection(n1: number): boolean { return true; }
+    hasGroundConnection(n1: number): boolean { return !this.isDisconnected(); }
 
     getEditInfo(n: number): EditInfo | null {
         if (n === 0) {
@@ -163,13 +207,19 @@ export class LogicInputElm extends SwitchElm {
             return ei;
         }
         if (n === 5)
+            return EditInfo.createCheckbox("Tri-State", this.isTriState());
+        if (n === 6)
             return this.getKeyShortcutEditInfo();
         return null;
     }
 
     setEditValue(n: number, ei: EditInfo): void {
-        if (n === 0)
+        if (n === 0) {
             this.momentary = ei.checkbox.getState();
+            if (this.momentary)
+                this.setThreePositionFlag(0);
+            ei.newDialog = true;
+        }
         if (n === 1)
             this.hiV = ei.value;
         if (n === 2)
@@ -177,17 +227,20 @@ export class LogicInputElm extends SwitchElm {
         if (n === 3) {
             if (ei.checkbox.getState())
                 this.flags |= LogicInputElm.FLAG_NUMERIC;
-            else
+            else {
+                // ternary is always numeric
                 this.flags &= ~LogicInputElm.FLAG_NUMERIC;
+                if (this.isTernary())
+                    this.setThreePositionFlag(0);
+            }
+            ei.newDialog = true;
         }
-        if (n === 4) {
-            if (ei.checkbox.getState())
-                this.flags |= LogicInputElm.FLAG_TERNARY;
-            else
-                this.flags &= ~LogicInputElm.FLAG_TERNARY;
-            this.posCount = this.isTernary() ? 3 : 2;
+        if (n === 4 || n === 5) {
+            const flag = (n === 4) ? LogicInputElm.FLAG_TERNARY : LogicInputElm.FLAG_TRISTATE;
+            this.setThreePositionFlag(ei.checkbox.getState() ? flag : 0);
+            ei.newDialog = true;
         }
-        if (n === 5)
+        if (n === 6)
             this.setKeyShortcutEditValue(ei);
     }
 
@@ -198,15 +251,18 @@ export class LogicInputElm extends SwitchElm {
 
     getShortcut(): number { return 'i'.charCodeAt(0); }
 
-    // set the input from JavaScript: false/0 = low, true/1 = high (0..2 if ternary)
+    // set the input from JavaScript: false/0 = low, true/1 = high (0..2 if ternary,
+    // 2 = disconnected if tri-state)
     setPositionJS(p: number | boolean): void {
         let pos = (typeof p === "boolean") ? (p ? 1 : 0) : Math.round(p);
         pos = Math.max(0, Math.min(this.posCount - 1, pos));
         if (pos === this.position)
             return;
         this.position = pos;
-        // no reanalysis needed, doStep() picks up the new voltage
-        CircuitElm.app.repaint();
+        if (this.toggleNeedsAnalyze())
+            CircuitElm.app.needAnalyze();
+        else
+            CircuitElm.app.repaint();
     }
 
     addJSMethods(): void {
@@ -218,5 +274,8 @@ export class LogicInputElm extends SwitchElm {
 
     getCurrentIntoNode(n: number): number { return this.current; }
 
-    validate(): boolean { return this.validateRailNode(0); }
+    validate(): boolean {
+        this.driving = !this.isDisconnected();
+        return !this.driving || this.validateRailNode(0);
+    }
 }

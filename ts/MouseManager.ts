@@ -411,7 +411,7 @@ export class MouseManager {
 	se.toggle();
 	if (se.momentary)
 	    this.heldSwitchElm = se;
-	if (!this.mouseElm.isLogicInputElm())
+	if (se.toggleNeedsAnalyze())
 	    this.sim.needAnalyze();
 	this.sim.jsInterface?.callSwitchHook(se);
 	return true;

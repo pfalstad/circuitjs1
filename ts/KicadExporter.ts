@@ -347,7 +347,7 @@ function describePart(ce: CircuitElm, timeStep: number): Desc | null {
             return null;
         return { kind: "part", sym: "SPDT", pins: ["2"], value: "SW_SPDT", dir: dirOf(ce), swapTies: true,
                  ties: [{ pin: "1", power: railName(e.hiV) }, { pin: "3", power: e.loV === 0 ? "GND" : railName(e.loV) }],
-                 model: switchModel(["out", "hi", "lo"], [["out", "hi", e.position !== 0], ["out", "lo", e.position === 0]], 0) };
+                 model: switchModel(["out", "hi", "lo"], [["out", "hi", e.position !== 0 && !e.isDisconnected()], ["out", "lo", e.position === 0]], 0) };
     }
     // CircuitJS keeps line breaks as "\n"
     if (C === TextElm)

@@ -381,7 +381,7 @@ export class TouchController {
     private toggleSwitch(elm: CircuitElm): void {
         const se = elm as any;
         se.toggle();
-        if (!elm.isLogicInputElm())
+        if (se.toggleNeedsAnalyze())
             this.app.needAnalyze();
         else
             this.app.repaint();

@@ -1971,7 +1971,7 @@ export class UIManager {
                         const se = ce as SwitchElm;
                         if (se.keyShortcut != null && se.keyShortcut === keyStr) {
                             se.toggle();
-                            if (!se.isLogicInputElm())
+                            if (se.toggleNeedsAnalyze())
                                 this.app.needAnalyze();
                             toggled = true;
                             this.app.jsInterface?.callSwitchHook(se);
