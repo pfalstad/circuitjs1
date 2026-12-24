@@ -715,6 +715,7 @@ export class Menus {
             "Add A/C Voltage Source (1-terminal)",  "ACRailElm",
             "Add Square Wave Source (1-terminal)",  "SquareRailElm",
             "Add Clock",                            "ClockElm",
+            "Add Logic Input",                      "LogicInputElm",    // also in the gate menu
             "Add A/C Sweep",                        "SweepElm",
             "Add Variable Voltage",                 "VarRailElm",
             "Add Antenna",                          "AntennaElm",
@@ -731,6 +732,7 @@ export class Menus {
         const outputMenu = new Menu(this.app);
         this.makeClassCheckItems(outputMenu, [
             "Add Analog Output",              "OutputElm",
+            "Add Logic Output",               "LogicOutputElm",    // also in the gate menu
             "Add LED",                        "LEDElm",
             "Add Lamp",                       "LampElm",
             "Add Text",                       "TextElm",

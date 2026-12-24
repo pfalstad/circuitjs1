@@ -57,6 +57,9 @@ export class ShortcutsDialog extends Dialog {
             const item = this.ui.mainMenuItems[i];
             if (item.getShortcut().length > 1)
                 break;
+            // some elements are in more than one submenu; list them once
+            if (this.ui.mainMenuItemNames.indexOf(this.ui.mainMenuItemNames[i]) !== i)
+                continue;
             rows.push({ name: item.getLabel(), shortcut: item.getShortcut(), target: i });
         }
         for (const cmd of CirSim.SHORTCUT_COMMANDS) {
@@ -152,8 +155,8 @@ export class ShortcutsDialog extends Dialog {
                 const menuItemIndex = target;
                 const item = this.ui.mainMenuItems[menuItemIndex];
                 item.setShortcut(str);
-                // the element menu is built twice (right-click menu and Draw menu), so update
-                // the other copy of this item too
+                // the element menu is built twice (right-click menu and Draw menu), and some
+                // elements are in two submenus, so update the other copies of this item too
                 const name = this.ui.mainMenuItemNames[menuItemIndex];
                 for (let j = 0; j !== this.ui.mainMenuItems.length; j++)
                     if (j !== menuItemIndex && this.ui.mainMenuItemNames[j] === name)

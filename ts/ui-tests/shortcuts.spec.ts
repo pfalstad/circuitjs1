@@ -122,3 +122,24 @@ test("the menus show the shortcuts", async ({ sim, page }) => {
     await sim.click(448, 176, { button: "right" });
     await expect(hint(context, "Mirror X")).toHaveText("");
 });
+
+// Logic Input and Logic Output are each in two submenus, but have one shortcut
+test("an element in two submenus is listed once, and shows its shortcut in both", async ({ sim, page }) => {
+    await openDialog(sim);
+    await expect(box(sim, "Add Logic Input")).toHaveCount(1);
+    await box(sim, "Add Logic Input").press("`");
+    await sim.dialog.getByRole("button", { name: "OK" }).click();
+    await expect(sim.dialog).toHaveCount(0);
+    const hints = await page.evaluate(() => {
+        const ui = (window as any).__app.ui;
+        return ui.mainMenuItems.filter((_: any, i: number) => ui.mainMenuItemNames[i] === "LogicInputElm")
+            .map((mi: any) => mi.getShortcut());
+    });
+    // two in the Draw menu, and two in the right-click menu
+    expect(hints).toEqual(["`", "`", "`", "`"]);
+
+    await sim.menu("Draw", "Inputs and Sources", "Add Logic Input");
+    expect(await page.evaluate(() => (window as any).__app.ui.mouseModeStr)).toBe("LogicInputElm");
+    await sim.menu("Draw", "Outputs and Labels", "Add Logic Output");
+    expect(await page.evaluate(() => (window as any).__app.ui.mouseModeStr)).toBe("LogicOutputElm");
+});
