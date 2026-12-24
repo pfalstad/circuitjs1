@@ -246,7 +246,7 @@ export class CircuitBrowser {
     }
 
     load(file: string, title: string): void {
-        this.app.undoManager?.pushUndo();
+        this.app.undoManager?.pushUndo(true);
         this.app.menus.readSetupFile(file, Locale.LS(title));
         if (file !== "blank.txt") {
             const recent = loadRecent().filter(r => r.file !== file);

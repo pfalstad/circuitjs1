@@ -340,12 +340,12 @@ export class CommandManager {
         }
 
         if (menu == "circuits" && item.indexOf("setup ") == 0) {
-            this.app.undoManager?.pushUndo();
+            this.app.undoManager?.pushUndo(true);
             const sp = item.indexOf(' ', 6);
             this.app.menus.readSetupFile(item.substring(6, sp), item.substring(sp + 1));
         }
         if (item == "newblankcircuit") {
-            this.app.undoManager?.pushUndo();
+            this.app.undoManager?.pushUndo(true);
             this.app.menus.readSetupFile("blank.txt", "Blank Circuit");
         }
 

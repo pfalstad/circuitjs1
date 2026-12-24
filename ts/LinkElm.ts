@@ -227,7 +227,7 @@ export class LinkElm extends GraphicElm {
                                modified: app.isModified(), n: n }, "");
         history.pushState({ linkUrl: full, title: this.text, n: n + 1 }, "");
         LinkElm.shownState = history.state;
-        app.undoManager?.pushUndo();
+        app.undoManager?.pushUndo(true);
         LinkElm.loadState(history.state);
     }
 

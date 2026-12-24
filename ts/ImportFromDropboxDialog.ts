@@ -30,7 +30,7 @@ export class ImportFromDropboxDialog extends Dialog {
     }
 
     static async doLoadCallback(s: string): Promise<void> {
-        ImportFromDropboxDialog.sim.undoManager?.pushUndo();
+        ImportFromDropboxDialog.sim.undoManager?.pushUndo(true);
         await ImportFromDropboxDialog.sim.readCircuit(s);
         ImportFromDropboxDialog.sim.allowSave(false);
         ImportFromDropboxDialog.sim.unsavedChanges = false;

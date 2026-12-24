@@ -27,6 +27,71 @@ test("undo and redo", async ({ sim, page }) => {
     expect((await sim.elements()).map(e => e.type)).toEqual(["ResistorElm", "CapacitorElm"]);
 });
 
+test("undo and redo leave the zoom and pan alone", async ({ sim, page }) => {
+    const view = () => page.evaluate(() => [...(window as any).__app.transform]);
+    await sim.draw("r", 96, 96, 192, 96);
+    await page.keyboard.press("Escape");
+    const before = await view();
+    // zoom out about the middle of the canvas, which pans too
+    await page.keyboard.press("-");
+    const zoomed = await view();
+    expect(zoomed[0]).toBeLessThan(before[0]);
+    expect(zoomed[4]).not.toBe(before[4]);
+    await sim.draw("c", 96, 192, 192, 192);
+    expect(await sim.elements()).toHaveLength(2);
+    // the first undo is of an edit made after zooming, the second of one made before
+    for (const [key, count] of [["z", 1], ["z", 0], ["y", 1], ["y", 2]] as const) {
+        await page.keyboard.press("Control+" + key);
+        expect(await sim.elements()).toHaveLength(count);
+        // (the view could also change when the next frame is drawn)
+        await sim.analyzed();
+        expect(await view()).toEqual(zoomed);
+    }
+});
+
+test("undoing and redoing a circuit load centers the circuit", async ({ sim, page }) => {
+    const view = () => page.evaluate(() => [...(window as any).__app.transform]);
+    const load = async (item: string, title: string) => {
+        await page.evaluate(item => (window as any).__app.commands.menuPerformed("circuits", item), `setup ${item} ${title}`);
+        await expect.poll(() => page.evaluate(() => (window as any).__app.ui.titleLabel.textContent)).toContain(title);
+        await sim.analyzed();
+        return { count: (await sim.elements()).length, view: await view() };
+    };
+    const zoom = async () => {
+        const before = await view();
+        await page.keyboard.press("-");
+        expect(await view()).not.toEqual(before);
+        return view();
+    };
+    const first = await load("lrc.txt", "LRC Circuit");
+    await zoom();
+    const second = await load("voltdivide.txt", "Voltage Divider");
+    expect(second.view).not.toEqual(first.view);
+    const zoomed = await zoom();
+    // delete two things from the second circuit
+    for (let i = 1; i <= 2; i++) {
+        await page.evaluate(() => {
+            const app = (window as any).__app;
+            app.mouse.clearSelection();
+            app.elmList[app.elmList.length - 1].setSelected(true);
+            app.commands.menuPerformed("edit", "delete");
+        });
+        expect(await sim.elements()).toHaveLength(second.count - i);
+    }
+    const press = async (key: string, count: number, expected: number[]) => {
+        await page.keyboard.press("Control+" + key);
+        expect(await sim.elements()).toHaveLength(count);
+        await sim.analyzed();
+        expect(await view()).toEqual(expected);
+    };
+    // undoing the deletes leaves the view alone, but undoing the load centers the first circuit
+    await press("z", second.count - 1, zoomed);
+    await press("z", second.count, zoomed);
+    await press("z", first.count, first.view);
+    await press("y", second.count, second.view);
+    await press("z", first.count, first.view);
+});
+
 test("one undo reverts an edit while the simulation changes a capacitor's voltage", async ({ sim, page }) => {
     await sim.draw("r", 96, 96, 192, 96);
     await sim.draw("c", 96, 192, 192, 192);

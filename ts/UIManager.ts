@@ -97,7 +97,7 @@ export class LoadFile {
             await app.loader.readCircuit(text);
             return;
         }
-        app.undoManager?.pushUndo();
+        app.undoManager?.pushUndo(true);
         app.resetEditingContext();
         await app.loader.readCircuit(text);
         app.setCircuitTitle(name);

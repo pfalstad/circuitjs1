@@ -26,16 +26,19 @@ class UndoItem {
     dump: string;
     // the circuit without what the simulation changes by itself, to compare with
     key: string;
-    scale: number;
-    transform4: number;
-    transform5: number;
+    // the change between this state and the next one replaced the whole circuit
+    largeChange = false;
+    // the zoom and pan, which undo used to restore (see loadUndoItem())
+    // scale: number;
+    // transform4: number;
+    // transform5: number;
 
     constructor(sim: CirSim, dump: string) {
         this.dump = dump;
         this.key = UndoItem.makeKey(sim, dump);
-        this.scale = sim.transform[0];
-        this.transform4 = sim.transform[4];
-        this.transform5 = sim.transform[5];
+        // this.scale = sim.transform[0];
+        // this.transform4 = sim.transform[4];
+        // this.transform5 = sim.transform[5];
     }
 
     // Like the dump, but with only the state the user can edit, and without the scopes' auto
@@ -88,14 +91,21 @@ export class UndoManager {
         return dump.substring(0, end).replace(/ (ic|cb|pb)="[^"]*"/g, "") + dump.substring(end);
     }
 
-    pushUndo(): void {
+    // save the current state before (or after) a change.  largeChange = the change is about to
+    // replace the whole circuit, so undoing or redoing it should center the circuit
+    pushUndo(largeChange: boolean = false): void {
         this.redoStack.length = 0;
         const s = this.sim.dumpCircuit();
         // (moving a sidebar slider isn't an undoable change, and shouldn't mark the circuit changed)
-        if (this.undoStack.length > 0 &&
-                UndoManager.withoutSliders(s) === UndoManager.withoutSliders(this.undoStack[this.undoStack.length - 1].dump))
+        const top = this.undoStack[this.undoStack.length - 1];
+        if (top != null && UndoManager.withoutSliders(s) === UndoManager.withoutSliders(top.dump)) {
+            // (it's the next change that counts)
+            top.largeChange = largeChange;
             return;
-        this.undoStack.push(new UndoItem(this.sim, s));
+        }
+        const item = new UndoItem(this.sim, s);
+        item.largeChange = largeChange;
+        this.undoStack.push(item);
         this.enableUndoRedo();
         this.sim.savedFlag = false;
         this.sim.unsavedChanges = true;
@@ -118,27 +128,33 @@ export class UndoManager {
         while (from.length > 0 && from[from.length - 1].key === cur.key)
             from.pop();
         if (from.length > 0) {
+            const item = from.pop()!;
+            // it's the same change in the other direction
+            cur.largeChange = item.largeChange;
             to.push(cur);
-            this.loadUndoItem(from.pop()!);
+            this.loadUndoItem(item);
         }
         this.enableUndoRedo();
     }
 
+    // (this leaves the zoom and pan alone, since changing them isn't an undoable change, unless
+    // the whole circuit was replaced; then it centers the circuit, like loading it does)
     loadUndoItem(ui: UndoItem): void {
         // everything in an undo state was loaded when it was saved
         ModelRegistry.loadingUndoState = true;
         try {
-            this.sim.loader.readCircuitNow(ui.dump, CircuitLoader.RC_NO_CENTER | CircuitLoader.RC_KEEP_MODELS);
+            this.sim.loader.readCircuitNow(ui.dump, CircuitLoader.RC_KEEP_MODELS |
+                (ui.largeChange ? 0 : CircuitLoader.RC_NO_CENTER));
         } finally {
             ModelRegistry.loadingUndoState = false;
         }
-        this.sim.transform[0] = this.sim.transform[3] = ui.scale;
-        this.sim.transform[4] = ui.transform4;
-        this.sim.transform[5] = ui.transform5;
+        // this.sim.transform[0] = this.sim.transform[3] = ui.scale;
+        // this.sim.transform[4] = ui.transform4;
+        // this.sim.transform[5] = ui.transform5;
     }
 
     async doRecover(): Promise<void> {
-        this.pushUndo();
+        this.pushUndo(true);
         await this.sim.loader.readCircuit(this.sim.recovery!);
         this.sim.allowSave(false);
         this.sim.menus.recoverItem.setEnabled(false);
