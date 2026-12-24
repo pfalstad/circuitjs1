@@ -19,7 +19,7 @@
 
 // The switch in the v2 models of the SCR and triac: a resistance that varies smoothly with a
 // control state x.  x follows a drive the element gives us (gate current/trigger current +
-// main current/holding current) with a short time constant.  So once it's on, the main current
+// main current/holding current) with a short time constant, from 0 to xMax.  So once it's on, the main current
 // can keep it on, and if neither on nor off is consistent it settles part way on.
 
 import { SimulationManager } from "./SimulationManager";
@@ -45,7 +45,7 @@ export class ThyristorSwitch {
     lastDirection: number = 0;
     // subiterations since we changed trialState
     trialCount: number = 0;
-    lastDrive: number = 0;
+    lastWant: number = 0;
 
     constructor(sim: SimulationManager, state: number) {
         this.sim = sim;
@@ -82,15 +82,15 @@ export class ThyristorSwitch {
     // drive is for the last solution, and settled is false if the element's diodes were still
     // being limited in it.  Sets resistance, which the caller stamps.
     doStep(drive: number, settled: boolean): void {
-        drive = Math.min(Math.max(drive, 0), ThyristorSwitch.xMax);
         const k = this.sim.timeStep / ThyristorSwitch.timeConstant;
-        const want = (this.state + k * drive) / (1 + k);
+        // (limit x and not drive, so that a large, short pulse has the right effect)
+        const want = Math.min(Math.max((this.state + k * drive) / (1 + k), 0), ThyristorSwitch.xMax);
         const error = want - this.trialState;
 
         // when we're far off, we only need to know which way to go
         const ready = ++this.trialCount >= 2 && settled &&
-            Math.abs(drive - this.lastDrive) < Math.max(1e-4, .1 * Math.abs(error));
-        this.lastDrive = drive;
+            Math.abs(want - this.lastWant) < Math.max(1e-4, .1 * Math.abs(error));
+        this.lastWant = want;
         if (!ready)
             this.sim.converged = false;
         else if (Math.abs(error) > 1e-4 && this.highState - this.lowState > 1e-9) {

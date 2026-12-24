@@ -113,7 +113,8 @@ describe("triac v2 model", () => {
         expect(ripple(old.run(1e-3, 200))).toBeGreaterThan(1);
         for (const timeStep of [5e-8, 5e-6, 1e-3]) {
             const b = await build(circuit(V2), { timeStep });
-            expect(ripple(b.run(200 * timeStep, 200))).toBeLessThan(.001);
+            // give it time to settle, with a short time step
+            expect(ripple(b.run(Math.max(200 * timeStep, 1e-4), 200))).toBeLessThan(.001);
         }
     });
 

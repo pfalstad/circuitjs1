@@ -30,6 +30,7 @@
 // gate junctions:
 // 2,4 = gate series resistance
 // 4,1 = back-to-back diodes
+// 0,4 = junction capacitance
 // MT1 and MT2 are nodes 1 and 0 (instead of 0 and 1) so that MT1 will be at the bottom when drawn bottom-to-top
 
 import { CircuitElm } from "./CircuitElm";
@@ -42,6 +43,7 @@ import { Point } from "./Point";
 import { Polygon } from "./Polygon";
 import { StringTokenizer } from "./StringTokenizer";
 import { ThyristorSwitch } from "./ThyristorSwitch";
+import { JunctionCapacitor } from "./JunctionCapacitor";
 import { parseFloatStrict } from "./NumberParse";
 
 export class TriacElm extends CircuitElm {
@@ -59,6 +61,7 @@ export class TriacElm extends CircuitElm {
     gateDiode41!: Diode;
     gateDiode14!: Diode;
     v2switch!: ThyristorSwitch;
+    junctionCap!: JunctionCapacitor;
     state: boolean = false;
 
     i1: number = 0;
@@ -107,6 +110,7 @@ export class TriacElm extends CircuitElm {
         this.gateDiode14 = new Diode(CircuitElm.sim);
         this.gateDiode14.setupForDefaultModel();
         this.v2switch = new ThyristorSwitch(CircuitElm.sim, this.v2switch?.state ?? (this.state ? ThyristorSwitch.xMax : 0));
+        this.junctionCap ??= new JunctionCapacitor(CircuitElm.sim);
         if (this.isV2())
             this.aresistance = this.v2switch.resistance;
     }
@@ -122,6 +126,7 @@ export class TriacElm extends CircuitElm {
             this.gateDiode41.reset();
             this.gateDiode14.reset();
             this.v2switch.setState(0);
+            this.junctionCap.reset();
             this.aresistance = this.v2switch.resistance;
             this.state = false;
         }
@@ -135,12 +140,16 @@ export class TriacElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "ti", this.triggerI);
         CircuitXMLSerializer.dumpAttr(elem, "hi", this.holdingI);
         CircuitXMLSerializer.dumpAttr(elem, "cr", this.cresistance);
+        if (this.junctionCap.capacitance > 0)
+            CircuitXMLSerializer.dumpAttr(elem, "cj", this.junctionCap.capacitance);
     }
 
     dumpXmlState(doc: Document, elem: Element): void {
         CircuitXMLSerializer.dumpAttr(elem, "st", this.state);
         if (this.isV2())
             CircuitXMLSerializer.dumpAttr(elem, "sx", this.v2switch.state);
+        if (this.isV2() && this.junctionCap.capacitance > 0 && this.junctionCap.voltage !== null)
+            CircuitXMLSerializer.dumpAttr(elem, "vd", this.junctionCap.voltage);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
@@ -149,6 +158,9 @@ export class TriacElm extends CircuitElm {
         this.holdingI    = xml.parseDoubleAttr("hi",  this.holdingI);
         this.cresistance  = xml.parseDoubleAttr("cr",  this.cresistance);
         this.state        = xml.parseBooleanAttr("st", this.state);
+        this.junctionCap.capacitance = xml.parseDoubleAttr("cj", this.junctionCap.capacitance);
+        const vd = xml.parseDoubleAttr("vd", NaN);
+        this.junctionCap.voltage = isNaN(vd) ? null : vd;
         this.v2switch.setState(xml.parseDoubleAttr("sx", this.state ? ThyristorSwitch.xMax : 0));
         this.setup();
     }
@@ -270,6 +282,7 @@ export class TriacElm extends CircuitElm {
             CircuitElm.sim.stampResistor(this.nodes[this.gnode], this.nodes[this.gjnode], TriacElm.gateSeriesResistance);
             this.gateDiode41.stamp(this.nodes[this.gjnode], this.nodes[this.mt1node]);
             this.gateDiode14.stamp(this.nodes[this.mt1node], this.nodes[this.gjnode]);
+            this.junctionCap.stamp(this.nodes[this.mt2node], this.nodes[this.gjnode]);
         }
     }
 
@@ -286,6 +299,7 @@ export class TriacElm extends CircuitElm {
     stepFinished(): void {
         if (this.isV2()) {
             this.v2switch.stepFinished();
+            this.junctionCap.stepFinished(this.nodes[this.mt2node].v - this.nodes[this.gjnode].v);
             this.state = this.v2switch.isOn();
         }
     }
@@ -299,8 +313,11 @@ export class TriacElm extends CircuitElm {
             this.gateDiode41.doStep(vgd);
             this.gateDiode14.doStep(-vgd);
             const settled = (d: Diode, v: number) => Math.abs(v - d.lastvoltdiff) < .01;
-            // either direction of gate current triggers it
-            this.v2switch.doStep(Math.abs(this.ig) / this.triggerI + Math.abs(this.i2) / this.holdingI,
+            this.junctionCap.doStep(this.nodes[this.mt2node], this.nodes[this.gjnode]);
+            // either direction of gate current triggers it, and so does current through the
+            // junction capacitance
+            const icap = this.junctionCap.current;
+            this.v2switch.doStep(Math.abs(this.ig + icap) / this.triggerI + Math.abs(this.i2 - icap) / this.holdingI,
                 settled(this.diode03, vd) && settled(this.diode30, -vd) &&
                 settled(this.gateDiode41, vgd) && settled(this.gateDiode14, -vgd));
             this.aresistance = this.v2switch.resistance;
@@ -326,6 +343,10 @@ export class TriacElm extends CircuitElm {
         this.ig = -(this.nodes[this.mt1node].v - this.nodes[this.gnode].v) / this.cresistance;
         if (this.isV2())
             this.ig += (this.nodes[this.gnode].v - this.nodes[this.gjnode].v) / TriacElm.gateSeriesResistance;
+        if (this.isV2()) {
+            this.junctionCap.calculateCurrent(this.nodes[this.mt2node].v - this.nodes[this.gjnode].v);
+            this.i2 += this.junctionCap.current;
+        }
         this.i1 = -this.i2 - this.ig;
     }
 
@@ -340,6 +361,8 @@ export class TriacElm extends CircuitElm {
         if (n === 1) return new EditInfo("Holding Current (A)",        this.holdingI,    0, 0).setPositive();
         if (n === 2) return new EditInfo("Gate-MT1 Resistance (ohms)", this.cresistance, 0, 0).setPositive();
         if (n === 3) return EditInfo.createCheckbox("V2 Model", this.isV2());
+        if (n === 4 && this.isV2())
+            return new EditInfo("Junction Capacitance (F)", this.junctionCap.capacitance, 0, 0);
         return null;
     }
 
@@ -353,7 +376,9 @@ export class TriacElm extends CircuitElm {
                 this.v2switch.setState(this.state ? ThyristorSwitch.xMax : 0);
             this.flags = ei.changeFlag(this.flags, this.FLAG_V2);
             this.setup();
+            ei.newDialog = true;
         }
+        if (n === 4) this.junctionCap.capacitance = Math.max(ei.value, 0);
     }
 
     canViewInScope(): boolean { return true; }

@@ -31,6 +31,7 @@
 // The v2 model (FLAG_V2) has one more internal node and a gate junction:
 // 2, 4 = gate series resistance
 // 4, 1 = diode
+// 0, 4 = junction capacitance
 // Its resistor is a ThyristorSwitch, which can settle part way on.
 
 import { CircuitElm } from "./CircuitElm";
@@ -43,6 +44,7 @@ import { Point } from "./Point";
 import { Polygon } from "./Polygon";
 import { StringTokenizer } from "./StringTokenizer";
 import { ThyristorSwitch } from "./ThyristorSwitch";
+import { JunctionCapacitor } from "./JunctionCapacitor";
 import { parseFloatStrict } from "./NumberParse";
 
 export class SCRElm extends CircuitElm {
@@ -58,6 +60,7 @@ export class SCRElm extends CircuitElm {
     diode: Diode;
     gateDiode: Diode;
     v2switch: ThyristorSwitch;
+    junctionCap: JunctionCapacitor;
     dir: number;
 
     constructor(xx: number, yy: number);
@@ -94,6 +97,7 @@ export class SCRElm extends CircuitElm {
         this.gateDiode = new Diode(CircuitElm.sim);
         this.gateDiode.setupForDefaultModel();
         this.v2switch = new ThyristorSwitch(CircuitElm.sim, this.v2switch?.state ?? 0);
+        this.junctionCap ??= new JunctionCapacitor(CircuitElm.sim);
         this.aresistance = this.isV2() ? this.v2switch.resistance : 1; // to avoid divide by zero
     }
 
@@ -106,6 +110,7 @@ export class SCRElm extends CircuitElm {
         this.diode.reset();
         this.gateDiode.reset();
         this.v2switch.setState(0);
+        this.junctionCap.reset();
         if (this.isV2())
             this.aresistance = this.v2switch.resistance;
         this.lastvag = this.lastvac = this.curcount_a = this.curcount_c = this.curcount_g = 0;
@@ -118,11 +123,15 @@ export class SCRElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "tr", this.triggerI);
         CircuitXMLSerializer.dumpAttr(elem, "ho", this.holdingI);
         CircuitXMLSerializer.dumpAttr(elem, "gr", this.gresistance);
+        if (this.junctionCap.capacitance > 0)
+            CircuitXMLSerializer.dumpAttr(elem, "cj", this.junctionCap.capacitance);
     }
 
     dumpXmlState(doc: Document, elem: Element): void {
         if (this.isV2())
             CircuitXMLSerializer.dumpAttr(elem, "sx", this.v2switch.state);
+        if (this.isV2() && this.junctionCap.capacitance > 0 && this.junctionCap.voltage !== null)
+            CircuitXMLSerializer.dumpAttr(elem, "vd", this.junctionCap.voltage);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
@@ -130,6 +139,9 @@ export class SCRElm extends CircuitElm {
         this.triggerI = xml.parseDoubleAttr("tr", this.triggerI);
         this.holdingI = xml.parseDoubleAttr("ho", this.holdingI);
         this.gresistance = xml.parseDoubleAttr("gr", this.gresistance);
+        this.junctionCap.capacitance = xml.parseDoubleAttr("cj", this.junctionCap.capacitance);
+        const vd = xml.parseDoubleAttr("vd", NaN);
+        this.junctionCap.voltage = isNaN(vd) ? null : vd;
         this.v2switch.setState(xml.parseDoubleAttr("sx", this.v2switch.state));
         this.setup();
     }
@@ -270,6 +282,7 @@ export class SCRElm extends CircuitElm {
         if (this.isV2()) {
             CircuitElm.sim.stampResistor(this.nodes[this.gnode], this.nodes[this.gjnode], SCRElm.gateSeriesResistance);
             this.gateDiode.stamp(this.nodes[this.gjnode], this.nodes[this.cnode]);
+            this.junctionCap.stamp(this.nodes[this.anode], this.nodes[this.gjnode]);
         }
     }
 
@@ -279,8 +292,10 @@ export class SCRElm extends CircuitElm {
     }
 
     stepFinished(): void {
-        if (this.isV2())
+        if (this.isV2()) {
             this.v2switch.stepFinished();
+            this.junctionCap.stepFinished(this.nodes[this.anode].v - this.nodes[this.gjnode].v);
+        }
     }
 
     doStepV2(): void {
@@ -289,7 +304,10 @@ export class SCRElm extends CircuitElm {
         const vgd = this.nodes[this.gjnode].v - vc;
         this.diode.doStep(vd);
         this.gateDiode.doStep(vgd);
-        this.v2switch.doStep(this.ig / this.triggerI + this.ia / this.holdingI,
+        this.junctionCap.doStep(this.nodes[this.anode], this.nodes[this.gjnode]);
+        // current through the junction capacitance triggers it like gate current does
+        const icap = this.junctionCap.current;
+        this.v2switch.doStep((this.ig + icap) / this.triggerI + (this.ia - icap) / this.holdingI,
             Math.abs(vd - this.diode.lastvoltdiff) < .01 && Math.abs(vgd - this.gateDiode.lastvoltdiff) < .01);
         this.aresistance = this.v2switch.resistance;
         CircuitElm.sim.stampResistor(this.nodes[this.anode], this.nodes[this.inode], this.aresistance);
@@ -332,6 +350,10 @@ export class SCRElm extends CircuitElm {
         if (this.isV2())
             this.ig += (this.nodes[this.gnode].v - this.nodes[this.gjnode].v) / SCRElm.gateSeriesResistance;
         this.ia = (this.nodes[this.anode].v - this.nodes[this.inode].v) / this.aresistance;
+        if (this.isV2()) {
+            this.junctionCap.calculateCurrent(this.nodes[this.anode].v - this.nodes[this.gjnode].v);
+            this.ia += this.junctionCap.current;
+        }
         this.ic = -this.ig - this.ia;
     }
 
@@ -345,6 +367,8 @@ export class SCRElm extends CircuitElm {
             return new EditInfo("Gate Resistance (ohms)", this.gresistance, 0, 0).setPositive();
         if (n === 3)
             return EditInfo.createCheckbox("V2 Model", this.isV2());
+        if (n === 4 && this.isV2())
+            return new EditInfo("Junction Capacitance (F)", this.junctionCap.capacitance, 0, 0);
         return null;
     }
 
@@ -361,7 +385,10 @@ export class SCRElm extends CircuitElm {
                 this.v2switch.setState((this.aresistance < 1) ? ThyristorSwitch.xMax : 0);
             this.flags = ei.changeFlag(this.flags, this.FLAG_V2);
             this.setup();
+            ei.newDialog = true;
         }
+        if (n === 4)
+            this.junctionCap.capacitance = Math.max(ei.value, 0);
     }
 
     // if point1 and point2 are in line, then we don't know which way the gate

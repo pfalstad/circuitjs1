@@ -202,6 +202,83 @@ g 608 48 624 48 0 0
         expect(b.run(1e-4).at(-1)![1]).toBeGreaterThan(.04);
     });
 
+    // sharpie7/circuitjs1#898
+    describe("dV/dt triggering", () => {
+        // a ramp of 0-200V at slope V/us (a triangle wave), through 1k, onto an SCR whose gate
+        // has a resistor to the cathode, and an optional snubber capacitor across it
+        const fires = async (slope: number, cj: number, { rgk = 1e6, snubber = 0, timeStep = 2e-8, triac = false } = {}) => {
+            const freq = slope * 1e6 / 400;
+            const b = await build(`${triac ? `206 416 48 480 48 2 0.01 0.0082 100 false` : `177 416 48 480 48 ${V2} 0 0 0.01 0.0082 50`}
+r 416 48 416 -48 0 1000
+R 416 -48 416 -80 0 3 ${freq} 100 100 0 0.5
+r 480 16 544 16 0 ${rgk}
+w 544 16 544 48 0
+w 544 48 480 48 0
+g 480 48 480 80 0 0
+${snubber ? `c 416 48 416 144 0 ${snubber} 0\nw 416 144 544 144 0\nw 544 144 544 48 0` : ""}
+`, { timeStep });
+            const e = b.app.elmList.find((x: any) => x.junctionCap);
+            e.junctionCap.capacitance = cj;
+            b.changed();
+            const stop = .45 / freq;
+            runSimulator(b.app, stop, 50, () => []);
+            vi.useRealTimers();
+            return e.v2switch.isOn();
+        };
+
+        it("happens at about trigger current / capacitance", async () => {
+            // 10mA/1nF = 10V/us
+            for (const triac of [false, true]) {
+                expect(await fires(8.5, 1e-9, { triac })).toBe(false);
+                expect(await fires(11.5, 1e-9, { triac })).toBe(true);
+                expect(await fires(100, 0, { triac })).toBe(false);
+            }
+            // the time step doesn't matter if it's short enough
+            for (const timeStep of [5e-9, 1e-7]) {
+                expect(await fires(8.5, 1e-9, { timeStep })).toBe(false);
+                expect(await fires(11.5, 1e-9, { timeStep })).toBe(true);
+            }
+        });
+
+        it("doesn't happen by default, at low voltage, or when starting or resetting", async () => {
+            // 200V supply, there from the start
+            const b = await build(anodeLoad(1000, 0, 0, "0 40 200").replace("0 0 false", "0 1 false"), { timeStep: 5e-8 });
+            expect(b.scr.junctionCap.capacitance).toBe(0);
+            b.scr.junctionCap.capacitance = 1e-10;
+            b.scr.reset();
+            b.changed();
+            for (let i = 0; i < 2; i++) {
+                expect(b.run(1e-5).at(-1)![1]).toBeLessThan(1e-3);
+                b.scr.reset();
+            }
+            // supply switched on suddenly
+            for (const [v, timeStep, cj, on] of [[24, 5e-8, 1e-10, false], [24, 5e-6, 1e-10, false], [400, 5e-8, 1e-10, true], [400, 5e-8, 0, false]] as [number, number, number, boolean][]) {
+                const c = await build(`177 416 48 480 48 ${V2} 0 0 0.01 0.0082 50
+s 416 48 416 -16 0 1 false
+r 416 -16 416 -80 0 1000
+R 416 -80 416 -112 0 0 40 ${v} 0 0 0.5
+r 480 16 544 16 0 1000
+g 544 16 560 16 0 0
+g 480 48 480 80 0 0
+`, { timeStep });
+                c.scr.junctionCap.capacitance = cj;
+                c.changed();
+                c.run(10 * timeStep);
+                c.find("SwitchElm")[0].position = 0;
+                c.changed();
+                c.run(1e-4);
+                expect(c.scr.v2switch.isOn()).toBe(on);
+            }
+        });
+
+        it("is prevented by a gate resistor or a snubber", async () => {
+            expect(await fires(15, 1e-9)).toBe(true);
+            expect(await fires(15, 1e-9, { rgk: 10 })).toBe(false);
+            // 200V/(1k*100nF) = 2V/us
+            expect(await fires(15, 1e-9, { snubber: 1e-7 })).toBe(false);
+        });
+    });
+
     it("saves its state", async () => {
         const b = await build(anodeLoad(100));
         b.run(1e-4);
