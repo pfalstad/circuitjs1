@@ -88,6 +88,11 @@ void SRAMElm::dumpXmlState(XmlElement *doc, XmlElement *elem) {
         CircuitXMLSerializer::dumpAttr(elem, "em", 1);
 }
 
+void SRAMElm::dumpUserState(XmlElement *, XmlElement *elem) {
+    if (!map.empty())
+        elem->text += contentsToString();
+}
+
 void SRAMElm::undumpXml(CircuitXMLDeserializer &xml) {
     ChipElm::undumpXml(xml);
     addressBits = xml.parseIntAttr("ab", addressBits);

@@ -21,6 +21,25 @@
 
 #include "../core/CircuitElm.h"
 #include "Diode.h"
+#include "JunctionCapacitor.h"
+#include "ThyristorSwitch.h"
+
+// Silicon-Controlled Rectifier
+// 3 nodes, 1 internal node
+// 0 = anode, 1 = cathode, 2 = gate
+// 0, 3 = variable resistor
+// 3, 1 = diode
+// 2, 1 = 50 ohm resistor
+//
+// The original model switches the variable resistor between two values, on every
+// subiteration, which fails to converge if neither one is consistent (with a load on
+// the cathode, say, so that turning on takes away the gate current).
+//
+// The v2 model (FLAG_V2) has one more internal node and a gate junction:
+// 2, 4 = gate series resistance
+// 4, 1 = diode
+// 0, 4 = junction capacitance
+// Its resistor is a ThyristorSwitch, which can settle part way on.
 
 class SCRElm : public CircuitElm {
 public:
@@ -30,8 +49,15 @@ public:
     static constexpr int cnode = 1;
     static constexpr int gnode = 2;
     static constexpr int inode = 3;
+    static constexpr int gjnode = 4;
     static constexpr int FLAG_GATE_FIX = 1;
+    static constexpr int FLAG_V2 = 2;
+    static constexpr double gateSeriesResistance = 5;
+
     Diode diode;
+    Diode gateDiode;
+    ThyristorSwitch v2switch;
+    JunctionCapacitor junctionCap;
     int dir = 0;
 
     SCRElm(int xx, int yy);
@@ -39,10 +65,12 @@ public:
 
     void setDefaults();
     void setup();
+    bool isV2() { return (flags & FLAG_V2) != 0; }
     bool nonLinear() override { return true; }
     void reset() override;
     int getDumpType() override { return 177; }
     void dumpXml(XmlElement *doc, XmlElement *elem) override;
+    void dumpXmlState(XmlElement *doc, XmlElement *elem) override;
     void undumpXml(CircuitXMLDeserializer &xml) override;
 
     double ia = 0;
@@ -69,12 +97,15 @@ public:
     double getCurrent() override { return ia; }
     Point getPost(int n) override { return (n == 0) ? point1 : (n == 1) ? point2 : gate[1]; }
     int getPostCount() override { return 3; }
-    int getInternalNodeCount() override { return 1; }
+    int getInternalNodeCount() override { return isV2() ? 2 : 1; }
     double getPower() override;
 
     double aresistance;
 
     void stamp() override;
+    void startIteration() override;
+    void stepFinished() override;
+    void doStepV2();
     void doStep() override;
     void getInfo(std::vector<std::string> &arr) override;
     void calculateCurrent() override;

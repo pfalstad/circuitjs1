@@ -455,10 +455,24 @@ void ChipElm::startIteration() {
     // CounterElm reading an inverted reset pin as asserted and zeroing its
     // count). The java version has no such guard and always calls execute()
     // immediately, so chip state doesn't get preserved.
-    if (justLoaded)
-        justLoaded = false;
-    else
+    if (!skipAfterLoad())
         execute();
+}
+
+// true if this is the first iteration after a load, when the inputs aren't known yet.
+// in the next one, the clock's level is taken as it is, so that a clock that's already
+// high isn't seen as a rising edge, which would change the state we just loaded
+bool ChipElm::skipAfterLoad() {
+    if (justLoaded) {
+        justLoaded = false;
+        clockUnknown = true;
+        return true;
+    }
+    if (clockUnknown) {
+        clockUnknown = false;
+        loadClock();
+    }
+    return false;
 }
 
 void ChipElm::doStep() {
@@ -475,7 +489,7 @@ void ChipElm::reset() {
         pins[i].curcount = 0;
     }
     lastClock = false;
-    justLoaded = false;
+    justLoaded = clockUnknown = false;
 }
 
 void ChipElm::dumpXml(XmlElement *doc, XmlElement *elem) {

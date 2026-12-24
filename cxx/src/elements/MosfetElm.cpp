@@ -21,6 +21,7 @@
 
 #include "../core/StringTokenizer.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../core/CircuitXMLDeserializer.h"
@@ -118,6 +119,8 @@ void MosfetElm::setupDiodes() {
 }
 
 void MosfetElm::reset() {
+    // start from zero, not from the voltages that were loaded
+    justLoaded = false;
     lastv1 = lastv2 = curcount = 0;
     curcount_body1 = curcount_body2 = curcount_gate = curcount_source = curcount_drain = 0;
     capVoltGS = capVoltGD = capCurGS = capCurGD = 0;
@@ -133,9 +136,38 @@ void MosfetElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitXMLSerializer::dumpAttr(elem, "mo", modelName);
 }
 
+// the terminal voltages (gate, source, drain), so a circuit that stores its state in
+// MOSFETs (like an SRAM cell) comes back in the same state when loaded.  until the first
+// step after a load, they're the ones that were loaded (the nodes' voltages are still 0)
+void MosfetElm::dumpXmlState(XmlElement *, XmlElement *elem) {
+    static const char *names[] = {"vG", "vS", "vD"};
+    for (int i = 0; i != 3; i++) {
+        double v = justLoaded ? loadedVolts[i] : nodes[i]->v;
+        if (v != 0)
+            CircuitXMLSerializer::dumpAttr(elem, names[i], v);
+    }
+}
+
+void MosfetElm::undumpState(CircuitXMLDeserializer &xml) {
+    const XmlElement *e = xml.currentXmlElement;
+    if (!e->hasAttribute("vG") && !e->hasAttribute("vS") && !e->hasAttribute("vD"))
+        return;
+    loadedVolts[0] = xml.parseDoubleAttr("vG", 0);
+    loadedVolts[1] = xml.parseDoubleAttr("vS", 0);
+    loadedVolts[2] = xml.parseDoubleAttr("vD", 0);
+    justLoaded = true;
+}
+
 void MosfetElm::undumpXml(CircuitXMLDeserializer &xml) {
+    // "ix" is present when a subcircuit restores the state of a MOSFET inside it; the
+    // element already has its settings, and the state element has none
+    if (xml.parseStringAttr("ix", std::nullopt)) {
+        undumpState(xml);
+        return;
+    }
     flags = 0;
     CircuitElm::undumpXml(xml);
+    undumpState(xml);
     std::optional<std::string> mo = xml.parseStringAttr("mo", std::nullopt);
     if (!mo) {
         // pre-model circuit file: vt/be were dumped directly on the element, and the
@@ -459,7 +491,11 @@ void MosfetElm::stepFinished() {
 
 void MosfetElm::calculate(bool finished) {
     double vs[3] = {nodes[0]->v, nodes[1]->v, nodes[2]->v};
-    if (!finished) {
+    if (!finished && justLoaded) {
+        // start from the voltages that were saved, so we end up in the same state
+        std::copy(loadedVolts, loadedVolts + 3, vs);
+        justLoaded = false;
+    } else if (!finished) {
         // limit voltage changes to .5V
         if (vs[1] > lastv1 + .5)
             vs[1] = lastv1 + .5;

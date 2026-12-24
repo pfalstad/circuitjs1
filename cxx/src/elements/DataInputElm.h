@@ -48,6 +48,7 @@ public:
 
     void dumpXml(XmlElement *doc, XmlElement *elem) override;
     void dumpXmlState(XmlElement *doc, XmlElement *elem) override;
+    void dumpUserState(XmlElement *doc, XmlElement *elem) override { dumpXmlState(doc, elem); }
     void undumpXml(CircuitXMLDeserializer &xml) override;
     void reset() override { timeOffset = 0; }
     void drawRail(Graphics &g) override;

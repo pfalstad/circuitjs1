@@ -72,6 +72,10 @@ public:
                (hasClkInhibit() ? 1 : 0) + (hasClear() ? 1 : 0);
     }
     int getVoltageSourceCount() override { return 1 + (hasParOut() ? bits - 1 : 0) + (hasInvOut() ? 1 : 0); }
+    void loadClock() override {
+        clockState = pins[1].value || (inhibitPinIndex >= 0 && pins[inhibitPinIndex].value);
+        loadState = pins[0].value;
+    }
     void execute() override;
 
 private:

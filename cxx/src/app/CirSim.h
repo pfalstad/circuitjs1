@@ -36,6 +36,7 @@
 #include "core/SimulationManager.h"
 #include "MouseManager.h"
 #include "core/ScopeManager.h"
+#include "core/SpeedMeter.h"
 #include "core/SubcircuitModel.h"
 #include "UndoManager.h"
 
@@ -55,6 +56,7 @@ class QtStorage;
 class EditDialog;
 class Editable;
 class EditOptions;
+class EditTimeStep;
 
 // the drawing surface; all the work happens in CirSim::updateCircuit()
 class CircuitCanvas : public QWidget {
@@ -128,6 +130,7 @@ public:
     std::unique_ptr<UndoManager> undoManager;
     bool unsavedChanges = false;
     QString filePath;  // where Save writes; empty for new circuits and the examples
+    QString suggestedFileName;  // the example's file name, to offer in Save As
     std::string dumpCircuit() override;
     // the dump without the sidebar slider settings (simulation speed, current speed, power
     // brightness), so moving a slider doesn't count as a change to the circuit
@@ -202,6 +205,9 @@ public:
     std::string getHint();
     // the Draw menu items that can have shortcuts (mainMenuItems in the TS version)
     std::vector<QAction *> mainMenuItems;
+    // the Edit menu items that can have shortcuts too (mirror and rotate).  Like the Draw menu
+    // items, their data() is the name they're saved under
+    std::vector<QAction *> shortcutCommandItems;
     // user-assigned key for Start/Stop Simulation, in addition to Ctrl-.
     QKeySequence runStopShortcut;
     QAction *runStopAction = nullptr;
@@ -257,6 +263,13 @@ public:
     // the element under the mouse, for commands from shortcut keys
     CircuitElm *keyMenuElm();
     void enableDisableMenuItems();
+    // which mirror/rotate commands can be used on the elements they would act on?  That's
+    // menuElm if it's not null and not selected, or else the selection, or else everything
+    // (the same choice as setMenuSelection() and prepareFlip() make)
+    struct FlipsAllowed {
+        bool mirrorX = true, mirrorY = true, rotate = true;
+    };
+    FlipsAllowed getFlipsAllowed(CircuitElm *menuElm);
     void enablePaste();
     void addScopePopupItems(QMenu &menu, Scope *s, ScopeElm *se);
     // the right-click menu
@@ -269,6 +282,8 @@ public:
     void editPinLayout(ChipElm *chip, PinLayoutModel *model) override;
     void doEdit(Editable *e);
     void positionEditDialogNear(CircuitElm *elm);
+    void positionEditDialogAbove(const Rectangle &r);
+    void editTimeStep();
     void closeEditDialog() override;
     void editDialogClosed(EditDialog *d);
     void resetEditDialog() override;
@@ -280,6 +295,13 @@ public:
     bool toolbarVisible = true;
     // Options > Other Options...
     std::unique_ptr<EditOptions> editOptions;
+    std::unique_ptr<EditTimeStep> timeStepEditor;
+    // where the time step is shown in the info box (in canvas coordinates), if it is
+    std::optional<Rectangle> timeStepRect;
+    // is this point on the time step in the info box, which can be clicked to change it?
+    bool isOverTimeStep(double x, double y) const {
+        return timeStepRect && !isReadOnly() && timeStepRect->contains(x, y);
+    }
 
     // circuit colors, from saved settings or the defaults
     void setColors();
@@ -406,6 +428,7 @@ private:
     QAction *cutItem = nullptr;
     QAction *copyItem = nullptr;
     QAction *pasteItem = nullptr;
+    QAction *duplicateItem = nullptr;
     QAction *mirrorXItem = nullptr;
     QAction *mirrorYItem = nullptr;
     QAction *duplicateMultipleItem = nullptr;
@@ -421,6 +444,7 @@ private:
     long lastSteps = 0;
     int framerate = 0;
     long steprate = 0;
+    SpeedMeter speedMeter;
     bool needCenter = false;
     // the viewed element list changed: stamp the circuit at the next analysis even if stopped,
     // since display wires only get their nodes (and so their voltages) when it's stamped

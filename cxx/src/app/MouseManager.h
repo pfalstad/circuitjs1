@@ -30,6 +30,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "ScopeDragger.h"
 #include "ScrollValuePopup.h"
 #include "core/Rectangle.h"
 
@@ -42,7 +43,11 @@ public:
     static constexpr int POSTGRABSQ = 25;
     static constexpr int MINPOSTGRABSIZE = 256;
 
-    explicit MouseManager(CirSim *sim) : sim(sim) {}
+    explicit MouseManager(CirSim *sim) : scopeDragger(sim), sim(sim) {}
+
+    ScopeDragger scopeDragger;
+    // returns true if a scope was being moved
+    bool cancelScopeDrag();
 
     void onMouseDown(QMouseEvent *e);
     void onMouseMove(QMouseEvent *e);

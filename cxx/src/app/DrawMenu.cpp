@@ -316,6 +316,9 @@ QAction *CirSim::findToolShortcut(const QKeySequence &k) {
     for (QAction *a : mainMenuItems)
         if (a->shortcut() == k)
             return a->isEnabled() ? a : nullptr;
+    for (QAction *a : shortcutCommandItems)
+        if (a->shortcut() == k)
+            return a->isEnabled() ? a : nullptr;
     if (runStopShortcut == k)
         return runStopAction;
     if (paletteShortcut == k)
@@ -340,6 +343,9 @@ void CirSim::saveShortcuts() {
     for (QAction *a : mainMenuItems)
         if (!a->shortcut().isEmpty())
             str += ";" + std::to_string(a->shortcut()[0].toCombined()) + "=" + a->data().toString().toStdString();
+    for (QAction *a : shortcutCommandItems)
+        if (!a->shortcut().isEmpty())
+            str += ";" + std::to_string(a->shortcut()[0].toCombined()) + "=" + a->data().toString().toStdString();
     if (!runStopShortcut.isEmpty())
         str += ";" + std::to_string(runStopShortcut[0].toCombined()) + "=" + RUNSTOP_SHORTCUT_ACTION;
     if (!paletteShortcut.isEmpty())
@@ -357,6 +363,8 @@ void CirSim::loadShortcuts() {
         return;
     QStringList keys = QString::fromStdString(*str).split(';');
     for (QAction *a : mainMenuItems)
+        a->setShortcut(QKeySequence());
+    for (QAction *a : shortcutCommandItems)
         a->setShortcut(QKeySequence());
     bool paletteSet = false;
     for (int i = 1; i < keys.size(); i++) {
@@ -386,12 +394,17 @@ void CirSim::loadShortcuts() {
                 a->setShortcut(k);
                 break;
             }
+        for (QAction *a : shortcutCommandItems)
+            if (a->data().toString() == className)
+                a->setShortcut(k);
     }
     // the palette keeps "/" unless it was given something else, or "/" is taken
     if (!paletteSet) {
         QKeySequence slash("/");
         bool used = runStopShortcut == slash;
         for (QAction *a : mainMenuItems)
+            used |= a->shortcut() == slash;
+        for (QAction *a : shortcutCommandItems)
             used |= a->shortcut() == slash;
         setPaletteShortcut(used ? QKeySequence() : slash);
     }

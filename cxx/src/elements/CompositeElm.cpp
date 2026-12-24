@@ -253,6 +253,17 @@ void CompositeElm::dumpXmlState(XmlElement *doc, XmlElement *elem) {
     }
 }
 
+void CompositeElm::dumpUserState(XmlElement *doc, XmlElement *elem) {
+    for (size_t i = 0; i != compElmList.size(); i++) {
+        auto child = std::make_unique<XmlElement>("us");
+        compElmList[i]->dumpUserState(doc, child.get());
+        if (child->attrs.empty() && child->children.empty() && child->text.empty())
+            continue;
+        child->setAttribute("ix", std::to_string(i));
+        elem->appendChild(std::move(child));
+    }
+}
+
 void CompositeElm::undumpXml(CircuitXMLDeserializer &xml) {
     CircuitElm::undumpXml(xml);
     undumpChildState(xml, false);

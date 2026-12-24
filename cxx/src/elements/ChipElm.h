@@ -87,6 +87,7 @@ public:
     int flippedSizeY = 0;
     bool lastClock = false;
     bool justLoaded = false;
+    bool clockUnknown = false;  // just loaded, and loadClock() hasn't been called yet
     int labelX = 0;
     int labelY = 0;
     // pin layout model giving the chip's size and pin positions, or null for the default layout
@@ -159,6 +160,9 @@ public:
     void setHighVoltage(double hv) override { highVoltage = hv; }
     void stamp() override;
     virtual void execute() {}
+    bool skipAfterLoad();
+    // set the last clock level from the clock pin's value; for chips that look for clock edges
+    virtual void loadClock() {}
     void startIteration() override;
     void doStep() override;
     void reset() override;

@@ -493,6 +493,9 @@ public:
     virtual void dumpXml(XmlElement *doc, XmlElement *elem);
     virtual void undumpXml(CircuitXMLDeserializer &xml);
     virtual void dumpXmlState(XmlElement *, XmlElement *) {}
+    // the part of dumpXmlState() that the user can edit (memory contents, say), as opposed to
+    // what the simulation does by itself.  Undo uses it to tell whether there's a change.
+    virtual void dumpUserState(XmlElement *, XmlElement *) {}
     // dump the models this element uses (subcircuits dump their children's models first)
     virtual void dumpModelXml(XmlElement *) {}
 

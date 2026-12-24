@@ -25,8 +25,13 @@ class CirSim;
 
 struct UndoItem {
     std::string dump;
+    // the circuit without what the simulation changes by itself, to compare with
+    std::string key;
     double scale, transform4, transform5;
     UndoItem(CirSim *sim, std::string dump);
+
+private:
+    static std::string makeKey(CirSim *sim, const std::string &dump);
 };
 
 class UndoManager {

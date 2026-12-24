@@ -262,6 +262,13 @@ void MouseManager::onMouseDown(QMouseEvent *e) {
         Scope::cursorScope->startDragPlotY(ex, ey))
         return;
 
+    // dragging a docked scope moves it, once the mouse is outside it
+    bool plainPress = e->button() == Qt::LeftButton && !alt && !ctrlOrMeta && !shift && !sim->isReadOnly() &&
+                      !sim->modalDialogIsShowing();
+    scopeDragger.reset();
+    if (plainPress && sm->scopeSelected != -1)
+        scopeDragger.pressDocked(sm->scopes[sm->scopeSelected].get());
+
     int gx = inverseTransformX(ex);
     int gy = inverseTransformY(ey);
     if (doSwitch(gx, gy)) {
@@ -282,6 +289,11 @@ void MouseManager::onMouseDown(QMouseEvent *e) {
     if (tempMouseMode == SimApp::MODE_SELECT && mouseElm != nullptr && !sim->isReadOnly() &&
         mouseElm->getHandleGrabbedClose(gx, gy, POSTGRABSQ, MINPOSTGRABSIZE) >= 0 && !anySelectedButMouse())
         tempMouseMode = SimApp::MODE_DRAG_POST;
+
+    // an undocked scope being moved (not resized) can be docked
+    if (plainPress && sm->scopeSelected == -1 && tempMouseMode == SimApp::MODE_SELECT && mouseElm != nullptr &&
+        mouseElm->isScopeElm() && !anySelectedButMouse())
+        scopeDragger.pressUndocked(static_cast<ScopeElm *>(mouseElm));
 
     if (tempMouseMode != SimApp::MODE_SELECT && tempMouseMode != SimApp::MODE_DRAG_SELECTED)
         clearSelection();
@@ -348,8 +360,9 @@ void MouseManager::onMouseMove(QMouseEvent *e) {
         return;
     }
     mouseSelect(mouseCursorX, mouseCursorY, e->modifiers() & Qt::ShiftModifier);
-    sim->canvasWidget()->setCursor((mouseElm != nullptr && mouseElm->isLinkElm() && sim->mouseMode != SimApp::MODE_ADD_ELM)
-                                       ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    bool overLink = mouseElm != nullptr && mouseElm->isLinkElm() && sim->mouseMode != SimApp::MODE_ADD_ELM;
+    bool overTimeStep = mouseElm == nullptr && sim->isOverTimeStep(mouseCursorX, mouseCursorY);
+    sim->canvasWidget()->setCursor((overLink || overTimeStep) ? Qt::PointingHandCursor : Qt::ArrowCursor);
 }
 
 void MouseManager::shiftChanged(bool shift) {
@@ -366,6 +379,11 @@ void MouseManager::mouseDragged(QMouseEvent *e) {
     }
     if (Scope::draggingPlotYScope != nullptr) {
         Scope::draggingPlotYScope->dragPlotY(ey);
+        sim->repaint();
+        return;
+    }
+    // moving a scope into, around, or out of the scopes at the bottom
+    if (scopeDragger.mouseMoved(ex, ey)) {
         sim->repaint();
         return;
     }
@@ -913,7 +931,25 @@ bool MouseManager::mouseIsOverSplitter(double x, double y) {
     return isOverSplitter;
 }
 
+bool MouseManager::cancelScopeDrag() {
+    if (!scopeDragger.cancel())
+        return false;
+    Scope::dragStartTime = -1;
+    sim->repaint();
+    return true;
+}
+
 void MouseManager::onMouseUp(QMouseEvent *e) {
+    if (scopeDragger.isActive() || scopeDragger.isCancelled()) {
+        if (scopeDragger.drop()) {
+            clearSelection();
+            clearMouseElm();
+            dragChangedCircuit = true;  // save the recovery copy
+        }
+        endDrag();
+        return;
+    }
+
     // shift-click (no drag) on an element toggles it in or out of the selection.  this also
     // covers a shift-click on a lone element's end, which mousedown turned into a post drag
     // (so that shift-drag there still moves all the posts at that point)
@@ -972,6 +1008,8 @@ void MouseManager::onMouseUp(QMouseEvent *e) {
             sim->doEdit(clickedElm);
         else
             sim->closeEditDialog();
+    } else if (clickedEmpty && sim->isOverTimeStep(mouseDownScreenX, mouseDownScreenY)) {
+        sim->editTimeStep();
     } else if (clickedEmpty) {
         sim->closeEditDialog();
     }
@@ -993,6 +1031,7 @@ CircuitElm *MouseManager::endDrag() {
     mouseDragging = false;
     Scope::dragStartTime = -1;
     Scope::endDragPlotY();
+    scopeDragger.reset();
     tempMouseMode = sim->mouseMode;
     selectedArea.reset();
     dragging = false;

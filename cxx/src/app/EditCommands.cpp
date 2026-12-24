@@ -300,28 +300,40 @@ void CirSim::doSelectAll() {
     enableDisableMenuItems();
 }
 
+CirSim::FlipsAllowed CirSim::getFlipsAllowed(CircuitElm *menuElm) {
+    std::vector<CircuitElm *> elms;
+    if (menuElm != nullptr && !menuElm->selected)
+        elms.push_back(menuElm);
+    else {
+        for (CircuitElm *ce : *uiElmList)
+            if (ce->isSelected())
+                elms.push_back(ce);
+        if (elms.empty())
+            elms = *uiElmList;
+    }
+    FlipsAllowed a;
+    for (CircuitElm *ce : elms) {
+        a.mirrorX &= ce->canFlipX();
+        a.mirrorY &= ce->canFlipY();
+        // rotating is a diagonal flip and a vertical one
+        a.rotate &= ce->canFlipXY() && ce->canFlipY();
+    }
+    return a;
+}
+
 void CirSim::enableDisableMenuItems() {
     if (cutItem == nullptr)
         return;
-    bool canFlipX = true;
-    bool canFlipY = true;
-    bool canFlipXY = true;
     int selCount = countSelected();
-    for (CircuitElm *elm : *uiElmList) {
-        if (elm->isSelected() || selCount == 0) {
-            if (!elm->canFlipX()) canFlipX = false;
-            if (!elm->canFlipY()) canFlipY = false;
-            if (!elm->canFlipXY()) canFlipXY = false;
-        }
-    }
     // shortcut keys act on the element under the mouse, so allow them then too
     bool canCopy = selCount > 0 || keyMenuElm() != nullptr;
     cutItem->setEnabled(canCopy);
     copyItem->setEnabled(canCopy);
-    rotateCCWItem->setEnabled(canFlipXY && canFlipY);
-    rotateCWItem->setEnabled(canFlipXY && canFlipY);
-    mirrorXItem->setEnabled(canFlipX);
-    mirrorYItem->setEnabled(canFlipY);
+    FlipsAllowed allowed = getFlipsAllowed(keyMenuElm());
+    rotateCCWItem->setEnabled(allowed.rotate);
+    rotateCWItem->setEnabled(allowed.rotate);
+    mirrorXItem->setEnabled(allowed.mirrorX);
+    mirrorYItem->setEnabled(allowed.mirrorY);
     if (duplicateMultipleItem)
         duplicateMultipleItem->setEnabled(selCount > 0);
 }

@@ -52,6 +52,7 @@ public:
     void setupPins() override;
     int getPostCount() override { return bits ? 2 * bits + 6 : 0; }
     int getVoltageSourceCount() override { return bits; }
+    void loadClock() override { lastClock = pins[clkPost()].value; }
     void execute() override;
     std::optional<EditInfo> getChipEditInfo(int n) override;
     void setChipEditValue(int n, EditInfo &ei) override;

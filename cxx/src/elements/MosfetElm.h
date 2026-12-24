@@ -83,6 +83,8 @@ public:
     std::vector<Point> bodyDiodeCathode, bodyDiodeCathode2, bodyDiodeLeads;
 
     double lastv0 = 0, lastv1 = 0, lastv2 = 0;
+    bool justLoaded = false;
+    double loadedVolts[3] = {0, 0, 0};
     double ids = 0;
     int mode = 0;
     double gm = 0;
@@ -118,6 +120,8 @@ public:
     int getDumpType() override { return 'f'; }
     bool isMosfetElm() override { return true; }
     void dumpXml(XmlElement *doc, XmlElement *elem) override;
+    void dumpXmlState(XmlElement *doc, XmlElement *elem) override;
+    void undumpState(CircuitXMLDeserializer &xml);
     void undumpXml(CircuitXMLDeserializer &xml) override;
     void draw(Graphics &g) override;
     // post 0 = gate, 1 = source for NPN, 2 = drain for NPN, 3 = body (if present)

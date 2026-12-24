@@ -73,6 +73,8 @@ void VarRailElm::createSlider() {
 
     slider = std::make_unique<Scrollbar>(Scrollbar::HORIZONTAL, value, 1, 0, 101, nullptr, this);
     slider->label = sliderText;
+    // getVoltage() reads the slider directly, so just redraw (in case the sim is stopped)
+    slider->addChangeHandler([] { app->repaint(); });
     app->addSlider(slider.get());
 }
 

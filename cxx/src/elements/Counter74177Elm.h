@@ -53,6 +53,11 @@ public:
     void setupPins() override;
     int getPostCount() override;
     int getVoltageSourceCount() override { return bits; }
+    void loadClock() override {
+        lastClk1 = pins[clk1Post].value;
+        if (hasRipple())
+            lastRippleClock = rippleClockValue();
+    }
     void execute() override;
     std::optional<EditInfo> getChipEditInfo(int n) override;
     void setChipEditValue(int n, EditInfo &ei) override;

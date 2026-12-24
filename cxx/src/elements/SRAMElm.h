@@ -55,6 +55,7 @@ public:
     void postConstruct(StringTokenizer *st) override;
     void dumpXml(XmlElement *doc, XmlElement *elem) override;
     void dumpXmlState(XmlElement *doc, XmlElement *elem) override;
+    void dumpUserState(XmlElement *doc, XmlElement *elem) override;
     void undumpXml(CircuitXMLDeserializer &xml) override;
     void reset() override;
     bool nonLinear() override { return true; }

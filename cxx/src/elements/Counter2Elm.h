@@ -42,6 +42,7 @@ public:
     std::optional<EditInfo> getChipEditInfo(int n) override;
     void setChipEditValue(int n, EditInfo &ei) override;
     int getVoltageSourceCount() override { return bits + 1; }
+    void loadClock() override { lastClock = pins[clk].value; }
     void execute() override;
     int getDumpType() override { return 421; }
     std::string getXmlDumpType() override { return "ctr2"; }

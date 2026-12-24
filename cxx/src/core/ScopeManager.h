@@ -64,6 +64,13 @@ public:
     void combineAll();
     void separateAll();
     void addScope(std::unique_ptr<Scope> sc);
+    bool isFull() const { return scopeCount >= (int) scopes.size(); }
+    // rearrange the docked scopes; each column is listed top to bottom.  added is a scope in
+    // cols that wasn't docked, if any.  Returns the scopes that aren't in cols.
+    std::vector<std::unique_ptr<Scope>> setColumns(const std::vector<std::vector<Scope *>> &cols,
+                                                   std::unique_ptr<Scope> added = nullptr);
+    // remove an undocked scope's element, but not the scope itself, which is going somewhere else
+    std::unique_ptr<Scope> removeScopeElm(ScopeElm *elm);
     void clearScopes();
     void resetGraphs();
     // put elm in the first empty scope slot, or a new one ("View in New Scope")

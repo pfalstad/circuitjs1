@@ -64,6 +64,7 @@
 #include "EditDialog.h"
 #include "EditPinLayoutDialog.h"
 #include "EditOptions.h"
+#include "EditTimeStep.h"
 #include "EditSubcircuitModelDialog.h"
 #include "QtStorage.h"
 #include "SubcircuitBar.h"
@@ -363,7 +364,7 @@ void CirSim::createMenus() {
     // copying doesn't change anything, so it's allowed (e.g. when viewing a subcircuit)
     copyItem = addEditItem("Copy", QKeySequence::Copy, [this] { doCopy(keyMenuElm()); }, false);
     pasteItem = addEditItem("Paste", QKeySequence::Paste, [this] { doPaste(); });
-    addEditItem("Duplicate", QKeySequence(Qt::CTRL | Qt::Key_D), [this] { doDuplicate(keyMenuElm()); });
+    duplicateItem = addEditItem("Duplicate", QKeySequence(Qt::CTRL | Qt::Key_D), [this] { doDuplicate(keyMenuElm()); });
     edit->addSeparator();
     addEditItem("Select All", QKeySequence::SelectAll, [this] { doSelectAll(); }, false);
     edit->addSeparator();
@@ -381,6 +382,11 @@ void CirSim::createMenus() {
     mirrorYItem = addEditItem("Mirror Y", QKeySequence(), [this] { mirrorY(keyMenuElm()); });
     rotateCCWItem = addEditItem("Rotate CCW", QKeySequence(), [this] { rotateCCW(keyMenuElm()); });
     rotateCWItem = addEditItem("Rotate CW", QKeySequence(), [this] { rotateCW(keyMenuElm()); });
+    shortcutCommandItems = {mirrorXItem, mirrorYItem, rotateCCWItem, rotateCWItem};
+    mirrorXItem->setData("cmd:key:mirrorX");
+    mirrorYItem->setData("cmd:key:mirrorY");
+    rotateCCWItem->setData("cmd:key:rotateCCW");
+    rotateCWItem->setData("cmd:key:rotateCW");
     connect(edit, &QMenu::aboutToShow, this, [this] {
         enablePaste();
         enableDisableMenuItems();
@@ -594,6 +600,9 @@ bool CirSim::slashOpensPalette() {
     for (QAction *a : mainMenuItems)
         if (a->shortcut() == slash)
             return false;
+    for (QAction *a : shortcutCommandItems)
+        if (a->shortcut() == slash)
+            return false;
     return true;
 }
 
@@ -718,6 +727,9 @@ void CirSim::readSetupFile(const QString &file, const QString &title) {
     if (!loadFile(path))
         return;
     filePath.clear();  // don't save over the examples
+    // offer the same name in Save As
+    QString name = QFileInfo(path).fileName();
+    suggestedFileName = name == "blank.txt" ? QString() : name;
     setCircuitTitle(title);
     setWindowTitle(title + " - CircuitJS1");
 }
@@ -750,6 +762,7 @@ bool CirSim::loadFile(const QString &path) {
     resetEditingContext();
     readCircuit(text);
     filePath = path;
+    suggestedFileName.clear();
     unsavedChanges = false;
     savedDumpPending = true;
     setWindowTitle(QFileInfo(path).fileName() + " - CircuitJS1");
@@ -811,6 +824,7 @@ void CirSim::newBlankCircuit() {
     resetEditingContext();
     readCircuit("");
     filePath.clear();
+    suggestedFileName.clear();
     unsavedChanges = false;
     savedDumpPending = true;
     setCircuitTitle(QString());
@@ -883,7 +897,7 @@ bool CirSim::saveAs() {
     if (name.isEmpty()) {
         QString title = sidebar->circuitTitle();
         name = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/" +
-               (title.isEmpty() ? QString("circuit") : title) + ".txt";
+               (!suggestedFileName.isEmpty() ? suggestedFileName : (title.isEmpty() ? QString("circuit") : title) + ".txt");
     }
     QString path = QFileDialog::getSaveFileName(this, tr("Save Circuit"), name,
                                                 tr("Circuits (*.txt *.circuitjs);;All Files (*)"));
@@ -954,6 +968,7 @@ void CirSim::followLink(const std::string &url, int opens, const std::string &ti
     if (!loadFile(local))
         return;
     filePath.clear();  // don't save over the examples
+    suggestedFileName = QFileInfo(local).fileName();
     QString t = QString::fromStdString(title);
     setCircuitTitle(t);
     setWindowTitle(t + " - CircuitJS1");
@@ -1274,6 +1289,8 @@ void CirSim::updateCircuit(QPainter &painter) {
         lastTime = 0;
     }
 
+    speedMeter.update(simRunning, sysTime, sim->t, jsNumberToString(getIterCount()) + " " + jsNumberToString(sim->maxTimeStep));
+
     if (sysTime - secTime >= 1000) {
         framerate = frames;
         steprate = steps - lastSteps;
@@ -1398,6 +1415,7 @@ void CirSim::updateCircuit(QPainter &painter) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     perfmon.startContext("drawBottomArea()");
     drawBottomArea(g);
+    mouse.scopeDragger.draw(g);
     perfmon.stopContext();
 
     perfmon.stopContext(); // graphics
@@ -1473,6 +1491,9 @@ void CirSim::selectScopeCursor() {
     // don't treat that as hovering over a plot
     if (mouse.tempMouseMode == SimApp::MODE_DRAG_SPLITTER)
         return;
+    // same when moving a scope over the others
+    if (mouse.scopeDragger.isActive())
+        return;
     int ct = stopMessage ? 0 : scopeManager->scopeCount;
     for (int i = 0; i != ct; i++)
         scopeManager->scopes[i]->selectScope(mouse.mouseCursorX, mouse.mouseCursorY);
@@ -1481,6 +1502,7 @@ void CirSim::selectScopeCursor() {
 }
 
 void CirSim::drawBottomArea(Graphics &g) {
+    timeStepRect.reset();
     double leftX = 0;
     double h = 0;
     if (!stopMessage && scopeManager->scopeCount == 0) {
@@ -1511,6 +1533,7 @@ void CirSim::drawBottomArea(Graphics &g) {
         return;
     }
     std::vector<std::string> info(10);
+    int timeStepLine = -1;
     if (mouse.getMouseElm() != nullptr) {
         if (mouse.mousePost == -1) {
             mouse.getMouseElm()->getInfo(info);
@@ -1535,12 +1558,12 @@ void CirSim::drawBottomArea(Graphics &g) {
         }
     } else {
         info[0] = "t = " + CircuitElm::getTimeText(sim->t);
-        // nominal steprate assumes we're running at full speed; if the actual
-        // measured steprate falls well short of that, the "Nx" multiplier would be misleading
-        double nominalSteprate = 160 * getIterCount();
-        double timerate = nominalSteprate * sim->timeStep;
-        if (timerate >= 0.1 && steprate >= nominalSteprate * 0.9)
-            info[0] += " (" + CircuitElm::showFormat.format(timerate) + "x)";
+        // show the measured speed compared to real time, if it's not much slower
+        // (two digits, since it varies a little from one update to the next)
+        double speed = speedMeter.speed;
+        if (speed >= 0.1)
+            info[0] += " (" + CircuitElm::showFormat.format(QString::number(speed, 'g', 2).toDouble()) + "x)";
+        timeStepLine = 1;
         info[1] = Locale::LS("time step = ") + CircuitElm::getTimeText(sim->timeStep);
     }
     if (hintType != -1) {
@@ -1569,6 +1592,8 @@ void CirSim::drawBottomArea(Graphics &g) {
     double ybase = circuitArea.height - h;
     for (i = 0; i < (int) info.size() && !info[i].empty(); i++)
         g.drawString(info[i], x, ybase + 15 * (i + 1));
+    if (timeStepLine >= 0)
+        timeStepRect = Rectangle(x, ybase + 15 * timeStepLine + 3, std::ceil(g.measureWidth(info[timeStepLine])), 15);
 }
 
 std::string CirSim::getHint() {
@@ -1604,6 +1629,8 @@ std::string CirSim::getHint() {
 
 void CirSim::handleKey(QKeyEvent *e) {
     int key = e->key();
+    if (key == Qt::Key_Escape && mouse.cancelScopeDrag())
+        return;
     Qt::KeyboardModifiers mods = e->modifiers() & ~Qt::KeypadModifier;
     if (key == Qt::Key_Shift) {
         if (!e->isAutoRepeat()) {
@@ -1827,7 +1854,27 @@ void CirSim::doEdit(Editable *e) {
     editDialog->show();
     if (CircuitElm *ce = dynamic_cast<CircuitElm *>(e))
         positionEditDialogNear(ce);
+    else if (std::optional<Rectangle> anchor = e->getEditAnchor())
+        positionEditDialogAbove(*anchor);
     editDialog->raise();
+}
+
+void CirSim::editTimeStep() {
+    if (!timeStepEditor)
+        timeStepEditor = std::make_unique<EditTimeStep>(this, sim.get());
+    timeStepEditor->anchor = timeStepRect;
+    doEdit(timeStepEditor.get());
+}
+
+// place the edit dialog just above a part of the canvas, centered on it but kept on the canvas
+void CirSim::positionEditDialogAbove(const Rectangle &r) {
+    QRect cr(canvasWidget()->mapToGlobal(QPoint(0, 0)), canvasWidget()->size());
+    int w = editDialog->frameGeometry().width();
+    int h = editDialog->frameGeometry().height();
+    const int margin = 8;
+    double x = std::min(cr.left() + r.x + (r.width - w) / 2, (double) cr.right() - w - margin);
+    double y = cr.top() + r.y - h - margin;
+    editDialog->move((int) std::max(x, (double) cr.left() + margin), (int) std::max(y, (double) cr.top() + margin));
 }
 
 // place the edit dialog beside the element being edited (right side preferred, else left),

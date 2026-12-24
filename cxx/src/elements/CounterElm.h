@@ -42,6 +42,7 @@ public:
     int getVoltageSourceCount() override { return bits; }
     bool hasUpDown() { return hasFlag(FLAG_UP_DOWN); }
     bool negativeEdgeTriggered() { return hasFlag(FLAG_NEGATIVE_EDGE); }
+    void loadClock() override { lastClock = pins[0].value; }
     void execute() override;
     std::optional<EditInfo> getChipEditInfo(int n) override;
     void setChipEditValue(int n, EditInfo &ei) override;

@@ -148,6 +148,7 @@ void PotElm::sliderChanged() {
                 pe->setPoints();
         }
     }
+    app->repaint();
 }
 
 void PotElm::deleteElm() {

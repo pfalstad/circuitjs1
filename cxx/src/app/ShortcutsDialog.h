@@ -28,15 +28,15 @@ class QAction;
 class QKeySequenceEdit;
 class QPushButton;
 
-// Options > Shortcuts...: assign keys to the Draw menu items, Start/Stop Simulation and
-// the command palette (ShortcutsDialog.ts)
+// Options > Shortcuts...: assign keys to the Draw menu items, mirror/rotate, Start/Stop
+// Simulation and the command palette (ShortcutsDialog.ts)
 class ShortcutsDialog : public QDialog {
 public:
     explicit ShortcutsDialog(CirSim *sim);
 
 private:
     struct Row {
-        QAction *action;  // the Draw menu item, or nullptr for run/stop and the palette
+        QAction *action;  // the menu item, or nullptr for run/stop and the palette
         QString name;
         QKeySequence shortcut;
         QKeySequenceEdit *edit;

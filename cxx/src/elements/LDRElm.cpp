@@ -70,6 +70,7 @@ void LDRElm::createSlider() {
     slider->addChangeHandler([this] {
         app->analyzeFlag = true;
         setPoints();
+        app->repaint();
     });
     app->addSlider(slider.get());
 }

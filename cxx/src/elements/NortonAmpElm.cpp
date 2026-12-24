@@ -36,6 +36,10 @@ static const char *modelXmlStr =
     "<d nn=\"2 0\" f=\"2\" mo=\"default\"/>"
     "<CCCS nn=\"3 2 1 0\" f=\"0\" ic=\"2\" ex=\"-a\"/>"
     "<a nn=\"1 0 4\" f=\"8\" ma=\"12\" mi=\"0\" ga=\"100000\"/>"
+    // input clamp: keeps the mirror from pulling in- far below ground when the input
+    // current can't balance it (output at a rail).  last, so saved child state (by
+    // index) of circuits made before it still lines up.
+    "<d nn=\"0 1\" f=\"2\" mo=\"default\"/>"
     "</elms>";
 
 static const std::vector<const XmlElement *> &modelElements() {
