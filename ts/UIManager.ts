@@ -270,6 +270,11 @@ export class UIManager {
     steps: number = 0;
     framerate: number = 0;
     steprate: number = 0;
+    // Digital performance readout (see updatePerfReadout()): wall ms spent in updateCircuit()
+    // this second, and sim time at the start of the second.
+    busyMs: number = 0;
+    secSimTime: number = 0;
+    perfReadout: string[] | null = null;
     speedMeter = new SpeedMeter();
     needsRepaint: boolean = false;
     hideInfoBox: boolean = false;
@@ -791,7 +796,7 @@ export class UIManager {
         if (this.elmList == null)
             return;
 
-        const bounds = this.getCircuitBounds();
+        const bounds = this.getZoomInBounds() ?? this.getCircuitBounds();
         this.setCircuitArea();
 
         let scale = 1;
@@ -817,6 +822,18 @@ export class UIManager {
             this.app.transform[4] = (this.app.circuitArea.width - bounds.width * scale) / 2 - bounds.x * scale;
             this.app.transform[5] = barHeight + (cheight - bounds.height * scale) / 2 - bounds.y * scale;
         }
+    }
+
+    // bounds of a box with its Zoom In option on, if there is one
+    getZoomInBounds(): Rectangle | null {
+        if (this.elmList == null)
+            return null;
+        for (const ce of this.elmList) {
+            // (BoxElm is loaded lazily, so it isn't imported here)
+            if (ce.isBoxElm() && (ce as any).zoomIn())
+                return ce.getBoundingBox();
+        }
+        return null;
     }
 
     getCircuitBounds(): Rectangle | null {
@@ -895,6 +912,7 @@ export class UIManager {
     // ---- Drawing/Display ----
 
     updateCircuit(): void {
+        const frameStart = performance.now();
         const perfmon = new PerfMonitor();
         perfmon.startContext("updateCircuit()");
 
@@ -990,6 +1008,7 @@ export class UIManager {
             this.app.getIterCount() + " " + this.app.sim.maxTimeStep);
 
         if (sysTime - this.secTime >= 1000) {
+            this.updatePerfReadout(sysTime - this.secTime);
             this.framerate = this.frames;
             this.steprate = this.steps;
             this.frames = 0;
@@ -1196,6 +1215,33 @@ export class UIManager {
         try {
             this.app.jsInterface?.callUpdateHook();
         } catch (e) {}
+        this.busyMs += performance.now() - frameStart;
+    }
+
+    // Once a second: which digital engine is running, the speed actually achieved, how much of
+    // the second the app was busy, how fast the engine itself runs (sim time per second of
+    // engine time), and from those an estimate of the top speed - what the rest of the frame
+    // costs stays put, the engine's share scales with speed.
+    private updatePerfReadout(elapsedMs: number): void {
+        const sim = this.app.sim;
+        const simMs = (sim.t - this.secSimTime) * 1000;
+        const engineMs = sim.digitalEngineMs;
+        const busyMs = this.busyMs;
+        this.secSimTime = sim.t;
+        sim.digitalEngineMs = 0;
+        this.busyMs = 0;
+        if (!sim.digitalReady || simMs <= 0 || engineMs <= 0 || elapsedMs > 5000) {
+            this.perfReadout = null;
+            return;
+        }
+        const fmt = (x: number) => x >= 10 ? x.toFixed(0) : x.toFixed(2);
+        const engineMsPerSimMs = engineMs / simMs;
+        const otherMs = Math.max(0, busyMs - engineMs);
+        const maxSpeed = (elapsedMs - otherMs) / engineMsPerSimMs / elapsedMs;
+        this.perfReadout = [
+            `${sim.digitalEngine}: ${fmt(simMs / elapsedMs)}x, busy ${Math.round(100 * busyMs / elapsedMs)}%`,
+            `engine ${fmt(1 / engineMsPerSimMs)}x, est. max ${fmt(maxSpeed)}x`,
+        ];
     }
 
     // called when updateCircuit() itself threw an exception, so drawBottomArea()
@@ -1269,7 +1315,7 @@ export class UIManager {
         if (this.app.stopMessage != null) {
             g.drawString(this.app.stopMessage, 10, this.canvasHeight - 10);
         } else if (!this.hideInfoBox) {
-            const info: (string | null)[] = new Array(10).fill(null);
+            const info: (string | null)[] = new Array(20).fill(null);
             let timeStepLine = -1;
             if (this.mouse.getMouseElm() != null) {
                 if (this.mouse.mousePost === -1) {
@@ -1303,6 +1349,8 @@ export class UIManager {
                     info[0] += " (" + CircuitElm.showFormat.format(Number(speed.toPrecision(2))) + "x)";
                 timeStepLine = 1;
                 info[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(this.app.sim.timeStep);
+                if (this.perfReadout != null && this.app.simIsRunning() && this.app.developerMode)
+                    [info[2], info[3]] = this.perfReadout;
             }
             if (this.app.hintType !== -1) {
                 let i: number;
