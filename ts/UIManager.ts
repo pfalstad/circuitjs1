@@ -456,12 +456,14 @@ export class UIManager {
         // reaches the same commands, so phones start without it
         // (Options > Toolbar brings it back at any time).
         const smallScreen = typeof window !== 'undefined' && UIManager.isDrawerLayout();
-        this.menus.toolbarCheckItem.setState(
+        const showToolbar =
             !smallScreen &&
             !this.hideMenu && !noEditing && !hideSidebar &&
             (this.app as any).startCircuit == null &&
             (this.app as any).startCircuitText == null &&
-            (this.app as any).startCircuitLink == null);
+            (this.app as any).startCircuitLink == null;
+        // toolbar=true/false in the URL overrides all that
+        this.menus.toolbarCheckItem.setState(qp.getBooleanValue("toolbar", showToolbar));
         this.app.showPropsOnCreate = this.getOptionFromStorage("showPropsOnCreate", false);
         this.app.showPropsOnClick = this.getOptionFromStorage("showPropsOnClick", true);
         this.menus.crossHairCheckItem.setState(this.getOptionFromStorage("crossHair", false));

@@ -188,6 +188,7 @@ You can add query parameters to link to change the applications startup behaviou
 .../circuitjs.html?conventionalCurrent=<true|false>
 .../circuitjs.html?running=<true|false> // Start the app without the simulation running, default true
 .../circuitjs.html?hideSidebar=<true|false> // Hide the sidebar, default false
+.../circuitjs.html?toolbar=<true|false> // Show or hide the toolbar. By default it is shown, unless a circuit is given in the URL, the menu or sidebar is hidden, editing is disabled, or the screen is small
 .../circuitjs.html?hideMenu=<true|false> // Hide the menu, default false
 .../circuitjs.html?editable=<true|false> // Allow circuit editing, default true
 .../circuitjs.html?positiveColor=%2300ff00 // change positive voltage color (rrggbb)
