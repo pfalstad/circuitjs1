@@ -53,9 +53,11 @@ export class ScopeOverlays {
     }
 
     // draw a measurement of this.plot, with a bullet in the plot's color if there's more than one plot
-    drawMeasurement(g: Graphics, text: string, y: number = this.textY): void {
-        if (this.scope.rect.height <= y + 5)
+    // it goes on the next line down from the top, if there's room, unless y is given
+    drawMeasurement(g: Graphics, text: string, fixedY?: number): void {
+        if (fixedY === undefined && this.scope.rect.height <= this.textY + 5)
             return;
+        const y = fixedY ?? this.textY;
         let x = 0;
         if (this.bulletColor !== null) {
             g.setColor(this.bulletColor);
@@ -64,7 +66,7 @@ export class ScopeOverlays {
             x = 16;
         }
         g.drawString(text, x, y);
-        if (y === this.textY)
+        if (fixedY === undefined)
             this.textY += 15;
     }
 
