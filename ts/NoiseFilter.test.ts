@@ -127,6 +127,18 @@ describe("noise source", () => {
         expect(u.within).toBeCloseTo(.577, 2);
     });
 
+    it("bends smoothly toward the max voltage, instead of cutting peaks off flat", () => {
+        const limit = (sigmas: number) => (VoltageElm as any).limitNoise(sigmas);
+        expect(limit(1.5)).toBeCloseTo(.5, 10);
+        expect(limit(-1.5)).toBeCloseTo(-.5, 10);
+        const v = [1.9, 2, 2.1, 2.5, 3, 3.5, 4, 5].map(limit);
+        for (let i = 1; i !== v.length; i++)
+            expect(v[i]!).toBeGreaterThan(v[i-1]!);
+        expect(v[v.length-1]!).toBeLessThan(1);
+        expect(limit(-3)).toBe(-limit(3));
+        expect(Math.abs(limit(100))).toBeLessThanOrEqual(1);
+    });
+
     it("edits the gaussian setting, and exports its rms to SPICE", async () => {
         const { app, elm } = await build("");
         const ei = elm.getEditInfo(6)!;

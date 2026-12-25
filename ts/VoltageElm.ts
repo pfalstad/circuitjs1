@@ -236,9 +236,16 @@ export class VoltageElm extends CircuitElm {
     }
     isGaussian(): boolean { return this.hasFlag(VoltageElm.FLAG_GAUSSIAN_NOISE); }
 
-    // scale gaussian noise with an rms of 1 to put the limits, -1 and 1, at 3 sigma
+    // scale gaussian noise with an rms of 1 to put the limits, -1 and 1, at 3 sigma.
+    // past 2 sigma, it bends smoothly toward the limit, so the peaks aren't cut off flat.
+    // (this lowers the rms by less than 1%)
     private static limitNoise(x: number): number {
-	return VoltageElm.max(-1, VoltageElm.min(1, x/3));
+	x /= 3;
+	const knee = 2/3;
+	const a = Math.abs(x);
+	if (a <= knee)
+	    return x;
+	return Math.sign(x) * (knee + (1-knee) * Math.tanh((a-knee)/(1-knee)));
     }
 
     // gaussian random number with an rms of 1 (Box-Muller)
