@@ -243,8 +243,9 @@ function sourceSpec(e: any, timeStep: number): string | null {
         const fall = Math.min(timeStep, per / 100);
         return `PULSE(${num(bias - max)} ${num(bias + max)} ${num(delayFor(e))} ${num(per - fall)} ${num(fall)} 0 ${num(per)})`;
     }
-    // CircuitJS's noise is a new uniform value from -max to max each step; ngspice's is
-    // gaussian, so it gets the same rms, max/sqrt(3).  (LTspice has no TRNOISE; its nearest
+    // CircuitJS's noise is a new value from -max to max each step, uniform unless it's set to
+    // gaussian; ngspice's is always gaussian, so it gets the same rms: max/sqrt(3) for uniform,
+    // max/3 for gaussian.  (LTspice has no TRNOISE; its nearest
     // is a behavioral source, V=bias+2*max*white(time/step).)
     case VoltageElm.WF_NOISE:
         // sloped noise is filtered from white, with 3 sigma at max.  ngspice's 1/f^a noise is
@@ -255,7 +256,7 @@ function sourceSpec(e: any, timeStep: number): string | null {
             const rms = max / 3 / new NoiseFilter(exponent).gain;
             return `DC ${num(bias)} TRNOISE(0 ${spiceValue(timeStep)} ${num(Math.min(-exponent, 1.99))} ${num(rms)})`;
         }
-        if (e.noiseSlope > 0)
+        if (e.noiseSlope > 0 || e.isGaussian())
             return `DC ${num(bias)} TRNOISE(${num(max / 3)} ${spiceValue(timeStep)} 0 0)`;
         return `DC ${num(bias)} TRNOISE(${num(max / Math.sqrt(3))} ${spiceValue(timeStep)} 0 0)`;
     }

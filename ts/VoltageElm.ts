@@ -45,6 +45,9 @@ export class VoltageElm extends CircuitElm {
     // this is separate because old RailElms may have FLAG_SHOW_VOLTAGE set even though it didn't do anything
     static readonly FLAG_SHOW_VOLTAGE_RAIL = 64;
 
+    // noise is gaussian rather than uniform.  (bit 8 is used by DataInputElm)
+    static readonly FLAG_GAUSSIAN_NOISE = 128;
+
     waveform: number;
     static readonly WF_DC = 0;
     static readonly WF_AC = 1;
@@ -219,16 +222,31 @@ export class VoltageElm extends CircuitElm {
 
     // next noise sample, from -1 to 1
     nextNoise(): number {
-	const white = CircuitElm.app.random.nextDouble()*2-1;
+	const gaussian = this.isGaussian();
+	// white noise with an rms of 1
+	const white = gaussian ? VoltageElm.nextGaussian() :
+	    (CircuitElm.app.random.nextDouble()*2-1) * Math.sqrt(3);
 	if (this.noiseSlope == 0)
-	    return white;
+	    return gaussian ? VoltageElm.limitNoise(white) : white / Math.sqrt(3);
 	const exponent = this.getNoiseExponent();
 	if (this.noiseFilter == null || this.noiseFilter.slope != exponent)
 	    this.noiseFilter = new NoiseFilter(exponent);
-	// filtered noise is roughly gaussian, so scale it to put the limits at 3 sigma.
-	// (white has an rms of 1/sqrt(3))
-	const x = this.noiseFilter.step(white) * Math.sqrt(3) / (3*this.noiseFilter.gain);
-	return VoltageElm.max(-1, VoltageElm.min(1, x));
+	// filtered noise is roughly gaussian even if the input is uniform
+	return VoltageElm.limitNoise(this.noiseFilter.step(white) / this.noiseFilter.gain);
+    }
+    isGaussian(): boolean { return this.hasFlag(VoltageElm.FLAG_GAUSSIAN_NOISE); }
+
+    // scale gaussian noise with an rms of 1 to put the limits, -1 and 1, at 3 sigma
+    private static limitNoise(x: number): number {
+	return VoltageElm.max(-1, VoltageElm.min(1, x/3));
+    }
+
+    // gaussian random number with an rms of 1 (Box-Muller)
+    private static nextGaussian(): number {
+	const random = CircuitElm.app.random;
+	// nextDouble() can be 0 but not 1, so avoid log(0)
+	const r = Math.sqrt(-2*Math.log(1-random.nextDouble()));
+	return r * Math.cos(2*VoltageElm.pi*random.nextDouble());
     }
     getVoltage(): number {
 	if (this.waveform != VoltageElm.WF_DC && this.doDcAnalysis())
@@ -626,6 +644,11 @@ export class VoltageElm extends CircuitElm {
 		return new EditInfo("Spectral Slope (dB/octave; 0=white, -3=pink, -6=brown)", this.noiseSlope,
 				    -VoltageElm.MAX_NOISE_SLOPE, VoltageElm.MAX_NOISE_SLOPE).
 		    setDimensionless().setErrorFieldName("Spectral Slope");
+	    if (n == fo+1) {
+		const ei = new EditInfo("", 0, -1, -1);
+		ei.checkbox = new Checkbox("Gaussian", this.isGaussian());
+		return ei;
+	    }
 	    return null;
 	}
 	if (this.waveform == VoltageElm.WF_DC)
@@ -713,6 +736,8 @@ export class VoltageElm extends CircuitElm {
 		else
 		    this.setNoiseSlope(ei.value);
 	    }
+	    if (n2 == 1 && ei.checkbox != null)
+		this.flags = ei.changeFlag(this.flags, VoltageElm.FLAG_GAUSSIAN_NOISE);
 	} else if (this.hasTimingOptions()) {
 	    if (n2 == 0 && ei.choice != null) {
 		const oldFlags = this.flags;

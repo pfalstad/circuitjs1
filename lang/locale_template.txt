@@ -688,6 +688,7 @@
 "Period (s)"="Period (s)"
 "Phase Comparator (Type II)"="Phase Comparator (Type II)"
 "Phase Comparator Internals"="Phase Comparator Internals"
+"Gaussian"="Gaussian"
 "Spectral Slope"="Spectral Slope"
 "Spectral Slope (dB/octave; 0=white, -3=pink, -6=brown)"="Spectral Slope (dB/octave; 0=white, -3=pink, -6=brown)"
 "must be from -6 to 6"="must be from -6 to 6"

@@ -25,7 +25,7 @@ function power(filter: NoiseFilter, f: number): number {
 }
 
 const circuit = (attrs: string) => `<cir f="1" ts="5e-6">
-<R x="96 96 96 48" f="0" wf="6" fr="60" maxv="5" ${attrs}/>
+<R x="96 96 96 48" ${attrs.includes("f=") ? "" : `f="0"`} wf="6" fr="60" maxv="5" ${attrs}/>
 <r x="96 96 96 160" f="0" r="1000"/>
 <g x="96 160 96 192" f="0"/>
 </cir>`;
@@ -105,6 +105,36 @@ describe("noise source", () => {
         expect(elm.noiseSlope).toBe(-6);
         expect(elm.getNoiseExponent()).toBe(-2);
         expect(elm.frequency).toBe(60);
+    });
+
+    it("is gaussian if set, with 3 sigma at the max voltage", async () => {
+        // fraction of samples within 1 sigma is .683 for gaussian; for uniform it's .577
+        const stats = async (attrs: string) => {
+            const { elm } = await build(attrs);
+            const n = 200000;
+            const v = Array.from({ length: n }, () => elm.nextNoise());
+            expect(Math.max(...v.slice(0, 50000).map(Math.abs))).toBeLessThanOrEqual(1);
+            const rms = Math.sqrt(v.reduce((a, x) => a + x * x, 0) / n);
+            return { rms, mean: v.reduce((a, x) => a + x, 0) / n,
+                within: v.filter(x => Math.abs(x) < rms).length / n };
+        };
+        const g = await stats(`f="128"`);
+        expect(g.rms).toBeCloseTo(1 / 3, 2);
+        expect(g.mean).toBeCloseTo(0, 2);
+        expect(g.within).toBeCloseTo(.683, 2);
+        const u = await stats("");
+        expect(u.rms).toBeCloseTo(1 / Math.sqrt(3), 2);
+        expect(u.within).toBeCloseTo(.577, 2);
+    });
+
+    it("edits the gaussian setting, and exports its rms to SPICE", async () => {
+        const { app, elm } = await build("");
+        const ei = elm.getEditInfo(6)!;
+        expect(ei.checkbox.getState()).toBe(false);
+        ei.checkbox.setState(true);
+        elm.setEditValue(6, ei);
+        expect(elm.isGaussian()).toBe(true);
+        expect(JSON.stringify(exportSpiceNetlist(app.elmList, { timeStep: 5e-6 }))).toMatch(/TRNOISE\(1\.66/);
     });
 
     it("exports to SPICE as 1/f noise", async () => {

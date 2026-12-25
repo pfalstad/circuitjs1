@@ -1063,6 +1063,7 @@
 "Phase C"
 "Phase Comparator (Type II)"
 "Phase Comparator Internals"
+"Gaussian"
 "Spectral Slope"
 "Spectral Slope (dB/octave; 0=white, -3=pink, -6=brown)"
 "must be from -6 to 6"
