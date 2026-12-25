@@ -188,6 +188,8 @@ export class DFlipFlopElm extends ChipElm implements DigitalInitialState {
 
     getVoltageSourceCount(): number { return 2; }
 
+    loadClock(): void { this.lastClock = this.pins[3].value; }
+
     execute(): void {
         let isSet   = false;
         let isReset = false;

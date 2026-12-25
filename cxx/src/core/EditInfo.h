@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include "Rectangle.h"
+
 // The data side of the edit dialog's widgets.  Elements fill these in from getEditInfo(),
 // the dialog (in the app) shows them and copies the user's input back, and elements read
 // the results in setEditValue() -- so this stays independent of any UI toolkit.
@@ -148,4 +150,7 @@ public:
     virtual void setEditValue(int n, EditInfo &ei) {}
     // the edit dialog's title, if not the default (empty)
     virtual std::string getEditTitle() { return ""; }
+    // what was clicked to edit this (in canvas coordinates), to put the dialog just above it
+    // instead of in the usual place
+    virtual std::optional<Rectangle> getEditAnchor() { return std::nullopt; }
 };

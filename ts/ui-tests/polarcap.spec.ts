@@ -81,3 +81,21 @@ test("a reverse voltage under the polarized capacitor's max is fine, until the s
     expect(await stopState(sim)).toEqual({
         msg: "capacitor exceeded max reverse voltage", elm: "PolarCapacitorElm", running: false });
 });
+
+test("releasing the mouse on the slider without moving it doesn't change the value", async ({ sim }) => {
+    const value = () => sim.page.evaluate(() =>
+        (window as any).__app.elmList.find((e: any) => e.getClassName() === "VarRailElm").slider.getValue());
+    const box = await sim.page.evaluate(() => {
+        const r = (window as any).__app.elmList.find((e: any) => e.getClassName() === "VarRailElm")
+            .slider.element.getBoundingClientRect();
+        return { x: r.left, y: r.top + r.height / 2 };
+    });
+    // (between two pixels, where the browser rounds the position)
+    for (const dx of [40.2, 50.5, 60.9]) {
+        await sim.page.mouse.move(box.x + dx, box.y);
+        await sim.page.mouse.down();
+        const pressed = await value();
+        await sim.page.mouse.up();
+        expect(await value()).toBe(pressed);
+    }
+});

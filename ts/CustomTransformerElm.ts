@@ -29,6 +29,7 @@ import { Point } from "./Point";
 import { SimulationManager } from "./SimulationManager";
 import { StringTokenizer } from "./StringTokenizer";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
+import { Locale } from "./Locale";
 
 export class CustomTransformerElm extends CircuitElm {
     coilCurrents: number[];
@@ -184,7 +185,7 @@ export class CustomTransformerElm extends CircuitElm {
                 n = parseFloatStrict(tok);
             } catch (e) {
                 if (ei !== undefined)
-                    ei.setError(tok === undefined ? "expected number at end" : "expected number, got '" + tok + "'");
+                    ei.setError(tok === undefined ? "expected number at end" : Locale.LSF("expected number, got '%1'", tok));
                 return false;
             }
             if (n === 0) {
@@ -224,7 +225,7 @@ export class CustomTransformerElm extends CircuitElm {
                 continue;
             }
             if (ei !== undefined)
-                ei.setError("unexpected '" + sep + "'");
+                ei.setError(Locale.LSF("unexpected '%1'", sep));
             return false;
         }
         this.allocNodes();

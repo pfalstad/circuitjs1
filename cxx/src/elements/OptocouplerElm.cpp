@@ -55,14 +55,14 @@ OptocouplerElm::OptocouplerElm(int xa, int ya, int xb, int yb, int f, StringToke
     initOptocoupler();
 }
 
-void OptocouplerElm::dumpXmlModel(XmlElement *doc) {
+void OptocouplerElm::dumpModelXml(XmlElement *doc) {
     DiodeModel *model = diode->model;
     if (!(model->builtIn || model->dumped))
         model->dumpXml(doc);
 }
 
 void OptocouplerElm::dumpXml(XmlElement *doc, XmlElement *elem) {
-    dumpXmlModel(doc);
+    dumpModelXml(doc);
     CompositeElm::dumpXml(doc, elem);
     CircuitXMLSerializer::dumpAttr(elem, "ctr", ctr);
     CircuitXMLSerializer::dumpAttr(elem, "dmo", diode->modelName);

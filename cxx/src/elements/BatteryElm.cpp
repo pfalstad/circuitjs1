@@ -141,7 +141,7 @@ void BatteryElm::parseSocTable(EditInfo *ei) {
             size_t eq = line.find('=');
             if (eq == std::string::npos) {
                 if (ei)
-                    ei->setError("missing =: " + line);
+                    ei->setError(Locale::LSF("missing =: %1", line));
             } else {
                 try {
                     double socPct = parseFloatStrict(jsTrim(line.substr(0, eq)));
@@ -149,7 +149,7 @@ void BatteryElm::parseSocTable(EditInfo *ei) {
                     socTable.push_back({socPct, v});
                 } catch (...) {
                     if (ei)
-                        ei->setError("bad line: " + line);
+                        ei->setError(Locale::LSF("bad line: %1", line));
                 }
             }
         }

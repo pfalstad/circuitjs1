@@ -112,7 +112,7 @@ export class Counter2Elm extends ChipElm implements DigitalInitialState {
     getChipName(): string {
         if (this.modulus === 0)
             return "Counter";
-        return Locale.LS("Counter") + Locale.LS(" (mod ") + this.modulus + ")";
+        return Locale.LSF("Counter (mod %1)", this.modulus);
     }
 
     // pin indices, set by setupPins().  "declare" so that no field initializer resets
@@ -176,6 +176,8 @@ export class Counter2Elm extends ChipElm implements DigitalInitialState {
     getVoltageSourceCount(): number { return this.bits + 1; }
 
     carry: boolean = false;
+
+    loadClock(): void { this.lastClock = this.pins[this.clk].value; }
 
     execute(): void {
         if (this.pins[this.clk].value && !this.lastClock) {

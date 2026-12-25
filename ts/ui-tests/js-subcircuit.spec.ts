@@ -46,3 +46,16 @@ test("look inside and view subcircuits from the JS interface", async ({ sim }) =
     expect(r.exit3).toBe(false);
     expect(r.path4).toEqual([]);
 });
+
+test("Edit Model loads the model's circuit and closes the property editor", async ({ sim, page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.evaluate(() => {
+        const app = (window as any).__app;
+        app.commands.doEdit(app.elmList.find((e: any) => e.getClassName() === "SubcircuitElm"));
+    });
+    await sim.dialog.getByRole("button", { name: "Edit Model" }).click();
+    await expect(sim.dialog).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__app.contextStack.length)).toBe(1);
+    expect(errors).toEqual([]);
+});

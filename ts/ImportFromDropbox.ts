@@ -42,7 +42,7 @@ export class ImportFromDropbox {
     }
 
     static async doLoadCallback(s: string): Promise<void> {
-        ImportFromDropbox.sim.undoManager?.pushUndo();
+        ImportFromDropbox.sim.undoManager?.pushUndo(true);
         await ImportFromDropbox.sim.readCircuit(s);
         ImportFromDropbox.sim.unsavedChanges = false;
         ImportFromDropbox.sim.savedFlag = true;

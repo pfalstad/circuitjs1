@@ -20,6 +20,7 @@
 // GWT conversion (c) 2015 by Iain Sharp
 
 import { CirSim } from "./CirSim";
+import { KeyNames } from "./KeyNames";
 import { Locale } from "./Locale";
 import { CommandPaletteRegistry } from "./CommandPaletteRegistry";
 import { moduleBaseURL } from "./ModuleBase";
@@ -69,6 +70,12 @@ export class MenuItem {
     }
 
     isEnabled(): boolean { return this._enabled; }
+
+    // change the shortcut shown (for an item made with shortcutHtml())
+    setShortcut(s: string): void {
+        const hint = this._li?.querySelector('.shortcutHint');
+        if (hint) hint.textContent = s;
+    }
 
     setScheduledCommand(cmd: { execute(): void }): void { this._command = () => cmd.execute(); }
 
@@ -167,15 +174,21 @@ function dismissesMenus(e: Event): boolean {
     return true;
 }
 
-// Keep a dropdown panel inside the viewport horizontally. A panel opens to the right of
+// Keep a dropdown panel inside the viewport. Horizontally: a panel opens to the right of
 // its anchor by default; with many top-level menus (or a narrow landscape window) the
 // right-most ones would hang off the screen, where their items cannot be tapped. Align
-// such a panel to the anchor's right edge instead (opens leftwards). Only absolute
+// such a panel to the anchor's right edge instead (opens leftwards). Vertically: a submenu
+// starts level with its entry; if it would run off the bottom, move it up. Only absolute
 // positioning is adjusted: the small-screen layout pins panels with position: fixed.
 function fitDropdown(ul: HTMLUListElement): void {
+    // this runs on every hover inside the panel, so don't lose the user's place in a scrolled one
+    const scrollTop = ul.scrollTop;
     ul.style.left = '';
     ul.style.right = '';
+    ul.style.top = '';
     ul.style.maxHeight = '';
+    ul.style.overflowY = '';
+    ul.style.boxSizing = '';
     if (getComputedStyle(ul).position !== 'absolute') return;
     // Horizontal: the panel is laid out where the stylesheet puts it (left: 0 below a
     // top-level menu, left: 100% below a submenu entry). If that hangs off the right side of
@@ -185,6 +198,25 @@ function fitDropdown(ul: HTMLUListElement): void {
     if (ul.getBoundingClientRect().right > window.innerWidth) {
         ul.style.left = 'auto';
         ul.style.right = '0';
+    }
+    // Vertical: only submenus are moved up; a top-level dropdown would cover the menu bar.
+    const margin = 4;
+    const rect = ul.getBoundingClientRect();
+    const overflow = rect.bottom - (window.innerHeight - margin);
+    if (overflow <= 0) return;
+    let top = rect.top;
+    if (ul.parentElement?.classList.contains('hasSubmenu')) {
+        const shift = Math.max(0, Math.min(overflow, rect.top - margin));
+        ul.style.top = -shift + 'px';
+        top -= shift;
+    }
+    // Still too tall: scroll. Not if it has submenus of its own, which scrolling would clip.
+    const room = window.innerHeight - margin - top;
+    if (rect.height > room && !ul.querySelector(':scope > .hasSubmenu')) {
+        ul.style.boxSizing = 'border-box';
+        ul.style.maxHeight = room + 'px';
+        ul.style.overflowY = 'auto';
+        ul.scrollTop = scrollTop;
     }
 }
 
@@ -543,10 +575,10 @@ export class Menus {
         editMenu.addCommand(shortcutHtml("zoom-11",  "Zoom 100%", "0"), "zoom", "zoom100");
         editMenu.addCommand(shortcutHtml("zoom-in",  "Zoom In",   "+"), "zoom", "zoomin");
         editMenu.addCommand(shortcutHtml("zoom-out", "Zoom Out",  "-"), "zoom", "zoomout");
-        editMenu.addMenuItem(this.mirrorXItem,    iconHtml("flip-x", "Mirror X"),    "edit", "mirrorX");
-        editMenu.addMenuItem(this.mirrorYItem,    iconHtml("flip-y", "Mirror Y"),    "edit", "mirrorY");
-        editMenu.addMenuItem(this.rotateCCWItem,  iconHtml("ccw",    "Rotate CCW"),  "edit", "rotateCCW");
-        editMenu.addMenuItem(this.rotateCWItem,   iconHtml("cw",     "Rotate CW"),   "edit", "rotateCW");
+        editMenu.addMenuItem(this.mirrorXItem,    shortcutHtml("flip-x", "Mirror X", ""),    "edit", "mirrorX");
+        editMenu.addMenuItem(this.mirrorYItem,    shortcutHtml("flip-y", "Mirror Y", ""),    "edit", "mirrorY");
+        editMenu.addMenuItem(this.rotateCCWItem,  shortcutHtml("ccw",    "Rotate CCW", ""),  "edit", "rotateCCW");
+        editMenu.addMenuItem(this.rotateCWItem,   shortcutHtml("cw",     "Rotate CW", ""),   "edit", "rotateCW");
 
         // ---- Draw menu + right-click popup (same content, built twice) ----
         const drawMenu = new Menu(this.app);
@@ -683,6 +715,7 @@ export class Menus {
             //"Add A/C Voltage Source (1-terminal)",  "ACRailElm",
             "Add Square Wave Source (1-terminal)",  "SquareRailElm",
             "Add Clock",                            "ClockElm",
+            "Add Logic Input",                      "LogicInputElm",    // also in the gate menu
             //"Add A/C Sweep",                        "SweepElm",
             "Add Variable Voltage",                 "VarRailElm",
             //"Add Antenna",                          "AntennaElm",
@@ -700,6 +733,7 @@ export class Menus {
         const outputMenu = new Menu(this.app);
         this.makeClassCheckItems(outputMenu, [
             //"Add Analog Output",              "OutputElm",
+            "Add Logic Output",               "LogicOutputElm",    // also in the gate menu
             "Add LED",                        "LEDElm",
             //"Add Lamp",                       "LampElm",
             "Add Text",                       "TextElm",
@@ -734,6 +768,7 @@ export class Menus {
             "Add MOSFET (P-Channel)",             "PMosfetElm",
             "Add JFET (N-Channel)",               "NJfetElm",
             "Add JFET (P-Channel)",               "PJfetElm",
+            "Add IGBT",                           "IGBTElm",
             "Add SCR",                            "SCRElm",
             "Add DIAC",                           "DiacElm",
             "Add TRIAC",                          "TriacElm",
@@ -823,6 +858,7 @@ export class Menus {
             "Add ROM",                  "ROMElm",
             "Add Bus Transceiver",      "BusTransceiverElm",
             "Add Bus Splitter",         "BusSplitterElm",
+            "Add Compact Bus Splitter", "CompactBusSplitterElm",
         ], "Digital Chips");
         menu.addSubmenu(subheadHtml + Locale.LS("Digital Chips"), chipMenu);
 
@@ -982,6 +1018,25 @@ export class Menus {
         return td;
     }
 
+    // Show the shortcuts assigned to the mirror and rotate commands (see
+    // CirSim.SHORTCUT_COMMANDS) in the menus.  Called when the shortcuts change.
+    showCommandShortcuts(): void {
+        const items: Record<string, MenuItem[]> = {
+            "cmd:key:mirrorX":   [this.mirrorXItem,   this.elmMirrorXMenuItem],
+            "cmd:key:mirrorY":   [this.mirrorYItem,   this.elmMirrorYMenuItem],
+            "cmd:key:rotateCCW": [this.rotateCCWItem, this.elmRotateCCWMenuItem],
+            "cmd:key:rotateCW":  [this.rotateCWItem,  this.elmRotateCWMenuItem],
+        };
+        for (const action in items) {
+            let shortcut = "";
+            for (const [key, value] of this.app.shortcuts)
+                if (value === action)
+                    shortcut = KeyNames.displayText(String.fromCharCode(key)) ?? "";
+            for (const item of items[action])
+                item.setShortcut(shortcut);
+        }
+    }
+
     // Build the element right-click context menu.
     private buildElmMenuBar(): void {
         const ul = document.createElement('ul');
@@ -991,19 +1046,20 @@ export class Menus {
         const m = new Menu(this.app);
         m.ul = ul;
 
+        const ck = this.ctrlMetaKey;
         m.addMenuItem(this.elmEditMenuItem,       Locale.LS("Edit..."),                  "elm", "edit");
         m.addMenuItem(this.elmScopeMenuItem,      Locale.LS("View in New Scope"),        "elm", "viewInScope");
         m.addMenuItem(this.elmFloatScopeMenuItem, Locale.LS("View in New Undocked Scope"), "elm", "viewInFloatScope");
         m.addMenuItem(this.elmAddScopeMenuItem,   Locale.LS("Add to Existing Scope"),    "elm", "addToScope0");
-        m.addMenuItem(this.elmCutMenuItem,        Locale.LS("Cut"),                      "elm", "cut");
-        m.addMenuItem(this.elmCopyMenuItem,       Locale.LS("Copy"),                     "elm", "copy");
-        m.addMenuItem(this.elmDeleteMenuItem,     Locale.LS("Delete"),                   "elm", "delete");
-        m.addCommand(                             Locale.LS("Duplicate"),                "elm", "duplicate");
+        m.addMenuItem(this.elmCutMenuItem, shortcutHtml("", "Cut", Locale.LS(ck + "X")), "elm", "cut");
+        m.addMenuItem(this.elmCopyMenuItem, shortcutHtml("", "Copy", Locale.LS(ck + "C")), "elm", "copy");
+        m.addMenuItem(this.elmDeleteMenuItem, shortcutHtml("", "Delete", Locale.LS("Del")), "elm", "delete");
+        m.addCommand(shortcutHtml("", "Duplicate", Locale.LS(ck + "D")), "elm", "duplicate");
         m.addMenuItem(this.elmSwapMenuItem,       Locale.LS("Swap Terminals"),           "elm", "flip");
-        m.addMenuItem(this.elmMirrorXMenuItem,    Locale.LS("Mirror X"),                 "elm", "mirrorX");
-        m.addMenuItem(this.elmMirrorYMenuItem,    Locale.LS("Mirror Y"),                 "elm", "mirrorY");
-        m.addMenuItem(this.elmRotateCCWMenuItem,  Locale.LS("Rotate CCW"),               "elm", "rotateCCW");
-        m.addMenuItem(this.elmRotateCWMenuItem,   Locale.LS("Rotate CW"),                "elm", "rotateCW");
+        m.addMenuItem(this.elmMirrorXMenuItem, shortcutHtml("", "Mirror X", ""), "elm", "mirrorX");
+        m.addMenuItem(this.elmMirrorYMenuItem, shortcutHtml("", "Mirror Y", ""), "elm", "mirrorY");
+        m.addMenuItem(this.elmRotateCCWMenuItem, shortcutHtml("", "Rotate CCW", ""), "elm", "rotateCCW");
+        m.addMenuItem(this.elmRotateCWMenuItem, shortcutHtml("", "Rotate CW", ""), "elm", "rotateCW");
         m.addMenuItem(this.elmSplitMenuItem,      shortcutHtml("", "Split Wire Manually", Locale.LS(this.ctrlMetaKey + "click")), "elm", "split");
         m.addMenuItem(this.elmSliderMenuItem,     Locale.LS("Sliders..."),               "elm", "sliders");
     }

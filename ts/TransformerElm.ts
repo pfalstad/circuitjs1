@@ -201,11 +201,21 @@ export class TransformerElm extends CircuitElm {
         this.currents[0] = this.currents[1] = this.curcounts[0] = this.curcounts[1] = this.curSourceValue1 = this.curSourceValue2 = 0;
     }
 
-    // compute effective inductance with saturation: L(I) = L0 / (1 + (I/Isat)^2)
-    calcEffectiveInductance(l0: number, i: number, isat: number): number {
-        if (isat <= 0) return l0;
-        const ratio = i / isat;
-        return l0 / (1 + ratio * ratio);
+    // primary magnetizing inductance, with saturation: L(I) = L0 / (1 + (I/Isat)^2).
+    // the core sees the net ampere-turns of both windings, so I is the magnetizing current
+    // (referred to the primary), not either winding's own current.  load current mostly
+    // cancels out.  (using each winding's own current makes the model unstable)
+    calcMagnetizingInductance(): number {
+        const lm = this.couplingCoef*this.inductance;
+        if (this.saturationCurrent <= 0) return lm;
+        const x = (this.currents[0] + this.ratio*this.currents[1]) / this.saturationCurrent;
+        return lm / (1 + x*x);
+    }
+
+    // primary inductance, with saturation.  the leakage inductance is mostly in air, so it
+    // doesn't saturate
+    calcPrimaryInductance(): number {
+        return (1-this.couplingCoef)*this.inductance + this.calcMagnetizingInductance();
     }
 
     // compute a1-a4 companion model coefficients from effective inductances
@@ -272,10 +282,9 @@ export class TransformerElm extends CircuitElm {
     startIteration(): void {
         if (this.saturationCurrent > 0) {
             // recompute coefficients with current-dependent inductances
-            const l1 = this.calcEffectiveInductance(this.inductance, this.currents[0], this.saturationCurrent);
-            const l2 = this.calcEffectiveInductance(this.inductance*this.ratio*this.ratio, this.currents[1],
-                this.saturationCurrent*this.ratio);
-            const m = this.couplingCoef*Math.sqrt(l1*l2);
+            const l1 = this.calcPrimaryInductance();
+            const l2 = l1*this.ratio*this.ratio;
+            const m = this.calcMagnetizingInductance()*this.ratio;
             this.computeCoefficients(l1, l2, m);
         }
         const voltdiff1 = this.nodes[0].v-this.nodes[2].v;
@@ -323,8 +332,7 @@ export class TransformerElm extends CircuitElm {
         arr[5] = "I1 = " + CircuitElm.getCurrentText(this.currents[0]);
         arr[6] = "I2 = " + CircuitElm.getCurrentText(this.currents[1]);
         if (this.saturationCurrent > 0) {
-            const l1Eff = this.calcEffectiveInductance(this.inductance, this.currents[0], this.saturationCurrent);
-            arr[7] = "L1eff = " + CircuitElm.getUnitText(l1Eff, "H");
+            arr[7] = "L1eff = " + CircuitElm.getUnitText(this.calcPrimaryInductance(), "H");
         }
     }
 

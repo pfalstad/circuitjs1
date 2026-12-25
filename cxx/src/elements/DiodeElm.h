@@ -29,7 +29,7 @@ public:
     bool showPropertiesOnCreate() override { return false; }
     ELM_CLASS(DiodeElm)
     RegistryModel *getModel() override;
-    void dumpXmlModel(XmlElement *doc) override;
+    void dumpModelXml(XmlElement *doc) override;
     void addRoutingObstacle(WireRouter &wr) override;
     Diode diode;
     static constexpr int FLAG_FWDROP = 1;

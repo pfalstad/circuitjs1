@@ -91,7 +91,9 @@ public:
     // check if all bus entries have consecutive node numbers so we can use compact format
     bool busNodesConsecutive();
     // build XML attributes and children into the given element
-    void buildXmlElement(XmlElement *elem);
+    // if skipDumped, leave out embedded (nested) model definitions already dumped into this
+    // document, so a circuit file doesn't contain each nested model twice
+    void buildXmlElement(XmlElement *elem, bool skipDumped = false);
     void dumpXml(XmlElement *root);
     static SubcircuitModelRef undumpModelXml(CircuitXMLDeserializer &xml);
     // register a model definition embedded in another model (a nested subcircuit), unless a model

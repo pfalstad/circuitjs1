@@ -185,6 +185,25 @@ describe("StopTriggerElm.digitalSynthesis()", () => {
         expect(simRunning).toBe(false);
     });
 
+    it("type 'always' stops every `delay` seconds, and carries its countdown across a rebuild", () => {
+        const trig = makeTrigger({ type: StopTriggerElm.TYPE_ALWAYS, delay: 10e-6 }); // 10 ticks
+        const { circuit } = buildDigitalCircuit([trig]);
+        for (const t of [10, 20, 30]) {
+            simRunning = true;
+            circuit.runWithDeadline(1000, Date.now() + 60_000);
+            expect([simRunning, circuit.globalTime]).toEqual([false, t]);
+        }
+        simRunning = true;
+        circuit.runWithDeadline(4, Date.now() + 60_000);
+        expect(simRunning).toBe(true);
+
+        // an edit 4 ticks into the next countdown: the new graph's clock starts at 0
+        (CircuitElm.sim as any).digitalTickEpoch = 34;
+        const rebuilt = buildDigitalCircuit([trig]).circuit;
+        rebuilt.runWithDeadline(1000, Date.now() + 60_000);
+        expect([simRunning, rebuilt.globalTime]).toEqual([false, 6]);
+    });
+
     it("halts runWithDeadline() mid-batch instead of letting it drain the rest of the requested budget", () => {
         // A free-running ring oscillator (output wired back to its own input) alongside the
         // trigger, so the circuit still has plenty of future ticks queued up at the moment the

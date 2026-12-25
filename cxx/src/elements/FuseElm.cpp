@@ -161,7 +161,7 @@ void FuseElm::getInfo(std::vector<std::string> &arr) {
     arr[3] = "R = " + getUnitText(resistance, Locale::ohmString);
     arr[4] = "I2t = " + jsNumberToString(i2t);
     if (!blown)
-        arr[5] = jsNumberToString(std::trunc(heat * 100 / i2t)) + "% " + Locale::LS("melted");
+        arr[5] = Locale::LSF("%1% melted", jsNumberToString(std::trunc(heat * 100 / i2t)));
 }
 
 std::optional<EditInfo> FuseElm::getEditInfo(int n) {

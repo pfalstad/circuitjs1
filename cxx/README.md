@@ -31,6 +31,8 @@ and `aqt install-qt windows desktop 6.8.3 win64_msvc2022_64 -O %USERPROFILE%\Qt`
 `--screenshot out.png [--frames n]` renders n frames, saves the canvas and quits.
 `--lang xx` picks a language (as `?lang=xx` does on the web page); otherwise the one
 chosen in Other Options, or the system language, is used.
+`--theme light|dark` uses that UI theme for this run without saving it (as `?theme=`
+does); Options > UI Theme picks it for good.
 
 Mouse: hover shows info, click toggles switches and logic inputs, drag moves
 elements, Cmd-drag moves posts, Shift-drag selects, Option-drag or right-drag
@@ -137,7 +139,7 @@ protection switch, routed wire (with the WireRouter: routing new wires,
 rerouting by dragging, and splitting), audio output and audio input,
 noise generator, subcircuits (SubcircuitElm with SubcircuitModel: loading and
 saving in both formats, nested models, the built-in LM317/TL431, library
-files), and the composite elements (Darlington, unijunction, crystal, OTA,
+files), and the composite elements (Darlington, IGBT, unijunction, crystal, OTA,
 Norton amp, comparator, real op-amp, optocoupler),
 current source, diode and diode models, BJT and
 transistor models, MOSFET/JFET and their models, op-amp, text, output, probe,
@@ -181,14 +183,18 @@ a frequency/dB cursor readout and the phase angle overlay) and the Scope
 Properties dialog are ported (hovering an X/Y plot labels its probes and outputs
 X, Y, Br, R, G or B), as are Export CSV and Export Image (PNG or SVG).  Undocked
 scopes (ScopeElm) load, save and draw in the circuit, and can be docked,
-undocked and created with "View in New Undocked Scope".
+undocked and created with "View in New Undocked Scope".  Dragging a docked scope out of its
+own area moves it (ScopeDragger, core/ScopeLayout.h): it can be reordered, stacked, combined
+with another scope or undocked, and dragging an undocked scope onto the docked ones docks it.
+Escape cancels.
 
 Saving: File → Save / Save As write the same XML as the TS version. Every
 example circuit that loads saves byte-identically to TS. Undo/redo (Edit
 menu and toolbar) is a port of UndoManager. The app asks about unsaved changes
 before opening another circuit or quitting. That check compares the circuit
 without its simulation state and scopes, so a click that changes nothing
-doesn't count as a change.
+doesn't count as a change.  Undo likewise skips states that differ from the current one only
+in simulation state (`UndoItem::makeKey()`, `dumpUserState()`).
 
 Sliders: element values with sliders (Adjustable) load and save in both
 formats, show in the side panel, and can be added, shared and edited with the
@@ -227,12 +233,16 @@ headless tools load none, so they stay in English.
 Switches, logic inputs and the other switch types toggle with their Keyboard Shortcut
 (momentary ones are released with the key), overriding a menu shortcut on the same key.
 
+Options > Shortcuts... also assigns keys to Mirror X/Y and Rotate, and the right-click menu
+shows them.  Clicking the time step in the info box edits it.
+
 Console: Tools → Console shows everything written to std::cerr/std::cout
 (including `SimulationManager::console()`) and Qt warnings, from startup on, since
 there is no browser console.  Output still goes to the terminal as well.
 
 Not yet ported:
-- things only the web page needs: JSInterface, Dropbox import, element JS methods
+- things only the web page needs: JSInterface, Dropbox import, element JS methods, the mobile UI
+- SPICE and KiCad export
 
 Audio: the core does the sampling, scaling and WAV encoding (matching the TS
 version byte for byte; `AUDIOOUT=file` makes both tools save the WAV that Play

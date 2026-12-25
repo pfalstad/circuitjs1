@@ -1,12 +1,16 @@
 ### setuplist.txt first line must be a comment
 +Combinational Logic
 xor.txt Exclusive OR
+parity.txt Parity Generator
+hamming.txt Hamming Error Correction
 halfadd.txt Half Adder
 fulladd.txt Full Adder
 decoder.txt 1-of-4 Decoder
 priencoder.txt Priority Encoder
+mux8.txt 8-to-1 Mux (logic)
 majority.txt Majority Logic
 digcompare.txt 2-Bit Comparator
+barrel-shifter.txt Barrel Shifter
 7segdecoder.txt 7-Segment LED Decoder
 brentkung.txt Brent-Kung Adder
 alu74181.txt 74181 ALU
@@ -16,6 +20,7 @@ multiplier4.txt Multiplier
 +Flip-Flops
 nandff.txt SR Flip-Flop
 clockedsrff.txt Clocked SR Flip-Flop
+d-latch.txt D Latch
 masterslaveff.txt Master-Slave Flip-Flop
 edgedff.txt Edge-Triggered D Flip-Flop
 jkff.txt JK Flip-Flop
@@ -24,6 +29,7 @@ jkff.txt JK Flip-Flop
 >counter.txt 4-Bit Ripple Counter
 counter8.txt 8-Bit Ripple Counter
 synccounter.txt Synchronous Counter
+counter-load.txt Counter with Load
 updownctr.txt Up/Down Counter
 deccounter.txt Decimal Counter
 graycode.txt Gray Code Counter
@@ -37,6 +43,9 @@ unishiftreg.txt Universal
 -
 divideby2.txt Divide-by-2
 divideby3.txt Divide-by-3
+crc.txt CRC Generator and Checker
+fifo.txt FIFO Buffer
+uart-tx.txt UART Transmitter
 +TD4 CPU
 td4.txt TD4 LED Strobe
 td4-ctr.txt TD4 Counter

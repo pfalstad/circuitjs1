@@ -103,20 +103,28 @@ void CirSim::doPopupMenu(const QPoint &globalPos) {
             repaint();
         });
         add->setEnabled(menuElm->canViewInScope() && sm->scopeCount + scopeElmCount > 0);
-        menu.addAction(LS("Cut"), this, [this, menuElm] { doCut(menuElm); });
-        menu.addAction(LS("Copy"), this, [this, menuElm] { doCopy(menuElm); });
-        menu.addAction(LS("Delete"), this, [this, menuElm] { pushUndo(); doDelete(menuElm); });
-        menu.addAction(LS("Duplicate"), this, [this, menuElm] { doDuplicate(menuElm); });
+        // these only show the shortcuts.  (Setting them on the items would make them ambiguous
+        // with the Edit menu's)
+        auto withKey = [](const char *name, const QKeySequence &k) {
+            return k.isEmpty() ? LS(name) : LS(name) + "\t" + k.toString(QKeySequence::NativeText);
+        };
+        FlipsAllowed allowed = getFlipsAllowed(menuElm);
+        menu.addAction(withKey("Cut", cutItem->shortcut()), this, [this, menuElm] { doCut(menuElm); });
+        menu.addAction(withKey("Copy", copyItem->shortcut()), this, [this, menuElm] { doCopy(menuElm); });
+        menu.addAction(LS("Delete") + "\t" + LS("Del"), this, [this, menuElm] { pushUndo(); doDelete(menuElm); });
+        menu.addAction(withKey("Duplicate", duplicateItem->shortcut()), this, [this, menuElm] { doDuplicate(menuElm); });
         menu.addAction(LS("Swap Terminals"), this, [this, menuElm] {
             menuElm->flipPosts();
             needAnalyze();
         });
-        menu.addAction(LS("Mirror X"), this, [this, menuElm] { mirrorX(menuElm); })->setEnabled(menuElm->canFlipX());
-        menu.addAction(LS("Mirror Y"), this, [this, menuElm] { mirrorY(menuElm); })->setEnabled(menuElm->canFlipY());
-        menu.addAction(LS("Rotate CCW"), this, [this, menuElm] { rotateCCW(menuElm); })
-            ->setEnabled(menuElm->canFlipXY() && menuElm->canFlipY());
-        menu.addAction(LS("Rotate CW"), this, [this, menuElm] { rotateCW(menuElm); })
-            ->setEnabled(menuElm->canFlipXY() && menuElm->canFlipY());
+        menu.addAction(withKey("Mirror X", mirrorXItem->shortcut()), this, [this, menuElm] { mirrorX(menuElm); })
+            ->setEnabled(allowed.mirrorX);
+        menu.addAction(withKey("Mirror Y", mirrorYItem->shortcut()), this, [this, menuElm] { mirrorY(menuElm); })
+            ->setEnabled(allowed.mirrorY);
+        menu.addAction(withKey("Rotate CCW", rotateCCWItem->shortcut()), this, [this, menuElm] { rotateCCW(menuElm); })
+            ->setEnabled(allowed.rotate);
+        menu.addAction(withKey("Rotate CW", rotateCWItem->shortcut()), this, [this, menuElm] { rotateCW(menuElm); })
+            ->setEnabled(allowed.rotate);
         menu.addAction(LS("Split Wire Manually"), this, [this, menuElm] {
             pushUndo();
             mouse.doSplit(menuElm);
@@ -151,21 +159,16 @@ void CirSim::addScopePopupItems(QMenu &menu, Scope *s, ScopeElm *se) {
     menu.addAction(LS("Remove Scope"), this, act([s] { s->setElm(nullptr); }));  // setupScopes() will clean this up
     if (floating) {
         menu.addAction(LS("Dock Scope"), this, act([this, sm, se] {
-            if (sm->scopeCount == (int) sm->scopes.size())
+            if (sm->isFull())
                 return;
-            std::unique_ptr<Scope> sc = se->takeElmScope();
+            // (doDelete() would miss the floating scope element, since it's not the mouse
+            // element once the mouse leaves the canvas for the menu, and would delete any
+            // selected elements)
+            if (mouse.getMouseElm() == se)
+                mouse.setMouseElm(nullptr);
+            std::unique_ptr<Scope> sc = sm->removeScopeElm(se);
             sc->position = sm->scopeCount;
             sm->addScope(std::move(sc));
-            // remove the floating scope element itself.  (doDelete() would miss it, since
-            // it's not the mouse element once the mouse leaves the canvas for the menu,
-            // and would delete any selected elements)
-            auto it = std::find(elmList.begin(), elmList.end(), se);
-            if (it != elmList.end()) {
-                if (mouse.getMouseElm() == se)
-                    mouse.setMouseElm(nullptr);
-                elmList.erase(it);
-                addToFreeList(se);
-            }
         }));
     } else {
         menu.addAction(LS("Undock Scope"), this, act([this, sm, s, si] {

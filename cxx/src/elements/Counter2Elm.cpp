@@ -50,7 +50,7 @@ void Counter2Elm::undumpXml(CircuitXMLDeserializer &xml) {
 std::string Counter2Elm::getChipName() {
     if (modulus == 0)
         return "Counter";
-    return Locale::LS("Counter") + Locale::LS(" (mod ") + std::to_string(modulus) + ")";
+    return Locale::LSF("Counter (mod %1)", modulus);
 }
 
 void Counter2Elm::setupPins() {

@@ -207,7 +207,7 @@ export class ModelManagerDialog extends Dialog {
             return;
         }
         const names = sel.map(tm => tm.model.name).join(", ");
-        if (!window.confirm(Locale.LS("Are you sure you want to delete ") + names + "?"))
+        if (!window.confirm(Locale.LSF("Are you sure you want to delete %1?", names)))
             return;
         for (const tm of sel)
             tm.type.registry.delete(tm.model);

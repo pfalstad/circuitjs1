@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import type { OpAmpElm } from "./OpAmpElm";
 import { Point } from "./Point";
 import { CircuitNode } from "./CircuitNode";
 import { CircuitNodeLink } from "./CircuitNodeLink";
@@ -389,16 +390,22 @@ export class SimulationManager {
 			if (lw == null || lw < bw) { labelWidthMap.set(ln.text, bw); changed = true; }
 		    }
 		} else if (ce.isBusSplitterElm()) {
-		    const bs = ce;
-		    // bus side is at pin 0 position
-		    const p = bs.pins[0].post.x + "," + bs.pins[0].post.y;
-		    const bw = bs.bits;
-		    const w = widthMap.get(p);
-		    if (w != null && w !== bw)
-			this.busMismatchList.push(bs.pins[0].post);
-		    if (w == null || w < bw) {
-			widthMap.set(p, bw);
-			changed = true;
+		    // its posts are the bus's, and then each output's, which are also buses if they
+		    // have more than one bit
+		    const total = ce.getBusWidth();
+		    for (let j = 0; j < ce.getPostCount(); j += ce.getPostWidth(j)) {
+			const bw = ce.getPostWidth(j);
+			if (j >= total && bw === 1)
+			    break;
+			const post = ce.getPost(j);
+			const p = post.x + "," + post.y;
+			const w = widthMap.get(p);
+			if (w != null && w !== bw)
+			    this.busMismatchList.push(post);
+			if (w == null || w < bw) {
+			    widthMap.set(p, bw);
+			    changed = true;
+			}
 		    }
 		}
 	    }
@@ -2015,6 +2022,7 @@ export class SimulationManager {
 	    for (subiter = 0; subiter !== subiterCount; subiter++) {
 		this.converged = true;
 		this.subIterations = subiter;
+		this.stabilityChecks.length = 0;
 		for (let mi = 0; mi !== this.matrices!.length; mi++) {
 		    const m = this.matrices![mi];
 		    for (i = 0; i !== m.size; i++)
@@ -2074,7 +2082,7 @@ export class SimulationManager {
 		    SimulationManager.console("done");
 		if (!this.circuitNonLinear)
 		    break;
-		if (this.converged && subiter > 0)
+		if (this.converged && subiter > 0 && !this.leaveUnstablePoint())
 		    break;
 	    }
 	    if (subiter === subiterCount) {
@@ -2140,6 +2148,37 @@ export class SimulationManager {
 	if (delayWireProcessing)
 	    this.calcWireCurrents();
 //	System.out.println((System.currentTimeMillis()-lastFrameTime)/(double) iter);
+    }
+
+    // op-amps that want checkStability() called if this iteration has converged
+    private stabilityChecks: OpAmpElm[] = [];
+
+    requestStabilityCheck(ce: OpAmpElm): void { this.stabilityChecks.push(ce); }
+
+    // we've converged; see if that was to an equilibrium that a real circuit would move away from.
+    // If so, get one op-amp to leave it and return true, to keep iterating
+    private leaveUnstablePoint(): boolean {
+	if (this.stabilityChecks.length === 0)
+	    return false;
+	const factored = new Set<CircuitMatrix>();
+	for (const ce of this.stabilityChecks) {
+	    const vs = ce.voltSource!;
+	    const m = vs.matrix!;
+	    // the last iteration stamped the matrix but didn't factor it, since it had converged.
+	    // (the next one starts again from origMatrix, so it's ok to overwrite it)
+	    if (!factored.has(m)) {
+		if (!SimulationManager.lu_factor(m.matrix, m.size, m.permute, m))
+		    return false;
+		factored.add(m);
+	    }
+	    // how much does the output move if we add a small voltage to it?
+	    const b = new Array(m.size).fill(0);
+	    b[vs.row-1] = 1;
+	    SimulationManager.lu_solve(m.matrix, m.size, m.permute, b, m);
+	    if (ce.checkStability(b[ce.nodes[2].row-1]))
+		return true;
+	}
+	return false;
     }
 
     // set node voltages given right side found by solving one matrix
@@ -2291,7 +2330,8 @@ export class SimulationManager {
 		return false;
 	}
 
-	// use Crout's method; loop through the columns
+	// use Crout's method, column by column with partial pivoting.
+	// (L has the implicit unit diagonal, so strictly this is a Doolittle decomposition)
 	for (j = 0; j !== n; j++) {
 
 	    // calculate upper triangular elements for this column

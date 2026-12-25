@@ -398,7 +398,7 @@ export class TestManager {
             if (ce instanceof SwitchElm) {
                 ce.toggle();
                 // as the mouse and keyboard handlers do
-                if (!ce.isLogicInputElm())
+                if (ce.toggleNeedsAnalyze())
                     analyze = true;
                 fired = true;
             } else

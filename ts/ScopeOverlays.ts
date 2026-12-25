@@ -181,7 +181,7 @@ export class ScopeOverlays {
             () => { avg += (sdi.getMax() + sdi.getMin()) * .5; },
             () => { endAvg = avg; });
         if (span > 0)
-            this.drawMeasurement(g, plot.getUnitText(endAvg / span) + Locale.LS(" average"));
+            this.drawMeasurement(g, Locale.LSF("%1 average", plot.getUnitText(endAvg / span)));
     }
 
     drawDutyCycle(g: Graphics): void {
@@ -194,7 +194,7 @@ export class ScopeOverlays {
             () => { if (sdi.getMax() > mid) dutyLen++; },
             () => { prevDuty = dutyLen; });
         if (span > 0)
-            this.drawMeasurement(g, Locale.LS("Duty cycle ") + Math.trunc(100 * prevDuty / span) + "%");
+            this.drawMeasurement(g, Locale.LSF("Duty cycle %1%", Math.trunc(100 * prevDuty / span)));
     }
 
     drawFrequency(g: Graphics): void {
@@ -268,7 +268,7 @@ export class ScopeOverlays {
         const plot = this.plot = (sel >= 0 && sel < plots.length) ? plots[sel] : plots[0];
         [this.plotMax, this.plotMin] = this.scope.calcPlotMaxAndMin(plot);
         this.bulletColor = (plots.length > 1) ? plot.color : null;
-        if (this.scope.showScale)
+        if (this.scope.showScale || (!this.scope.exporting && Date.now() < this.scope.scaleHintEnd))
             this.drawScale(g);
         if (this.scope.showMax)
             this.drawMeasurement(g, "Max=" + plot.getUnitText(this.plotMax));

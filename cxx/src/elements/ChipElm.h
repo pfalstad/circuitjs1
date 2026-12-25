@@ -87,6 +87,7 @@ public:
     int flippedSizeY = 0;
     bool lastClock = false;
     bool justLoaded = false;
+    bool clockUnknown = false;  // just loaded, and loadClock() hasn't been called yet
     int labelX = 0;
     int labelY = 0;
     // pin layout model giving the chip's size and pin positions, or null for the default layout
@@ -130,6 +131,10 @@ public:
 
     void draw(Graphics &g) override { drawChip(g); }
     void drawChip(Graphics &g);
+    // what a pin is labeled with on the chip
+    virtual std::string getPinLabel(int n) {
+        return pins[n].busWidth > 1 ? pins[n].text + "/" + std::to_string(pins[n].busWidth) : pins[n].text;
+    }
     virtual void drawLabel(Graphics &g, int x, int y) {}
     void drag(int xx, int yy) override;
     // false for chips whose drawing depends on the default pin positions
@@ -155,6 +160,9 @@ public:
     void setHighVoltage(double hv) override { highVoltage = hv; }
     void stamp() override;
     virtual void execute() {}
+    bool skipAfterLoad();
+    // set the last clock level from the clock pin's value; for chips that look for clock edges
+    virtual void loadClock() {}
     void startIteration() override;
     void doStep() override;
     void reset() override;

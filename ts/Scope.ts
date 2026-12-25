@@ -105,6 +105,8 @@ export class Scope {
     reduceRange: boolean[];
     wheelDeltaY: number = 0;
     wheelDeltaScale: number = 0;
+    // show the scale until this time (in ms), after the time scale is changed with the mouse wheel
+    scaleHintEnd: number = 0;
     selectedPlot: number = -1;
     properties: ScopePropertiesDialog | null = null;
     curColor: string = "";
@@ -123,6 +125,7 @@ export class Scope {
 
     static cursorTime: number = -1;
     static dragStartTime: number = -1;
+    static dragStartScope: Scope | null = null;
     static cursorUnits: number = 0;
     static cursorScope: Scope | null = null;
     static draggingPlotYScope: Scope | null = null;
@@ -590,8 +593,12 @@ export class Scope {
         */
         this.plots = this.visiblePlots;
         this.plots.push(...s.visiblePlots);
+        // hidden plots were just dropped, so this only affects the ones that were showing
+        this.showV = this.showV || s.showV;
+        this.showI = this.showI || s.showI;
         s.plots.length = 0;
         this.calcVisiblePlots();
+        // the other scope's plots may have had a different width or speed
         this.resetGraph();
     }
 
@@ -1199,6 +1206,7 @@ export class Scope {
         if (this.plot2d.enabled || this.fftPlot.enabled || this.visiblePlots.length === 0)
             return;
         Scope.dragStartTime = this.mouseXToTime(mouseX);
+        Scope.dragStartScope = this;
     }
 
     // find selected plot
@@ -1292,7 +1300,7 @@ export class Scope {
             return;
 
         // draw drag-start cursor and delta readout
-        if (Scope.dragStartTime >= 0 && Scope.cursorScope === this && plot !== null && !this.plot2d.enabled && !this.fftPlot.enabled) {
+        if (Scope.dragStartTime >= 0 && Scope.dragStartScope === this && Scope.cursorScope === this && plot !== null && !this.plot2d.enabled && !this.fftPlot.enabled) {
             const dragX = this.timeToX(Scope.dragStartTime);
             if (dragX >= this.rect.x && dragX < this.rect.x + this.rect.width) {
                 g.setColor(CircuitElm.lightGrayColor);
@@ -1571,9 +1579,10 @@ export class Scope {
             return;
         const maxy = Math.max(1, Math.trunc((this.rect.height - 1) / 2));
         const dy = mouseY - this.dragPlotYMouseStart;
-        let newPos = this.dragPlotYInitialPosition - Math.round(dy * V_POSITION_STEPS / (2.0 * maxy));
-        newPos = Math.max(-V_POSITION_STEPS, Math.min(V_POSITION_STEPS, newPos));
-        this.visiblePlots[this.selectedPlot].manVPosition = newPos;
+        // not limited to the range of the position slider in the properties dialog, so signals
+        // with a large DC offset can be brought on screen
+        this.visiblePlots[this.selectedPlot].manVPosition =
+            this.dragPlotYInitialPosition - Math.round(dy * V_POSITION_STEPS / (2.0 * maxy));
     }
 
     static endDragPlotY(): void {
@@ -1762,11 +1771,19 @@ export class Scope {
         if (this.wheelDeltaY > 5) {
             this.slowDown();
             this.wheelDeltaY = 0;
+            this.showScaleHint();
         }
         if (this.wheelDeltaY < -5) {
             this.speedUp();
             this.wheelDeltaY = 0;
+            this.showScaleHint();
         }
+    }
+
+    // show the scale for a moment, as if showScale was set
+    private showScaleHint(): void {
+        const ms = 1500;
+        this.scaleHintEnd = Date.now() + ms;
     }
 
     // shift+wheel adjusts the vertical scale of the selected plot (manual scale mode only)

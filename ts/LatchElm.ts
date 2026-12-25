@@ -161,6 +161,8 @@ export class LatchElm extends ChipElm implements DigitalInitialState {
         this.outputValues = null;
     }
 
+    loadClock(): void { this.lastLoad = this.pins[this.loadPin].value; }
+
     // execute() is used by ChipElm.doStep() when there's no output enable.
     // when output enable is present, we override doStep() entirely.
     execute(): void {
@@ -301,7 +303,8 @@ export class LatchElm extends ChipElm implements DigitalInitialState {
             if (!p.output)
                 p.value = this.nodes[i].v > this.getThreshold();
         }
-        this.doLoad();
+        if (!this.skipAfterLoad())
+            this.doLoad();
     }
 
     doStep(): void {

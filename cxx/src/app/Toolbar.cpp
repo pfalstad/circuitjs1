@@ -42,8 +42,11 @@
 
 static QString LS(const char *s) { return QString::fromStdString(Locale::LS(s)); }
 
-static const QColor iconColor("#333");
-static const QColor activeColor("#007bff");
+// icon colors follow the UI theme (CirSim::isDarkTheme())
+static QColor iconColorFor() { return CirSim::isDarkTheme() ? QColor("#d8d8d8") : QColor("#333"); }
+static QColor activeColorFor() { return CirSim::isDarkTheme() ? QColor("#5aa9ff") : QColor("#007bff"); }
+#define iconColor iconColorFor()
+#define activeColor activeColorFor()
 
 // glyphs in the fontello icon font (font/fontello.css)
 static constexpr int ICON_SCISSORS = 0xe806;
@@ -85,7 +88,8 @@ static QIcon fontIcon(int glyph, int size, qreal dpr) {
             family = QFontDatabase::applicationFontFamilies(id).value(0);
     }
     QIcon icon;
-    for (const QColor &c : {iconColor, activeColor}) {
+    QColor normal = iconColor;
+    for (const QColor &c : {normal, activeColor}) {
         QPixmap pm(QSize(size, size) * dpr);
         pm.fill(Qt::transparent);
         pm.setDevicePixelRatio(dpr);
@@ -95,7 +99,7 @@ static QIcon fontIcon(int glyph, int size, qreal dpr) {
         p.setFont(f);
         p.setPen(c);
         p.drawText(QRectF(0, 0, size, size), Qt::AlignCenter, QString(QChar(glyph)));
-        icon.addPixmap(pm, c == iconColor ? QIcon::Normal : QIcon::Active);
+        icon.addPixmap(pm, c == normal ? QIcon::Normal : QIcon::Active);
     }
     return icon;
 }
@@ -106,8 +110,44 @@ QIcon Toolbar::makeIcon(const char *svg, int size) {
     icon.addPixmap(svgPixmap(svg, size, iconColor, dpr), QIcon::Normal, QIcon::Off);
     icon.addPixmap(svgPixmap(svg, size, activeColor, dpr), QIcon::Normal, QIcon::On);
     icon.addPixmap(svgPixmap(svg, size, activeColor, dpr), QIcon::Active, QIcon::Off);
-    icon.addPixmap(svgPixmap(svg, size, QColor("#bbb"), dpr), QIcon::Disabled, QIcon::Off);
+    icon.addPixmap(svgPixmap(svg, size, CirSim::isDarkTheme() ? QColor("#666") : QColor("#bbb"), dpr), QIcon::Disabled,
+                   QIcon::Off);
     return icon;
+}
+
+// set an icon made from svg, and remember the svg so refreshTheme() can redraw it
+void Toolbar::setSvgIcon(QToolButton *b, const char *svg, int size) {
+    b->setProperty("svgIcon", QVariant::fromValue((qulonglong) (quintptr) svg));
+    b->setProperty("svgIconSize", size);
+    b->setIcon(makeIcon(svg, size));
+}
+
+// the UI theme changed: redraw the icons in its colors and restyle
+void Toolbar::refreshTheme() {
+    applyStyle();
+    QList<QToolButton *> buttons = findChildren<QToolButton *>();
+    for (QFrame *p : palettes)
+        buttons += p->findChildren<QToolButton *>();
+    for (QToolButton *b : buttons) {
+        QVariant svg = b->property("svgIcon");
+        if (svg.isValid())
+            b->setIcon(makeIcon((const char *) (quintptr) svg.toULongLong(), b->property("svgIconSize").toInt()));
+        QVariant glyph = b->property("fontGlyph");
+        if (glyph.isValid())
+            b->setIcon(fontIcon(glyph.toInt(), 24, devicePixelRatioF()));
+    }
+}
+
+void Toolbar::applyStyle() {
+    setStyleSheet("QToolBar { background: palette(window); border: 1px solid palette(mid); padding: 2px; spacing: 3px; }"
+                  "QToolButton { border: none; padding: 1px; }"
+                  "QToolButton:checked { background: palette(midlight); }");
+    if (modeLabel)
+        modeLabel->setStyleSheet("QLabel { font-size: 16px; color: palette(window-text); padding-left: 8px;"
+                                 "  padding-right: 10px; }");
+    for (QFrame *p : palettes)
+        p->setStyleSheet("QFrame#palette { background: palette(base); border: 1px solid palette(mid); }"
+                         "QToolButton { border: none; padding: 0px; background: transparent; }");
 }
 
 namespace {
@@ -139,9 +179,6 @@ Toolbar::Toolbar(CirSim *a) : QToolBar(a), app(a) {
         if (!overButton && !openPalette->frameGeometry().contains(pos))
             closeAllPalettes();
     });
-    setStyleSheet("QToolBar { background: #f8f8f8; border: 1px solid #ccc; padding: 2px; spacing: 3px; }"
-                  "QToolButton { border: none; padding: 1px; }"
-                  "QToolButton:checked { background: #e6f7ff; }");
 
     undoButton = createFontButton(ICON_REPLY, LS("Undo"), [this] { app->undoManager->doUndo(); });
     redoButton = createFontButton(ICON_FORWARD, LS("Redo"), [this] { app->undoManager->doRedo(); });
@@ -175,7 +212,7 @@ Toolbar::Toolbar(CirSim *a) : QToolBar(a), app(a) {
 
     // the mode label
     modeLabel = new QLabel();
-    modeLabel->setStyleSheet("QLabel { font-size: 16px; color: #333; padding-left: 8px; padding-right: 10px; }");
+    applyStyle();
     addWidget(modeLabel);
 
     // the component search field, at the right end
@@ -186,7 +223,7 @@ Toolbar::Toolbar(CirSim *a) : QToolBar(a), app(a) {
 }
 
 void Toolbar::setEuroResistors(bool euro) {
-    resistorButton->setIcon(makeIcon(euro ? ToolbarIcons::euroResistorIcon : ToolbarIcons::resistorIcon, 24));
+    setSvgIcon(resistorButton, euro ? ToolbarIcons::euroResistorIcon : ToolbarIcons::resistorIcon, 24);
 }
 
 void Toolbar::enableUndoRedo(bool undo, bool redo) {
@@ -197,6 +234,7 @@ void Toolbar::enableUndoRedo(bool undo, bool redo) {
 QToolButton *Toolbar::createFontButton(int glyph, const QString &tooltip, std::function<void()> action) {
     QToolButton *b = new QToolButton();
     b->setIcon(fontIcon(glyph, 24, devicePixelRatioF()));
+    b->setProperty("fontGlyph", glyph);
     b->setToolTip(tooltip);
     b->setAutoRaise(true);
     if (action)
@@ -209,7 +247,7 @@ QToolButton *Toolbar::createFontButton(int glyph, const QString &tooltip, std::f
 
 QToolButton *Toolbar::createIconButtonForClass(const char *icon, const QString &cls) {
     QToolButton *b = new QToolButton();
-    b->setIcon(makeIcon(icon, 24));
+    setSvgIcon(b, icon, 24);
     b->setToolTip(app->classToLabelMap.value(cls, cls));
     b->setCheckable(true);
     b->setAutoRaise(true);
@@ -229,7 +267,7 @@ QToolButton *Toolbar::createButtonSet(const std::vector<std::pair<const char *, 
     QFrame *palette = new QFrame(this, Qt::ToolTip | Qt::FramelessWindowHint);
     palette->setAttribute(Qt::WA_ShowWithoutActivating);
     palette->setObjectName("palette");
-    palette->setStyleSheet("QFrame#palette { background: #ffffff; border: 1px solid #ccc; }"
+    palette->setStyleSheet("QFrame#palette { background: palette(base); border: 1px solid palette(mid); }"
                            "QToolButton { border: none; padding: 0px; background: transparent; }");
     QVBoxLayout *layout = new QVBoxLayout(palette);
     layout->setContentsMargins(5, 5, 5, 5);
@@ -240,7 +278,7 @@ QToolButton *Toolbar::createButtonSet(const std::vector<std::pair<const char *, 
         const char *icon = v.first;
         QString cls = v.second;
         QToolButton *vb = new QToolButton(palette);
-        vb->setIcon(makeIcon(icon, 40));
+        setSvgIcon(vb, icon, 40);
         vb->setIconSize(QSize(40, 40));
         vb->setAutoRaise(true);
         vb->setToolTip(app->classToLabelMap.value(cls, cls));
@@ -251,7 +289,7 @@ QToolButton *Toolbar::createButtonSet(const std::vector<std::pair<const char *, 
         // choosing a variant makes it this button's element, and switches to it
         auto selectVariant = [this, b, icon, cls] {
             highlightableButtons.remove(b->property("cls").toString());
-            b->setIcon(makeIcon(icon, 24));
+            setSvgIcon(b, icon, 24);
             b->setToolTip(app->classToLabelMap.value(cls, cls));
             b->setProperty("cls", cls);
             highlightableButtons[cls] = b;
@@ -295,7 +333,7 @@ bool Toolbar::eventFilter(QObject *obj, QEvent *e) {
         if (b->property("dragSource").toBool() && b->isEnabled()) {
             QString label = app->classToLabelMap.value(b->property("cls").toString());
             if (!label.isEmpty())
-                setModeLabel(label + LS(": Drag And Drop To Create"));
+                setModeLabel(QString::fromStdString(Locale::LSF("%1: Drag And Drop To Create", label.toStdString())));
         }
     } else if (e->type() == QEvent::Leave && b->property("dragSource").toBool()) {
         app->updateToolbar();

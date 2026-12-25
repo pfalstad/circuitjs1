@@ -32,8 +32,8 @@ static QString LS(const char *s) { return QString::fromStdString(Locale::LS(s));
 
 SubcircuitBar::SubcircuitBar(CirSim *a) : QWidget(a), app(a) {
     setAutoFillBackground(true);
-    setStyleSheet("SubcircuitBar { background: rgb(248,248,248); border-bottom: 1px solid #ccc; }"
-                  "QLabel { font-size: 14px; color: #333; padding-right: 10px; }");
+    setStyleSheet("SubcircuitBar { background: palette(window); border-bottom: 1px solid palette(mid); }"
+                  "QLabel { font-size: 14px; color: palette(window-text); padding-right: 10px; }");
     setAttribute(Qt::WA_StyledBackground);
     QHBoxLayout *h = new QHBoxLayout(this);
     h->setContentsMargins(8, 4, 8, 4);

@@ -140,9 +140,12 @@ button {
     cursor: pointer;
 }
 
-button:hover:not(:disabled) {
-    background: var(--hover);
-    border-color: var(--border-strong);
+/* (on a touch screen, a button would stay like this after a tap) */
+@media (hover: hover) {
+    button:hover:not(:disabled) {
+        background: var(--hover);
+        border-color: var(--border-strong);
+    }
 }
 
 button:disabled {
@@ -420,12 +423,24 @@ td.gwt-MenuItem.open > .menuDropdown {
     color: var(--accent);
 }
 
+/* Label and shortcut hint (see shortcutHtml() in Menus.ts): as wide as the item, so that the
+   hint can go all the way to the right */
+.menuItemRow {
+    display: flex;
+    align-items: center;
+    flex: 1;
+}
+
 /* Keyboard shortcut hint shown on the right side of an item */
 .shortcutHint {
     margin-left: auto;
     padding-left: 20px;
     color: var(--text-muted);
     font-size: 11px;
+}
+
+.shortcutHint:empty {
+    display: none;
 }
 
 /* Arrow indicating a submenu */
@@ -898,7 +913,8 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
     border: 1px solid var(--border);
     border-radius: 8px;
     box-shadow: var(--shadow);
-    overflow: hidden;
+    /* No overflow: hidden here -- it would clip the scope filter menu,
+       which drops below the header (invisible when the list is empty). */
     z-index: 10000;
 }
 
@@ -943,6 +959,8 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
 .command-palette-list {
     max-height: 360px;
     overflow-y: auto;
+    /* clips the selected row's background to the panel's rounded corners */
+    border-radius: 0 0 7px 7px;
 }
 
 .command-palette-section-label {

@@ -77,10 +77,10 @@ export class SubcircuitElm extends CompositeElm {
         }
     }
 
-    dumpXmlModel(doc: Document): void {
+    dumpModelXml(doc: Document): void {
         // dump models of all children first
         if (this.compElmList) {
-            for (const ce of this.compElmList) ce.dumpXmlModel(doc);
+            for (const ce of this.compElmList) ce.dumpModelXml(doc);
         }
         // model may be missing (e.g. wasn't available under its scope in this circuit); modelName
         // is still dumped by dumpXml() so the reference is preserved for a future retry
@@ -89,7 +89,7 @@ export class SubcircuitElm extends CompositeElm {
     }
 
     dumpXml(doc: Document, elem: Element): void {
-        this.dumpXmlModel(doc);
+        this.dumpModelXml(doc);
         super.dumpXml(doc, elem);
         CircuitXMLSerializer.dumpAttr(elem, "mo", this.modelName);
         if (this.highVoltage !== 0)
@@ -476,7 +476,8 @@ export class SubcircuitElm extends CompositeElm {
                 const xmlDes = new CircuitXMLDeserializer(CircuitElm.app);
                 xmlDes.readCircuitFromDoc(this.model.elmDoc);
             }
-            CirSim.editDialog.closeDialog();
+            // (already closed, if the circuit was loaded right away)
+            CirSim.editDialog?.closeDialog();
         }
     }
 

@@ -81,7 +81,7 @@ export class RelayElm extends CircuitElm {
     outline: Point[] = this.newPointArray(4);
     coilCurrent: number;
     switchCurrent: number[];
-    coilCurCount: number;
+    coilCurCount: number = 0;
     switchCurCount: number[];
 
     // fractional position, between 0 and 1 inclusive
@@ -183,7 +183,7 @@ export class RelayElm extends CircuitElm {
     getDumpType(): number { return 178; }
     getXmlDumpType(): string { return "rl"; }
 
-    dumpXmlModel(doc: Document): void {
+    dumpModelXml(doc: Document): void {
         if (!(this.model.builtIn || this.model.dumped))
             this.model.dumpXml(doc);
     }

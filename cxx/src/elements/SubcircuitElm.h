@@ -51,7 +51,7 @@ public:
     SubcircuitElm(int xx, int yy, const std::string &name);
     SubcircuitElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st);
 
-    void dumpXmlModel(XmlElement *doc) override;
+    void dumpModelXml(XmlElement *doc) override;
     void dumpXml(XmlElement *doc, XmlElement *elem) override;
     void undumpXml(CircuitXMLDeserializer &xml) override;
     void draw(Graphics &g) override;

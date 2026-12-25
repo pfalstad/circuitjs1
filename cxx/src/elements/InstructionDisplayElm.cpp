@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "../core/Locale.h"
 #include "InstructionDisplayElm.h"
 
 #include <cmath>
@@ -107,6 +108,8 @@ void InstructionDisplayElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitXMLSerializer::dumpAttr(elem, "bw", busWidth);
     if (threshold != 2.5)
         CircuitXMLSerializer::dumpAttr(elem, "th", threshold);
+    if (size != 14)
+        CircuitXMLSerializer::dumpAttr(elem, "si", size);
     if (!lookupText.empty())
         elem->text += lookupText;
 }
@@ -115,6 +118,7 @@ void InstructionDisplayElm::undumpXml(CircuitXMLDeserializer &xml) {
     CircuitElm::undumpXml(xml);
     busWidth = xml.parseIntAttr("bw", busWidth);
     threshold = xml.parseDoubleAttr("th", threshold);
+    size = xml.parseIntAttr("si", size);
     lookupText = "";
     std::optional<std::string> s = xml.parseContents();
     SimulationManager::console("lookupText: " + (s ? *s : std::string("null")));
@@ -148,14 +152,15 @@ std::string InstructionDisplayElm::getDisplayText() {
 void InstructionDisplayElm::draw(Graphics &g) {
     g.save();
     bool sel = needsHighlight();
-    const int fontSize = 14;
-    g.setFont(Font("SansSerif", sel ? Font::BOLD : 0, fontSize));
+    g.setFont(Font("SansSerif", sel ? Font::BOLD : 0, size));
     g.setColor(sel ? selectColor : lightGrayColor);
     std::string s = getDisplayText();
     interpPoint(point1, point2, lead1,
         1 - (std::floor(g.measureWidth(s)) / 2 + 8) / dn);
     setBbox(point1, lead1, 0);
     drawCenteredText(g, s, x2, y2, true);
+    // (as in TS, where drawCenteredText() doesn't know the font size)
+    adjustBbox(x2, y2 - size / 2., x2, y2 + size / 2.);
     setVoltageColor(g, nodes[0]->v);
     if (sel)
         g.setColor(selectColor);
@@ -186,6 +191,8 @@ std::optional<EditInfo> InstructionDisplayElm::getEditInfo(int n) {
         ei.textArea = TextArea{lookupText};
         return ei;
     }
+    if (n == 3)
+        return EditInfo("Size", size, 5, 100).setDimensionless();
     return std::nullopt;
 }
 
@@ -203,6 +210,12 @@ void InstructionDisplayElm::setEditValue(int n, EditInfo &ei) {
         lookupText = ei.textArea->value;
         parseEntries(&ei);
     }
+    if (n == 3) {
+        if (ei.value >= 1)
+            size = (int) ei.value;
+        else
+            ei.setError("must be positive");
+    }
 }
 
 void InstructionDisplayElm::parseEntries(EditInfo *ei) {
@@ -217,7 +230,7 @@ void InstructionDisplayElm::parseEntries(EditInfo *ei) {
             size_t eq = line.find('=');
             if (eq == std::string::npos) {
                 if (ei)
-                    ei->setError("missing =: " + line);
+                    ei->setError(Locale::LSF("missing =: %1", line));
             } else {
                 std::string key = jsTrim(line.substr(0, eq));
                 std::string val = line.substr(eq + 1);

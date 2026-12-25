@@ -39,6 +39,7 @@ using namespace ScopeConstants;
 int Scope::lastManDivisions = 8;
 double Scope::cursorTime = -1;
 double Scope::dragStartTime = -1;
+Scope *Scope::dragStartScope = nullptr;
 int Scope::cursorUnits = 0;
 Scope *Scope::cursorScope = nullptr;
 Scope *Scope::draggingPlotYScope = nullptr;
@@ -56,6 +57,8 @@ Scope::Scope(SimApp *app_, SimulationManager *sim_)
 Scope::~Scope() {
     if (cursorScope == this)
         cursorScope = nullptr;
+    if (dragStartScope == this)
+        dragStartScope = nullptr;
     if (draggingPlotYScope == this)
         draggingPlotYScope = nullptr;
 }
@@ -395,7 +398,12 @@ void Scope::combine(Scope &s) {
     setPlotsTo(order, &s.plots);
     s.plots.clear();
     s.visiblePlots.clear();
+    // hidden plots were just dropped, so this only affects the ones that were showing
+    showV = showV || s.showV;
+    showI = showI || s.showI;
     calcVisiblePlots();
+    // the other scope's plots may have had a different width or speed
+    resetGraph();
 }
 
 int Scope::separate(std::vector<std::unique_ptr<Scope>> &arr, int pos) {
@@ -984,6 +992,7 @@ void Scope::mousePressed(double mouseX, double mouseY) {
     if (plot2d.enabled || fftPlot.enabled || visiblePlots.empty())
         return;
     dragStartTime = mouseXToTime(mouseX);
+    dragStartScope = this;
 }
 
 void Scope::checkForSelection(double mouseX, double mouseY) {
@@ -1071,7 +1080,7 @@ void Scope::drawCursor(Graphics &g) {
         return;
 
     // draw drag-start cursor and delta readout
-    if (dragStartTime >= 0 && cursorScope == this && plot != nullptr && !plot2d.enabled && !fftPlot.enabled) {
+    if (dragStartTime >= 0 && dragStartScope == this && cursorScope == this && plot != nullptr && !plot2d.enabled && !fftPlot.enabled) {
         int dragX = timeToX(dragStartTime);
         if (dragX >= rect.x && dragX < rect.x + rect.width) {
             g.setColor(CircuitElm::lightGrayColor);
@@ -1220,9 +1229,10 @@ void Scope::dragPlotY(double mouseY) {
         return;
     int maxy = std::max(1, (int) std::trunc((rect.height - 1) / 2));
     double ddy = mouseY - dragPlotYMouseStart;
-    int newPos = dragPlotYInitialPosition - (int) jsmath::round(ddy * V_POSITION_STEPS / (2.0 * maxy));
-    newPos = std::max(-V_POSITION_STEPS, std::min(V_POSITION_STEPS, newPos));
-    visiblePlots[selectedPlot]->manVPosition = newPos;
+    // not limited to the range of the position slider in the properties dialog, so signals
+    // with a large DC offset can be brought on screen
+    visiblePlots[selectedPlot]->manVPosition =
+        dragPlotYInitialPosition - (int) jsmath::round(ddy * V_POSITION_STEPS / (2.0 * maxy));
 }
 
 void Scope::endDragPlotY() {

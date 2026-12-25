@@ -110,11 +110,16 @@ void SimApp::resetAction() {
     repaint();
 }
 
-std::string SimApp::dumpCircuit(bool saveState) {
+std::string SimApp::dumpCircuit() {
     ModelRegistryBase::clearAllDumpedFlags();
     CircuitXMLSerializer xml(this, SimulationManager::theSim);
-    xml.saveState = saveState;
     return xml.dumpCircuit();
+}
+
+std::string SimApp::dumpCircuitForCompare() {
+    ModelRegistryBase::clearAllDumpedFlags();
+    CircuitXMLSerializer xml(this, SimulationManager::theSim);
+    return xml.dumpCircuit(true);
 }
 
 void SimApp::onTimeStep() {

@@ -35,8 +35,8 @@
 WheelPopup::WheelPopup(CirSim *sim) : QFrame(nullptr, Qt::Popup | Qt::FramelessWindowHint), sim(sim) {
     setAttribute(Qt::WA_DeleteOnClose);
     setObjectName("wheelPopup");
-    setStyleSheet("QFrame#wheelPopup { background: #f8f8f8; border: 1px solid #bbb; }"
-                  "QLabel { color: black; font-size: 13px; }");
+    setStyleSheet("QFrame#wheelPopup { background: palette(window); border: 1px solid palette(mid); }"
+                  "QLabel { color: palette(window-text); font-size: 13px; }");
     setMouseTracking(true);
     layout = new QVBoxLayout(this);
     layout->setContentsMargins(8, 4, 8, 4);

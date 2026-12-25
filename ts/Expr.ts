@@ -19,6 +19,7 @@
 
 import { SimulationManager } from "./SimulationManager";
 import { parseFloatStrict } from "./NumberParse";
+import { Locale } from "./Locale";
 
 // a quantity an expression refers to by name: v(name) for the voltage of a labeled node
 // or across a voltmeter, i(name) for the current through an ammeter.  the parser records
@@ -367,7 +368,7 @@ export class ExprParser {
 
     private skipOrError(s: string): void {
         if (!this.skip(s))
-            this.setError("expected " + s + ", got " + this.token);
+            this.setError(Locale.LSF("expected %1, got %2", s, this.token));
     }
 
     parseExpression(): Expr {
@@ -375,7 +376,7 @@ export class ExprParser {
             return new Expr(Expr.E_VAL, 0);
         const e = this.parse();
         if (this.token.length > 0)
-            this.setError("unexpected token: " + this.token);
+            this.setError(Locale.LSF("unexpected token: %1", this.token));
         return e;
     }
 
@@ -504,7 +505,7 @@ export class ExprParser {
         }
         this.skipOrError(")");
         if (args < minArgs || args > maxArgs)
-            this.setError("bad number of function args: " + args);
+            this.setError(Locale.LSF("bad number of function args: %1", args));
         return e;
     }
 
@@ -522,7 +523,7 @@ export class ExprParser {
     private parseNodeRefFunc(current: boolean, deriv: boolean = false): Expr {
         const fn = (deriv ? "d" : "") + (current ? "i" : "v") + (deriv ? "dt" : "");
         if (this.token !== "(") {
-            this.setError("expected ( after " + fn + ", got " + this.token);
+            this.setError(Locale.LSF("expected ( after %1, got %2", fn, this.token));
             return new Expr(Expr.E_VAL, 0);
         }
         let e = this.makeNodeRef(this.scanNodeName(), current, deriv);
@@ -530,14 +531,14 @@ export class ExprParser {
             this.pos++;
             const e2 = this.makeNodeRef(this.scanNodeName(), current, deriv);
             if (current)
-                this.setError(fn + "() takes one name");
+                this.setError(Locale.LSF("%1() takes one name", fn));
             else
                 e = new Expr(e, e2, Expr.E_SUB);
         }
         if (this.pos < this.tlen && this.origText.charAt(this.pos) === ')')
             this.pos++;
         else
-            this.setError("expected ) in " + fn + "()");
+            this.setError(Locale.LSF("expected ) in %1()", fn));
         this.getToken();
         return e;
     }
@@ -569,7 +570,7 @@ export class ExprParser {
             s = this.origText.substring(start, this.pos).trim();
         }
         if (s.length === 0)
-            this.setError("missing name in a v()/i() reference");
+            this.setError(Locale.LS("missing name in a v()/i() reference"));
         return s;
     }
 
@@ -672,9 +673,9 @@ export class ExprParser {
             return new Expr(Expr.E_VAL, v);
         } catch (_e) {
             if (this.token.length === 0)
-                this.setError("unexpected end of input");
+                this.setError(Locale.LS("unexpected end of input"));
             else
-                this.setError("unrecognized token: " + this.token);
+                this.setError(Locale.LSF("unrecognized token: %1", this.token));
             return new Expr(Expr.E_VAL, 0);
         }
     }

@@ -76,7 +76,10 @@ export class Scrollbar {
         // Once a drag starts, follow the mouse over the whole window (not just the canvas),
         // until the button is released. The listeners are on window in the capture phase
         // and stop propagation, so the circuit canvas doesn't see the moves or the release.
-        const xOf = (e: MouseEvent) => e.clientX - can.getBoundingClientRect().left;
+        // Positions are relative to the press: offsetX is rounded and clientX is truncated, so
+        // clientX - left could be a pixel less than offsetX, and move the slider on release.
+        let pressX = 0, pressClientX = 0;
+        const xOf = (e: MouseEvent) => pressX + e.clientX - pressClientX;
         const onDragMove = (e: MouseEvent) => {
             e.preventDefault();
             e.stopPropagation();
@@ -117,6 +120,8 @@ export class Scrollbar {
 
         can.addEventListener('mousedown', (e) => {
             e.preventDefault();
+            pressX = e.offsetX;
+            pressClientX = e.clientX;
             this.pressedButton = this.buttonAt(e.offsetX);
             this.doMouseDown(e.offsetX, true);
             if (this.dragging) {

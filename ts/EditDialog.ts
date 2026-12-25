@@ -24,6 +24,7 @@ import { CircuitElm } from "./CircuitElm";
 import { VoltageElm } from "./VoltageElm";
 import type { Editable } from "./Editable";
 import { EditInfo } from "./EditInfo";
+import type { Rectangle } from "./Rectangle";
 import { Locale } from "./Locale";
 import { parseFloatStrict } from "./NumberParse";
 
@@ -483,8 +484,10 @@ export class EditDialog extends Dialog {
             if (ei.error === null)
                 this.elm.setEditValue(i, ei);
             if (ei.error !== null) {
-                const field = ei.errorFieldName ?? ei.name;
-                const msg   = (field && field.length > 0) ? field + ": " + ei.error : ei.error;
+                // setError() takes untranslated text (or text already run through LSF())
+                const field = Locale.LS(ei.errorFieldName ?? ei.name);
+                const err   = Locale.LS(ei.error);
+                const msg   = (field && field.length > 0) ? field + ": " + err : err;
                 this.errorLabel.textContent = msg;
                 this.errorLabel.style.display = "";
                 return false;
@@ -564,6 +567,9 @@ export class EditDialog extends Dialog {
     show(topOffset: number = 70): void {
         if (!(this.elm instanceof CircuitElm)) {
             super.show();
+            const anchor = this.elm.getEditAnchor?.();
+            if (anchor)
+                this.positionAbove(anchor);
             this.focusFirstInput();
             return;
         }
@@ -586,6 +592,20 @@ export class EditDialog extends Dialog {
             this.firstInput.focus();
             this.firstInput.select();
         }
+    }
+
+    // place the dialog just above a part of the canvas, centered on it but kept on the canvas
+    private positionAbove(r: Rectangle): void {
+        const cr = this.cframe.ui.cv.getBoundingClientRect();
+        const w = this.dialogEl.offsetWidth;
+        const h = this.dialogEl.offsetHeight;
+        const margin = 8;
+        const x = Math.min(cr.left + r.x + (r.width - w) / 2, cr.right - w - margin);
+        const y = cr.top + r.y - h - margin;
+        this.dialogEl.style.position = "fixed";
+        this.dialogEl.style.margin = "0";
+        this.dialogEl.style.left = Math.max(x, margin) + "px";
+        this.dialogEl.style.top = Math.max(y, margin) + "px";
     }
 
     // place the dialog beside the element being edited (right side preferred, else left),

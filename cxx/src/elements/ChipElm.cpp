@@ -217,7 +217,7 @@ void ChipElm::drawChip(Graphics &g) {
         int fsx = flippedSizeX;
         if (!rowLimited && fsx > 2)
             availSpace = cspc * 2.5 + cspc * (fsx - 3);
-        std::string text = p.busWidth > 1 ? p.text + "/" + std::to_string(p.busWidth) : p.text;
+        std::string text = getPinLabel(i);
         while (true) {
             double sw = g.measureWidth(text);
             if (sw > availSpace) {
@@ -316,7 +316,8 @@ void ChipElm::updateModels() {
 
 void ChipElm::setPoints() {
     applyPinLayout();
-    if (x2 - x > sizeX * cspc2 && isCreating())
+    // (sizeX is 0 for a compact bus splitter)
+    if (x2 - x > std::max(sizeX, 1) * cspc2 && isCreating())
         setSize(2);
     int x0 = x + cspc2;
     int y0 = y;
@@ -454,10 +455,24 @@ void ChipElm::startIteration() {
     // CounterElm reading an inverted reset pin as asserted and zeroing its
     // count). The java version has no such guard and always calls execute()
     // immediately, so chip state doesn't get preserved.
-    if (justLoaded)
-        justLoaded = false;
-    else
+    if (!skipAfterLoad())
         execute();
+}
+
+// true if this is the first iteration after a load, when the inputs aren't known yet.
+// in the next one, the clock's level is taken as it is, so that a clock that's already
+// high isn't seen as a rising edge, which would change the state we just loaded
+bool ChipElm::skipAfterLoad() {
+    if (justLoaded) {
+        justLoaded = false;
+        clockUnknown = true;
+        return true;
+    }
+    if (clockUnknown) {
+        clockUnknown = false;
+        loadClock();
+    }
+    return false;
 }
 
 void ChipElm::doStep() {
@@ -474,7 +489,7 @@ void ChipElm::reset() {
         pins[i].curcount = 0;
     }
     lastClock = false;
-    justLoaded = false;
+    justLoaded = clockUnknown = false;
 }
 
 void ChipElm::dumpXml(XmlElement *doc, XmlElement *elem) {

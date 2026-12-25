@@ -209,8 +209,8 @@ export class TriodeElm extends CircuitElm {
         } else {
             ids = Math.pow(ival, 1.5) / this.kg1;
             const q = 1.5 * Math.sqrt(ival) / this.kg1;
-            Gds = q;
-            gm = q / this.mu;
+            gm = q;               // dI/dVgk
+            Gds = q / this.mu;    // dI/dVpk
         }
         this.currentp = ids;
         this.currentc = ids + this.currentg;

@@ -178,7 +178,7 @@ export class FuseElm extends CircuitElm {
         arr[3] = "R = " + CircuitElm.getUnitText(this.resistance, Locale.ohmString);
         arr[4] = "I2t = " + this.i2t;
         if (!this.blown)
-            arr[5] = Math.trunc(this.heat * 100 / this.i2t) + "% " + Locale.LS("melted");
+            arr[5] = Locale.LSF("%1% melted", Math.trunc(this.heat * 100 / this.i2t));
     }
 
     getEditInfo(n: number): EditInfo | null {

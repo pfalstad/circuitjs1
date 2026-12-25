@@ -22,6 +22,7 @@ import { SimulationManager } from "./SimulationManager";
 import { ElementFactory } from "./ElementFactory";
 import { Menus, closeMenusAndOverlays } from "./Menus";
 import { MouseManager } from "./MouseManager";
+import { SpeedMeter } from "./SpeedMeter";
 import { ScopeManager } from "./ScopeManager";
 import { Scope } from "./Scope";
 import { CircuitElm } from "./CircuitElm";
@@ -96,7 +97,7 @@ export class LoadFile {
             await app.loader.readCircuit(text);
             return;
         }
-        app.undoManager?.pushUndo();
+        app.undoManager?.pushUndo(true);
         app.resetEditingContext();
         await app.loader.readCircuit(text);
         app.setCircuitTitle(name);
@@ -269,10 +270,13 @@ export class UIManager {
     steps: number = 0;
     framerate: number = 0;
     steprate: number = 0;
+    speedMeter = new SpeedMeter();
     needsRepaint: boolean = false;
     hideInfoBox: boolean = false;
     // don't draw the lock icon when editing is disabled (hideLock=true in the URL)
     hideLock: boolean = false;
+    // where the time step is shown in the info box (in canvas coordinates), or null if it isn't
+    timeStepRect: Rectangle | null = null;
     hideMenu: boolean = false;
     lastCursorStyle: string | null = null;
 
@@ -982,6 +986,9 @@ export class UIManager {
             this.lastTime = 0;
         }
 
+        this.speedMeter.update(this.app.simRunning, sysTime, this.app.sim.t,
+            this.app.getIterCount() + " " + this.app.sim.maxTimeStep);
+
         if (sysTime - this.secTime >= 1000) {
             this.framerate = this.frames;
             this.steprate = this.steps;
@@ -1137,6 +1144,7 @@ export class UIManager {
 
         perfmon.startContext("drawBottomArea()");
         this.drawBottomArea(g);
+        this.mouse.scopeDragger.draw(g);
         perfmon.stopContext();
 
         g.setColor(Color.white);
@@ -1209,6 +1217,9 @@ export class UIManager {
         // don't treat that as hovering over a plot
         if (this.mouse.tempMouseMode === MouseManager.MODE_DRAG_SPLITTER)
             return;
+        // same when moving a scope over the others
+        if (this.mouse.scopeDragger.isActive())
+            return;
         const ct = this.app.stopMessage != null ? 0 : this.app.scopeManager.scopeCount;
         for (let i = 0; i !== ct; i++)
             this.app.scopeManager.scopes[i].selectScope(this.mouse.mouseCursorX, this.mouse.mouseCursorY);
@@ -1217,7 +1228,16 @@ export class UIManager {
                 this.app.scopeElmArr[i].selectScope(this.mouse.mouseCursorX, this.mouse.mouseCursorY);
     }
 
+    // width to leave free next to the docked scopes, for the info box
+    scopeInfoWidth(): number { return CirSim.infoWidth; }
+
+    // is this point on the time step in the info box, which can be clicked to change it?
+    isOverTimeStep(x: number, y: number): boolean {
+        return this.timeStepRect != null && !this.isReadOnly() && this.timeStepRect.contains(x, y);
+    }
+
     drawBottomArea(g: Graphics): void {
+        this.timeStepRect = null;
         let leftX = 0;
         let h = 0;
         if (this.app.stopMessage == null && this.app.scopeManager.scopeCount === 0) {
@@ -1250,6 +1270,7 @@ export class UIManager {
             g.drawString(this.app.stopMessage, 10, this.canvasHeight - 10);
         } else if (!this.hideInfoBox) {
             const info: (string | null)[] = new Array(10).fill(null);
+            let timeStepLine = -1;
             if (this.mouse.getMouseElm() != null) {
                 if (this.mouse.mousePost === -1) {
                     this.mouse.getMouseElm().getInfo(info);
@@ -1275,13 +1296,12 @@ export class UIManager {
                 }
             } else {
                 info[0] = "t = " + CircuitElm.getTimeText(this.app.sim.t);
-                // nominal steprate assumes we're running at full speed; if the actual
-                // measured steprate falls well short of that (e.g. we're limited by
-                // minFrameRate), the "Nx" multiplier below would be misleading, so hide it
-                const nominalSteprate = 160 * this.app.getIterCount();
-                const timerate = nominalSteprate * this.app.sim.timeStep;
-                if (timerate >= 0.1 && this.steprate >= nominalSteprate * 0.9)
-                    info[0] += " (" + CircuitElm.showFormat.format(timerate) + "x)";
+                // show the measured speed compared to real time, if it's not much slower
+                // (two digits, since it varies a little from one update to the next)
+                const speed = this.speedMeter.speed;
+                if (speed >= 0.1)
+                    info[0] += " (" + CircuitElm.showFormat.format(Number(speed.toPrecision(2))) + "x)";
+                timeStepLine = 1;
                 info[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(this.app.sim.timeStep);
             }
             if (this.app.hintType !== -1) {
@@ -1313,6 +1333,9 @@ export class UIManager {
             const ybase = this.app.circuitArea.height - h;
             for (i = 0; info[i] != null; i++)
                 g.drawString(info[i]!, x, ybase + 15 * (i + 1));
+            if (timeStepLine >= 0)
+                this.timeStepRect = new Rectangle(x, ybase + 15 * timeStepLine + 3,
+                    Math.ceil(g.measureWidth(info[timeStepLine]!)), 15);
         }
     }
 
@@ -1379,13 +1402,14 @@ export class UIManager {
             content.style.top  = clampedY + 'px';
         }
 
-        // Clamping above places the panel by its top edge only, but opening a submenu inside
-        // it makes it grow again -- and on a short touch viewport that growth ran past the
-        // bottom edge, leaving the last entries cut off. Cap the height to the room below the
-        // (possibly clamped) top and let the panel scroll instead. 6px: leave room for the
-        // panel's own border/padding, which max-height does not cover.
+        // In the touch layout, submenus expand inside the panel, so it grows after being placed
+        // above, and on a short viewport that ran past the bottom edge. Cap the height to the room
+        // below the (possibly clamped) top and let the panel scroll instead. 6px: leave room for
+        // the panel's own border/padding, which max-height does not cover.
+        // Elsewhere submenus open beside the panel, and scrolling would clip them, so only do
+        // it if the panel is taller than the window.
         const room = window.innerHeight - clampedY - 6;
-        if (h > room) {
+        if (h > (UIManager.isDrawerLayout() ? room : window.innerHeight)) {
             content.style.maxHeight = Math.max(60, room) + 'px';
             content.style.overflowY = 'auto';
         }
@@ -1692,6 +1716,11 @@ export class UIManager {
         if (this.mouse.isToolbarDragPending() && code === KEY_ESCAPE)
             this.mouse.cancelToolbarDrag();
 
+        if (code === KEY_ESCAPE && this.mouse.cancelScopeDrag()) {
+            e.preventDefault();
+            return;
+        }
+
         // Handle Shift key for net highlighting (works regardless of dialog state)
         if (code === 16) {
             if (!e.repeat) {
@@ -1945,7 +1974,7 @@ export class UIManager {
                         const se = ce as SwitchElm;
                         if (se.keyShortcut != null && se.keyShortcut === keyStr) {
                             se.toggle();
-                            if (!se.isLogicInputElm())
+                            if (se.toggleNeedsAnalyze())
                                 this.app.needAnalyze();
                             toggled = true;
                             this.app.jsInterface?.callSwitchHook(se);
@@ -2228,6 +2257,7 @@ export class UIManager {
     }
 
     saveShortcuts(): void {
+        this.menus.showCommandShortcuts();
         try {
             let str = "1";
             for (const [key, sh] of this.app.shortcuts)
@@ -2268,6 +2298,7 @@ export class UIManager {
                     }
                 }
             }
+            this.menus.showCommandShortcuts();
         } catch (e) {}
     }
 

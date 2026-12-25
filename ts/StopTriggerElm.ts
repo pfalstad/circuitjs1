@@ -34,6 +34,13 @@ import { TIMESCALE } from "./digital/constants";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
 
 export class StopTriggerElm extends CircuitElm {
+    // trigger types (index in the Trigger Type menu; saved in the circuit)
+    static readonly TYPE_GE = 0;
+    static readonly TYPE_LE = 1;
+    // ignores the voltage: stops when the delay has passed since the start, and again each
+    // time it passes after the circuit is restarted
+    static readonly TYPE_ALWAYS = 2;
+
     triggerVoltage: number = 1;
     triggered: boolean = false;
     stopped: boolean = false;
@@ -63,6 +70,9 @@ export class StopTriggerElm extends CircuitElm {
     // countdown display - null when not currently counting down. Ticks, not seconds, since it's
     // compared against getCurrentDigitalGraph()'s own live globalTime.
     private stopAtTick: number | null = null;
+    // TYPE_ALWAYS: when the current countdown started, as an absolute tick (see SimulationManager.
+    // digitalTickEpoch), so it carries on across the graph rebuild that every circuit edit does.
+    private alwaysStartTick: number = 0;
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -115,7 +125,7 @@ export class StopTriggerElm extends CircuitElm {
 
     draw(g: Graphics): void {
         g.save();
-        const selected = this.needsHighlight() || this.stopped;
+        const selected = this.needsHighlight() || this.isShownStopped();
         g.setFont(new Font("SansSerif", selected ? Font.BOLD : 0, 14));
         g.setColor(selected ? CircuitElm.selectColor : CircuitElm.whiteColor);
         this.setBbox(this.point1, this.lead1!, 0);
@@ -162,6 +172,8 @@ export class StopTriggerElm extends CircuitElm {
      *    countdown just elapsed", whichever way the bit happens to be moving that time - no
      *    separate reset step is needed to keep future cycles firing on a clean edge. */
     digitalSynthesis(): DigitalSynthesis {
+        if (this.type === StopTriggerElm.TYPE_ALWAYS)
+            return this.alwaysSynthesis();
         const IN = 1;
         const FIRE = i1;
 
@@ -169,8 +181,8 @@ export class StopTriggerElm extends CircuitElm {
             if (mask !== 0) chip.inputs ^= mask;
             const high = (chip.inputs & 1) !== 0;
             const v = high ? this.highVoltage : 0;
-            const condition = (this.type === 0 && v >= this.triggerVoltage) ||
-                (this.type === 1 && v <= this.triggerVoltage);
+            const condition = (this.type === StopTriggerElm.TYPE_GE && v >= this.triggerVoltage) ||
+                (this.type === StopTriggerElm.TYPE_LE && v <= this.triggerVoltage);
             if (!condition)
                 this.armed = true;
             // ignore the condition until armed, i.e. only a false->true transition starts it
@@ -215,39 +227,105 @@ export class StopTriggerElm extends CircuitElm {
         };
     }
 
+    /** TYPE_ALWAYS: stop every `delay` seconds, whatever the input does. There are two timer cells,
+     * and each one's firing starts the other: the engine clears a chip's pendingEvent once it has
+     * delivered its output change, so a cell can't schedule itself from there. */
+    private alwaysSynthesis(): DigitalSynthesis {
+        const FIRE = [i1, i1 + 1];
+        const timers: Chip[] = [];
+        // (at least a tick, or it would stop again without getting anywhere)
+        const delayTicks = () => Math.max(1, Math.round(this.delay / TIMESCALE));
+        const epoch = () => CircuitElm.sim.digitalTickEpoch ?? 0;
+        const start = (chip: Chip, ticks: number): void => {
+            chip.pendingEvent = chip.circuit.queuePush(chip, ticks);
+            this.stopAtTick = chip.circuit.globalTime + ticks;
+        };
+
+        const timer = (n: number) => (chip: Chip, _mask: number): void => {
+            if (timers[n]) return;
+            timers[n] = chip;
+            if (n !== 0) return;
+            const now = epoch() + chip.circuit.globalTime;
+            if (!this.triggered) {
+                this.triggered = true;
+                this.alwaysStartTick = now;
+            }
+            start(chip, Math.max(1, this.alwaysStartTick + delayTicks() - now));
+        };
+
+        const stop = (chip: Chip, mask: number): void => {
+            if (mask === 0) return; // the synthetic call Chip.initialize() makes at build time
+            chip.inputs ^= mask;
+            this.stopped = true;
+            this.alwaysStartTick = epoch() + chip.circuit.globalTime;
+            start(timers[(mask & 1) ? 1 : 0], delayTicks());
+            CircuitElm.app.setSimRunning(false);
+            chip.circuit.requestHalt(); // see digitalSynthesis()'s own stop cell
+        };
+
+        return {
+            desc: [
+                customChipStart(timer(0)).outputPin(FIRE[0]),
+                customChipStart(timer(1)).outputPin(FIRE[1]),
+                customChipStart(stop).inputPins(FIRE[0], FIRE[1]),
+            ],
+            pinMap: new Map(),
+        };
+    }
+
+    // with TYPE_ALWAYS, the next countdown starts as soon as it stops, so it's only shown as
+    // stopped until the simulation is started again
+    private isShownStopped(): boolean {
+        return this.stopped && !(this.type === StopTriggerElm.TYPE_ALWAYS && CircuitElm.app.simRunning);
+    }
+
     getVoltageDiff(): number { return this.nodes[0].v; }
 
     getInfo(arr: string[]): void {
         arr[0] = "stop trigger";
         arr[1] = "V = " + CircuitElm.getVoltageText(this.nodes[0].v);
-        arr[2] = "Vtrigger = " + CircuitElm.getVoltageText(this.triggerVoltage);
-        if (this.triggered && this.stopAtTick !== null) {
+        const always = this.type === StopTriggerElm.TYPE_ALWAYS;
+        arr[2] = always ? "delay = " + CircuitElm.getUnitText(this.delay, "s") :
+            "Vtrigger = " + CircuitElm.getVoltageText(this.triggerVoltage);
+        if (this.triggered && this.stopAtTick !== null && !this.isShownStopped()) {
             const now = getCurrentDigitalGraph()?.circuit.globalTime ?? this.stopAtTick;
             const remaining = Number(this.stopAtTick - now) * TIMESCALE;
             arr[3] = "stopping in " + CircuitElm.getUnitText(Math.max(0, remaining), "s");
-        } else if (this.stopped)
+        } else if (this.isShownStopped())
             arr[3] = "stopped";
         else
             arr[3] = "waiting";
-        if (!this.stopped && this.count > 1)
+        if (!always && !this.stopped && this.count > 1)
             arr[3] += " (" + Math.min(this.triggerCount, this.count) + "/" + this.count + ")";
     }
 
     getEditInfo(n: number): EditInfo | null {
-        if (n === 0) return new EditInfo("Voltage", this.triggerVoltage).setUnitStep();
+        // the voltage, duration and count don't matter if it always triggers
+        const always = this.type === StopTriggerElm.TYPE_ALWAYS;
+        if (n === 0) {
+            const ei = new EditInfo("Voltage", this.triggerVoltage).setUnitStep();
+            ei.disabled = always;
+            return ei;
+        }
         if (n === 1) {
             const ei = new EditInfo("Trigger Type", this.type, -1, -1);
             ei.choice = new Choice();
             ei.choice.add(">=");
             ei.choice.add("<=");
+            ei.choice.add(Locale.LS("always"));
             ei.choice.select(this.type);
             return ei;
         }
         if (n === 2) return new EditInfo("Delay (s)", this.delay);
         // Not yet enforced by digitalSynthesis() - see the requiredDuration field comment.
-        if (n === 3) return new EditInfo("Required Duration (s)", this.requiredDuration);
+        if (n === 3) {
+            const ei = new EditInfo("Required Duration (s)", this.requiredDuration);
+            ei.disabled = always;
+            return ei;
+        }
         if (n === 4) {
             const ei = new EditInfo("Required Count", this.count, -1, -1);
+            ei.disabled = always;
             return ei.setDimensionless().setPositive();
         }
         return null;
@@ -255,7 +333,14 @@ export class StopTriggerElm extends CircuitElm {
 
     setEditValue(n: number, ei: EditInfo): void {
         if (n === 0) this.triggerVoltage = ei.value;
-        if (n === 1) this.type = ei.choice!.getSelectedIndex();
+        if (n === 1) {
+            const type = ei.choice!.getSelectedIndex();
+            if (type !== this.type) {
+                this.type = type;
+                this.reset();   // don't let the old type's trigger stop it
+                ei.newDialog = true;    // different fields are enabled
+            }
+        }
         if (n === 2) this.delay = ei.value;
         if (n === 3) {
             this.requiredDuration = ei.value;

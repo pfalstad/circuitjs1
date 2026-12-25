@@ -15,6 +15,7 @@ import { CircuitXMLDeserializer } from "../CircuitXMLDeserializer";
 import { makeHeadlessApp } from "./headlessApp";
 import { registerElements, registerLastElements } from "../registerElements";
 import { ElementFactory } from "../ElementFactory";
+import { syncDigitalToNodesNew } from "../digital/DigitalGraphBuilder";
 
 // just enough of the app for the simulator to run, with every element class loaded
 export async function makeApp(): Promise<any> {
@@ -146,7 +147,18 @@ export function startSimulator(app: any, timeStep: number): void {
 export function runSimulator(app: any, stop: number, samples: number, read: () => number[]): number[][] {
     const sim = app.sim;
     const rows: number[][] = [];
-    app.onTimeStep = () => {
+    if (sim.digitalGraph) {
+        // the digital engine only calls onTimeStep once a frame, so stop it at each sample time
+        const start = sim.timeStepCount;
+        const next = () => { sim.stopTick = start + Math.max(1, Math.round((rows.length + 0.5) * stop / samples / sim.maxTimeStep)); };
+        sim.onStopTick = () => {
+            syncDigitalToNodesNew(sim.elmArr, sim.digitalGraph);
+            rows.push([sim.t, ...read()]);
+            if (rows.length < samples)
+                next();
+        };
+        next();
+    } else app.onTimeStep = () => {
         while (rows.length < samples && sim.t >= (rows.length + 0.5) * stop / samples - 1e-12)
             rows.push([sim.t, ...read()]);
     };

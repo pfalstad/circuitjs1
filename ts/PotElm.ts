@@ -177,6 +177,7 @@ export class PotElm extends CircuitElm {
                         ce.setPoints();
                 }
             }
+            CircuitElm.app.repaint();
         });
         CircuitElm.app.addWidgetToVerticalPanel(this.slider.element);
         this.sliderOwner = true;

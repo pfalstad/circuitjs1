@@ -21,6 +21,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 #include <unordered_map>
 
 // Simplified from util/Locale.java.  The app loads the string catalog (see
@@ -32,6 +33,17 @@ inline const std::string muString = "μ";
 extern std::unordered_map<std::string, std::string> localizationMap;
 
 std::string LS(const std::string &s);
+
+// Translate a template, then fill in its %1, %2, ... placeholders from args, so a
+// translation can put them wherever its grammar needs them, e.g.
+//   LSF("must have at least %1 digits on left side (line %2)", n, line)
+std::string LSFv(const std::string &s, const std::vector<std::string> &args);
+inline std::string lsfArg(const std::string &s) { return s; }
+inline std::string lsfArg(const char *s) { return s; }
+template <typename T> std::string lsfArg(T n) { return std::to_string(n); }
+template <typename... A> std::string LSF(const std::string &s, const A &...args) {
+    return LSFv(s, {lsfArg(args)...});
+}
 
 // Ported from circuitjs1.java: circuitjs1.convertUnicodeEscapes()
 std::string convertUnicodeEscapes(const std::string &input);

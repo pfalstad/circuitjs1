@@ -307,8 +307,9 @@ std::vector<TypedModel> usersToMove(const std::vector<TypedModel> &models, Model
 bool confirmMoveUsers(SimApp *app, const std::vector<TypedModel> &users, ModelScope scope) {
     if (users.empty())
         return true;
-    return app->confirm(Locale::LS("Models that use this will also be made ") + Locale::LS(modelScopeName(scope)) +
-                        ": " + joinNames(users) + ". " + Locale::LS("Continue?"));
+    return app->confirm(Locale::LSF("Models that use this will also be made %1: %2.", Locale::LS(modelScopeName(scope)),
+                                    joinNames(users)) +
+                        " " + Locale::LS("Continue?"));
 }
 
 bool confirmReplace(SimApp *app, const std::vector<TypedModel> &models, ModelScope scope) {

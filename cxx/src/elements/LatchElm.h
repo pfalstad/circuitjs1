@@ -59,6 +59,7 @@ public:
     void restoreOutputValues();
     void undumpXml(CircuitXMLDeserializer &xml) override;
     void reset() override;
+    void loadClock() override { lastLoad = pins[loadPin].value; }
     void execute() override;
     void doLoad();
     void startIteration() override;

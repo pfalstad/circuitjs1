@@ -187,6 +187,11 @@ function inert(): any {
 (globalThis as any).document = new Proxy({ implementation: new DOMImplementation() } as any,
     { get: (t, p) => (p in t) ? t[p] : inert() });
 (globalThis as any).window = globalThis;
+// (LinkElm listens for history navigation when it loads)
+if (!(globalThis as any).addEventListener) (globalThis as any).addEventListener = () => {};
+// (Scrollbar reads its theme colors from CSS)
+if (!(globalThis as any).getComputedStyle)
+    (globalThis as any).getComputedStyle = () => ({ getPropertyValue: () => "" });
 
 // ---- main ----
 

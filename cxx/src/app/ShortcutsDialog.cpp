@@ -20,6 +20,7 @@
 #include "ShortcutsDialog.h"
 
 #include <QAction>
+#include <QCollator>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QKeySequenceEdit>
@@ -29,6 +30,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QVBoxLayout>
+#include <algorithm>
 
 #include "CirSim.h"
 #include "core/Locale.h"
@@ -41,12 +43,18 @@ ShortcutsDialog::ShortcutsDialog(CirSim *s) : QDialog(s), sim(s) {
     setModal(true);
     setMinimumWidth(400);
 
-    // everything we can assign a shortcut to: the Draw menu's element items, plus
-    // the "start/stop simulation" action and the command palette
+    // everything we can assign a shortcut to: the Draw menu's element items,
+    // mirror and rotate, the "start/stop simulation" action and the command palette
     for (QAction *a : sim->mainMenuItems)
         rows.push_back({a, a->text(), a->shortcut(), nullptr});
     rows.push_back({nullptr, LS("Start/Stop Simulation"), sim->runStopShortcut, nullptr});
     rows.push_back({nullptr, LS("Command Palette"), sim->paletteShortcut, nullptr, true});
+    for (QAction *a : sim->shortcutCommandItems)
+        rows.push_back({a, a->text(), a->shortcut(), nullptr});
+    QCollator collator;
+    collator.setNumericMode(true);
+    std::stable_sort(rows.begin(), rows.end(),
+                     [&](const Row &a, const Row &b) { return collator.compare(a.name, b.name) < 0; });
 
     QWidget *table = new QWidget();
     QGridLayout *grid = new QGridLayout(table);

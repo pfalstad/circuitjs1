@@ -56,10 +56,10 @@ SubcircuitElm::SubcircuitElm(int xa, int ya, int xb, int yb, int f, StringTokeni
     updateModelsFrom(&st);
 }
 
-void SubcircuitElm::dumpXmlModel(XmlElement *doc) {
+void SubcircuitElm::dumpModelXml(XmlElement *doc) {
     // dump models of all children first
     for (CircuitElm *ce : compElmList)
-        ce->dumpXmlModel(doc);
+        ce->dumpModelXml(doc);
     // model may be missing (e.g. wasn't available under its scope in this circuit); modelName
     // is still dumped by dumpXml() so the reference is preserved for a future retry
     if (model != nullptr && !(model->builtin || model->dumped))
@@ -67,7 +67,7 @@ void SubcircuitElm::dumpXmlModel(XmlElement *doc) {
 }
 
 void SubcircuitElm::dumpXml(XmlElement *doc, XmlElement *elem) {
-    dumpXmlModel(doc);
+    dumpModelXml(doc);
     CompositeElm::dumpXml(doc, elem);
     CircuitXMLSerializer::dumpAttr(elem, "mo", modelName);
     if (highVoltage != 0)

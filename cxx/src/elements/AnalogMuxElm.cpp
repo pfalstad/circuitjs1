@@ -93,15 +93,18 @@ int AnalogMuxElm::selectedInput() {
 // the pulldown flag is set, pull them to ground with r_off instead of
 // connecting them to the output with r_off (better conditioned, and
 // avoids leaving unselected inputs floating).
+// The selected input is pulled down too: hasGroundConnection() tells the analyzer every input is
+// grounded, so otherwise a floating selected input and the output would have no path to ground
+// (singular matrix).
 void AnalogMuxElm::doStep() {
     int sel = selectedInput();
     for (int i = 0; i != inputCount; i++) {
         if (i == sel)
             sim->stampResistor(nodes[i], nodes[outputPin], r_on);
-        else if (needsPulldown())
-            sim->stampResistor(nodes[i], CircuitNode::ground, r_off);
-        else
+        else if (!needsPulldown())
             sim->stampResistor(nodes[i], nodes[outputPin], r_off);
+        if (needsPulldown())
+            sim->stampResistor(nodes[i], CircuitNode::ground, r_off);
     }
 }
 
@@ -109,17 +112,15 @@ void AnalogMuxElm::calculateCurrent() {
     int sel = selectedInput();
     double outputCurrent = 0;
     for (int i = 0; i != inputCount; i++) {
-        if (i == sel) {
-            double c = (nodes[i]->v - nodes[outputPin]->v) / r_on;
-            pins[i].current = -c;
-            outputCurrent += c;
-        } else if (needsPulldown()) {
-            pins[i].current = -nodes[i]->v / r_off;
-        } else {
-            double c = (nodes[i]->v - nodes[outputPin]->v) / r_off;
-            pins[i].current = -c;
-            outputCurrent += c;
-        }
+        double c = 0;
+        if (i == sel)
+            c = (nodes[i]->v - nodes[outputPin]->v) / r_on;
+        else if (!needsPulldown())
+            c = (nodes[i]->v - nodes[outputPin]->v) / r_off;
+        outputCurrent += c;
+        if (needsPulldown())
+            c += nodes[i]->v / r_off;
+        pins[i].current = -c;
     }
     pins[outputPin].current = outputCurrent;
     for (int i = 0; i != selectBitCount; i++)

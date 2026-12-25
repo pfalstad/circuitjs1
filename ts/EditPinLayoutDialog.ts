@@ -78,7 +78,7 @@ export class EditPinLayoutDialog extends Dialog {
         this.nameInput = document.createElement("input");
         this.nameInput.type = "text";
         this.nameInput.value = model !== null ? model.name :
-            reg.uniqueName(chip.getChipName() + " " + Locale.LS("layout"));
+            reg.uniqueName(Locale.LSF("%1 layout", chip.getChipName()));
         nameRow.appendChild(this.nameInput);
         this.dialogEl.appendChild(nameRow);
 

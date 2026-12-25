@@ -77,10 +77,18 @@ public:
     // scored against label + keywords only (the category text would otherwise make
     // short queries match half the menu) and with a density floor for fuzzy hits.
     static std::vector<PaletteCommand *> searchComponents(const QString &query, int maxResults);
+    // Menu actions: everything in the palette that isn't a component placement mode.
+    static std::vector<PaletteCommand *> searchMenu(const QString &query, int maxResults);
+    // Example circuits from the Circuits menu.
+    static std::vector<PaletteCommand *> searchCircuits(const QString &query, int maxResults);
+    // score of a match of q (lower case, trimmed) against label + keywords; 0 if none
+    static int scoreMatch(const QString &q, const PaletteCommand *cmd);
     static std::vector<PaletteCommand *> recentCommands();
     // Returns HTML with matched portions wrapped in <b> (label is escaped).
     static QString highlightMatch(const QString &label, const QString &query);
 
 private:
+    static std::vector<PaletteCommand *> searchList(const QString &query, const std::vector<PaletteCommand *> &list,
+                                                    int maxResults);
     static std::map<QString, std::unique_ptr<PaletteCommand>> byId;
 };

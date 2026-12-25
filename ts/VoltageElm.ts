@@ -26,6 +26,7 @@ import { EditInfo } from "./EditInfo";
 import { Choice } from "./Choice";
 import { Checkbox } from "./Checkbox";
 import { FindPathInfo } from "./FindPathInfo";
+import { NoiseFilter } from "./NoiseFilter";
 import { WireRouter } from "./WireRouter";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
@@ -60,6 +61,10 @@ export class VoltageElm extends CircuitElm {
     phaseShift: number;
     dutyCycle: number;
     noiseValue: number;
+    // slope of the noise power spectrum in dB/octave (0 = white, -3 = pink, -6 = brown)
+    noiseSlope: number = 0;
+    static readonly MAX_NOISE_SLOPE = 3*NoiseFilter.MAX_SLOPE;
+    private noiseFilter: NoiseFilter | null = null;
     riseTime: number;
     internalResistance: number = 0;
     getInternalNodeCount(): number { return this.internalResistance > 0 ? 1 : 0; }
@@ -141,6 +146,8 @@ export class VoltageElm extends CircuitElm {
             CircuitXMLSerializer.dumpAttr(elem, "dutyCycle", this.dutyCycle);
 	if (this.riseTime != 0)
             CircuitXMLSerializer.dumpAttr(elem, "riseTime", this.riseTime);
+	if (this.noiseSlope != 0)
+            CircuitXMLSerializer.dumpAttr(elem, "noiseSlope", this.noiseSlope);
 	if (this.internalResistance != 0)
             CircuitXMLSerializer.dumpAttr(elem, "ir", this.internalResistance);
     }
@@ -154,6 +161,7 @@ export class VoltageElm extends CircuitElm {
 	this.phaseShift = VoltageElm.positivePhase(xml.parseDoubleAttr("phaseShift", this.phaseShift));
 	this.dutyCycle = xml.parseDoubleAttr("dutyCycle", this.dutyCycle);
 	this.riseTime = xml.parseDoubleAttr("riseTime", this.riseTime);
+	this.setNoiseSlope(xml.parseDoubleAttr("noiseSlope", 0));
 	this.internalResistance = xml.parseDoubleAttr("ir", 0);
     }
 
@@ -166,7 +174,15 @@ export class VoltageElm extends CircuitElm {
     reset(): void {
 	this.freqTimeZero = 0;
 	this.curcount = 0;
+	this.noiseFilter?.reset();
     }
+    setNoiseSlope(slope: number): void {
+	const max = VoltageElm.MAX_NOISE_SLOPE;
+	this.noiseSlope = VoltageElm.max(-max, VoltageElm.min(max, slope));
+    }
+    // the noise power spectrum goes as f to this power.  3 dB/octave is nominal for a power of
+    // 1 (it's really 3.01), so -3 is exactly pink
+    getNoiseExponent(): number { return this.noiseSlope/3; }
     triangleFunc(x: number): number {
 	if (x < VoltageElm.pi)
 	    return x*(2/VoltageElm.pi)-1;
@@ -198,7 +214,21 @@ export class VoltageElm extends CircuitElm {
     }
     stepFinished(): void {
 	if (this.waveform == VoltageElm.WF_NOISE)
-	    this.noiseValue = (CircuitElm.app.random.nextDouble()*2-1) * this.maxVoltage + this.bias;
+	    this.noiseValue = this.nextNoise() * this.maxVoltage + this.bias;
+    }
+
+    // next noise sample, from -1 to 1
+    nextNoise(): number {
+	const white = CircuitElm.app.random.nextDouble()*2-1;
+	if (this.noiseSlope == 0)
+	    return white;
+	const exponent = this.getNoiseExponent();
+	if (this.noiseFilter == null || this.noiseFilter.slope != exponent)
+	    this.noiseFilter = new NoiseFilter(exponent);
+	// filtered noise is roughly gaussian, so scale it to put the limits at 3 sigma.
+	// (white has an rms of 1/sqrt(3))
+	const x = this.noiseFilter.step(white) * Math.sqrt(3) / (3*this.noiseFilter.gain);
+	return VoltageElm.max(-1, VoltageElm.min(1, x));
     }
     getVoltage(): number {
 	if (this.waveform != VoltageElm.WF_DC && this.doDcAnalysis())
@@ -591,7 +621,14 @@ export class VoltageElm extends CircuitElm {
 	    return ei;
 	}
 	const fo = this.getFrequencyOffset();
-	if (this.waveform == VoltageElm.WF_DC || this.waveform == VoltageElm.WF_NOISE)
+	if (this.waveform == VoltageElm.WF_NOISE) {
+	    if (n == fo)
+		return new EditInfo("Spectral Slope (dB/octave; 0=white, -3=pink, -6=brown)", this.noiseSlope,
+				    -VoltageElm.MAX_NOISE_SLOPE, VoltageElm.MAX_NOISE_SLOPE).
+		    setDimensionless().setErrorFieldName("Spectral Slope");
+	    return null;
+	}
+	if (this.waveform == VoltageElm.WF_DC)
 	    return null;
 	const n2 = n - fo;
 	if (this.hasTimingOptions()) {
@@ -668,7 +705,15 @@ export class VoltageElm extends CircuitElm {
 	}
 	const fo = this.getFrequencyOffset();
 	const n2 = n - fo;
-	if (this.hasTimingOptions()) {
+	if (this.waveform == VoltageElm.WF_NOISE) {
+	    if (n2 == 0) {
+		// a slider can't show an error, so it just stops at the limit
+		if (Math.abs(ei.value) > VoltageElm.MAX_NOISE_SLOPE && !ei.continuous)
+		    ei.setError("must be from -6 to 6");
+		else
+		    this.setNoiseSlope(ei.value);
+	    }
+	} else if (this.hasTimingOptions()) {
 	    if (n2 == 0 && ei.choice != null) {
 		const oldFlags = this.flags;
 		this.flags = (ei.choice.getSelectedIndex() == 1) ?

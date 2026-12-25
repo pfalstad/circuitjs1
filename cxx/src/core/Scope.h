@@ -99,6 +99,7 @@ public:
 
     static double cursorTime;
     static double dragStartTime;
+    static Scope *dragStartScope;
     static int cursorUnits;
     static Scope *cursorScope;
     static Scope *draggingPlotYScope;

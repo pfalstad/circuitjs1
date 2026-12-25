@@ -217,8 +217,8 @@ export function usersToMove(models: TypedModel[], scope: ModelScope): TypedModel
 export function confirmMoveUsers(users: TypedModel[], scope: ModelScope): boolean {
     if (users.length === 0)
         return true;
-    return window.confirm(Locale.LS("Models that use this will also be made ") + Locale.LS(scope) + ": " +
-        users.map(tm => tm.model.name).join(", ") + ". " + Locale.LS("Continue?"));
+    return window.confirm(Locale.LSF("Models that use this will also be made %1: %2.", Locale.LS(scope),
+        users.map(tm => tm.model.name).join(", ")) + " " + Locale.LS("Continue?"));
 }
 
 // if moving any of models to scope would replace a different model with the same name (e.g. a

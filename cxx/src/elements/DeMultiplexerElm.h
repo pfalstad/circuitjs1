@@ -28,6 +28,9 @@ public:
     ELM_CLASS(DeMultiplexerElm)
     static constexpr int FLAG_BUS_SELECT = 1 << 3;
     static constexpr int FLAG_INVERT_OUTPUTS = 1 << 4;
+    // G1, /G2A, /G2B (74138): unless G1 is high and both /G2s are low, every output is idle
+    static constexpr int FLAG_ENABLES = 1 << 5;
+    static constexpr int ENABLE_COUNT = 3;
     // outputMode: 0 = single input, individual outputs (original)
     //             1 = single input, bus output (bit distributor)
     //             2 = bus input, bus outputs
@@ -44,6 +47,10 @@ public:
     bool hasReset() { return false; }
     bool busSelect() { return hasFlag(FLAG_BUS_SELECT); }
     bool invertOutputs() { return hasFlag(FLAG_INVERT_OUTPUTS); }
+    bool hasEnables() { return hasFlag(FLAG_ENABLES); }
+    // first enable post (G1, then /G2A, /G2B); they follow every other pin, so they don't
+    // renumber anything
+    int enablePin = -1;
 
     CHIP_CONSTRUCTORS(DeMultiplexerElm, ChipElm)
     void postConstruct(StringTokenizer *st) override;

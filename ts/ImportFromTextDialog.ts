@@ -63,7 +63,7 @@ export class ImportFromTextDialog extends Dialog {
         const okButton = document.createElement("button");
         okButton.textContent = Locale.LS("OK");
         okButton.addEventListener("click", () => {
-            sim.undoManager?.pushUndo();
+            sim.undoManager?.pushUndo(!subCheck.checked);
             this.closeDialog();
             sim.importCircuitFromText(textArea.value, subCheck.checked);
         });

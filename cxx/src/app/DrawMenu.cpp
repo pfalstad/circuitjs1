@@ -100,6 +100,7 @@ static const MenuItemDef outputItems[] = {
     {"Add Text", "TextElm"},
     {"Add Box", "BoxElm"},
     {"Add Line", "LineElm"},
+    {"Add Link", "LinkElm"},
     {"Add Labeled Node", "LabeledNodeElm"},
     {"Add Voltmeter/Scope Probe", "ProbeElm"},
     {"Add Ohmmeter", "OhmMeterElm"},
@@ -126,6 +127,7 @@ static const MenuItemDef activeItems[] = {
     {"Add MOSFET (P-Channel)", "PMosfetElm"},
     {"Add JFET (N-Channel)", "NJfetElm"},
     {"Add JFET (P-Channel)", "PJfetElm"},
+    {"Add IGBT", "IGBTElm"},
     {"Add SCR", "SCRElm"},
     {"Add DIAC", "DiacElm"},
     {"Add TRIAC", "TriacElm"},
@@ -191,20 +193,24 @@ static const MenuItemDef chipItems[] = {
     {"Add Ganged Multiplexer (74157/74158)", "GangedMultiplexerElm"},
     {"Add SIPO shift register", "SipoShiftElm"},
     {"Add PISO shift register", "PisoShiftElm"},
+    {"Add Universal Shift Register (74194)", "UniversalShiftElm"},
     {"Add Counter", "CounterElm"},
     {"Add Counter w/ Load (9316)", "Counter2Elm"},
     {"Add Counter w/ Load (74177)", "Counter74177Elm"},
     {"Add Up/Down Counter w/ Load (74193/74192)", "Counter193Elm"},
     {"Add Ring Counter", "DecadeElm"},
     {"Add Latch/Register", "LatchElm"},
+    {"Add Addressable Latch (74259)", "AddressableLatchElm"},
     {"Add Sequence generator", "SeqGenElm"},
     {"Add Adder", "FullAdderElm"},
     {"Add Half Adder", "HalfAdderElm"},
+    {"Add Digital Comparator (7485)", "DigitalComparatorElm"},
     {"Add Custom Logic", "UserDefinedLogicElm"},  // don't change this, it will break people's saved shortcuts
     {"Add Static RAM", "SRAMElm"},
     {"Add ROM", "ROMElm"},
     {"Add Bus Transceiver", "BusTransceiverElm"},
     {"Add Bus Splitter", "BusSplitterElm"},
+    {"Add Compact Bus Splitter", "CompactBusSplitterElm"},
 };
 
 static const MenuItemDef analogChipItems[] = {
@@ -310,6 +316,9 @@ QAction *CirSim::findToolShortcut(const QKeySequence &k) {
     for (QAction *a : mainMenuItems)
         if (a->shortcut() == k)
             return a->isEnabled() ? a : nullptr;
+    for (QAction *a : shortcutCommandItems)
+        if (a->shortcut() == k)
+            return a->isEnabled() ? a : nullptr;
     if (runStopShortcut == k)
         return runStopAction;
     if (paletteShortcut == k)
@@ -334,6 +343,9 @@ void CirSim::saveShortcuts() {
     for (QAction *a : mainMenuItems)
         if (!a->shortcut().isEmpty())
             str += ";" + std::to_string(a->shortcut()[0].toCombined()) + "=" + a->data().toString().toStdString();
+    for (QAction *a : shortcutCommandItems)
+        if (!a->shortcut().isEmpty())
+            str += ";" + std::to_string(a->shortcut()[0].toCombined()) + "=" + a->data().toString().toStdString();
     if (!runStopShortcut.isEmpty())
         str += ";" + std::to_string(runStopShortcut[0].toCombined()) + "=" + RUNSTOP_SHORTCUT_ACTION;
     if (!paletteShortcut.isEmpty())
@@ -351,6 +363,8 @@ void CirSim::loadShortcuts() {
         return;
     QStringList keys = QString::fromStdString(*str).split(';');
     for (QAction *a : mainMenuItems)
+        a->setShortcut(QKeySequence());
+    for (QAction *a : shortcutCommandItems)
         a->setShortcut(QKeySequence());
     bool paletteSet = false;
     for (int i = 1; i < keys.size(); i++) {
@@ -380,12 +394,17 @@ void CirSim::loadShortcuts() {
                 a->setShortcut(k);
                 break;
             }
+        for (QAction *a : shortcutCommandItems)
+            if (a->data().toString() == className)
+                a->setShortcut(k);
     }
     // the palette keeps "/" unless it was given something else, or "/" is taken
     if (!paletteSet) {
         QKeySequence slash("/");
         bool used = runStopShortcut == slash;
         for (QAction *a : mainMenuItems)
+            used |= a->shortcut() == slash;
+        for (QAction *a : shortcutCommandItems)
             used |= a->shortcut() == slash;
         setPaletteShortcut(used ? QKeySequence() : slash);
     }

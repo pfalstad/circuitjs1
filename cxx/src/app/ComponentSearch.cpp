@@ -28,23 +28,25 @@
 #include "CommandPalette.h"
 #include "CommandPaletteRegistry.h"
 #include "core/Locale.h"
+#include "SearchScope.h"
 
 static QString LSq(const char *s) { return QString::fromStdString(Locale::LS(s)); }
 
 ComponentSearch::ComponentSearch(CirSim *a) : app(a) {
-    setPlaceholderText(LSq("Search components..."));
-    setAccessibleName(LSq("Search components..."));
     setClearButtonEnabled(true);
+    SearchScopeSetting::addFilterButton(this, [this] { refresh(); });
+    applyScope(SearchScopeSetting::get());
+    scopeListener = SearchScopeSetting::subscribe([this](SearchScopeSetting::Scope s) { applyScope(s); });
     setFixedWidth(200);
-    setStyleSheet("QLineEdit { border: 1px solid #ccc; border-radius: 3px; padding: 3px 6px; background: #fff;"
-                  "  color: #000; }");
+    setStyleSheet("QLineEdit { border: 1px solid palette(mid); border-radius: 3px; padding: 3px 6px;"
+                  "  background: palette(base); color: palette(text); }");
 
     list = new QListWidget(nullptr);
     list->setWindowFlags(Qt::ToolTip | Qt::FramelessWindowHint);
     list->setAttribute(Qt::WA_ShowWithoutActivating);
     list->setFocusPolicy(Qt::NoFocus);
     list->setMouseTracking(true);
-    list->setStyleSheet("QListWidget { border: 1px solid #ccc; background: #fff; outline: none; }");
+    list->setStyleSheet("QListWidget { border: 1px solid palette(mid); background: palette(base); outline: none; }");
     list->setItemDelegate(createPaletteItemDelegate(list, LIST_WIDTH));
     list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     connect(list, &QListWidget::itemClicked, this, [this](QListWidgetItem *item) {
@@ -59,7 +61,18 @@ ComponentSearch::ComponentSearch(CirSim *a) : app(a) {
 }
 
 ComponentSearch::~ComponentSearch() {
+    SearchScopeSetting::unsubscribe(scopeListener);
     delete list;
+}
+
+void ComponentSearch::applyScope(SearchScopeSetting::Scope scope) {
+    QString placeholder = LSq(SearchScopeSetting::placeholder(scope));
+    setAccessibleName(placeholder);
+    // Mention the "/" shortcut for the full search (command palette), unless the user bound
+    // "/" to something else.
+    if (app->slashOpensPalette())
+        placeholder += "  " + LSq("(or press /)");
+    setPlaceholderText(placeholder);
 }
 
 void ComponentSearch::focusInEvent(QFocusEvent *e) {
@@ -102,32 +115,69 @@ void ComponentSearch::refresh() {
         hideList();
         return;
     }
-    results = CommandPaletteRegistry::searchComponents(query, MAX_RESULTS);
+    int max = MAX_RESULTS;
+    std::vector<Section> sections;
+    switch (SearchScopeSetting::get()) {
+    case SearchScopeSetting::COMPONENTS:
+        sections.push_back({nullptr, CommandPaletteRegistry::searchComponents(query, max)});
+        break;
+    case SearchScopeSetting::MENU:
+        sections.push_back({nullptr, CommandPaletteRegistry::searchMenu(query, max)});
+        break;
+    case SearchScopeSetting::CIRCUITS:
+        sections.push_back({nullptr, CommandPaletteRegistry::searchCircuits(query, max)});
+        break;
+    default:
+        sections.push_back({"Components", CommandPaletteRegistry::searchComponents(query, MAX_ALL_COMPONENTS)});
+        sections.push_back({"Menu", CommandPaletteRegistry::searchMenu(query, MAX_ALL_MENU)});
+        // Hundreds of circuits: wait for a couple of characters, like the palette.
+        sections.push_back({"Circuits", query.size() >= CommandPaletteRegistry::MIN_CIRCUIT_QUERY_LEN
+                                            ? CommandPaletteRegistry::searchCircuits(query, MAX_ALL_CIRCUITS)
+                                            : std::vector<PaletteCommand *>()});
+        break;
+    }
+    results.clear();
+    for (const Section &sec : sections)
+        results.insert(results.end(), sec.cmds.begin(), sec.cmds.end());
     selected = 0;
-    render(query);
+    render(query, sections);
 }
 
-void ComponentSearch::render(const QString &query) {
+void ComponentSearch::render(const QString &query, const std::vector<Section> &sections) {
     list->clear();
+    resultRows.clear();
     if (results.empty()) {
-        QListWidgetItem *item = new QListWidgetItem(LSq("No matching components"));
-        item->setData(PALETTE_ROLE_HTML, "<i style='color:#888'>" + LSq("No matching components").toHtmlEscaped() + "</i>");
+        QString msg = LSq(SearchScopeSetting::get() == SearchScopeSetting::COMPONENTS ? "No matching components" : "No matches");
+        QListWidgetItem *item = new QListWidgetItem(msg);
+        item->setData(PALETTE_ROLE_HTML, "<i style='color:#888'>" + msg.toHtmlEscaped() + "</i>");
         item->setFlags(Qt::NoItemFlags);
         list->addItem(item);
     }
-    for (size_t i = 0; i < results.size(); i++) {
-        PaletteCommand *cmd = results[i];
-        // Component entries carry the plain element name, no "Mode: " prefix like the
-        // command palette.  (The labels and hints are translated already.)
-        QListWidgetItem *item = new QListWidgetItem(cmd->label);
-        item->setData(PALETTE_ROLE_HTML, CommandPaletteRegistry::highlightMatch(cmd->label, query));
-        if (!cmd->hint.isEmpty())
-            item->setData(PALETTE_ROLE_HINT, cmd->hint);
-        item->setData(Qt::UserRole + 100, (int) i);
-        list->addItem(item);
+    int i = 0;
+    for (const Section &sec : sections) {
+        if (sec.cmds.empty())
+            continue;
+        if (sec.title != nullptr) {
+            QString title = LSq(sec.title);
+            QListWidgetItem *head = new QListWidgetItem(title);
+            head->setData(PALETTE_ROLE_HTML, "<small style='color:#888'><b>" + title.toUpper().toHtmlEscaped() + "</b></small>");
+            head->setFlags(Qt::NoItemFlags);
+            list->addItem(head);
+        }
+        for (PaletteCommand *cmd : sec.cmds) {
+            // Component entries carry the plain element name, no "Mode: " prefix like the
+            // command palette.  (The labels and hints are translated already.)
+            QListWidgetItem *item = new QListWidgetItem(cmd->label);
+            item->setData(PALETTE_ROLE_HTML, CommandPaletteRegistry::highlightMatch(cmd->label, query));
+            if (!cmd->hint.isEmpty())
+                item->setData(PALETTE_ROLE_HINT, cmd->hint);
+            item->setData(Qt::UserRole + 100, i++);
+            resultRows.push_back(list->count());
+            list->addItem(item);
+        }
     }
     if (!results.empty())
-        list->setCurrentRow(selected);
+        list->setCurrentRow(resultRows[selected]);
     int h = 0;
     for (int i = 0; i < list->count(); i++)
         h += list->sizeHintForRow(i);
@@ -147,7 +197,7 @@ void ComponentSearch::moveSelection(int delta) {
         selected = (int) results.size() - 1;
     if (selected >= (int) results.size())
         selected = 0;
-    list->setCurrentRow(selected);
+    list->setCurrentRow(resultRows[selected]);
     list->scrollToItem(list->currentItem());
 }
 

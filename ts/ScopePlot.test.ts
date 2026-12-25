@@ -59,19 +59,20 @@ function coldRebuild(elm: any, history: { time: number; value: number }[], nowTi
     return plot;
 }
 
-// Reads minValues/maxValues out in oldest-to-newest order via the same (ptr - i) & mask
+// Reads minValues/maxValues/meanValues out in oldest-to-newest order via the same (ptr - i) & mask
 // convention startIndex()/Scope.ts's readers use - the only way to compare two plots whose
 // `ptr` may have wrapped a different number of times (a circular buffer's raw array order is
 // an implementation detail, not something callers - or this test - should compare directly).
-function orderedValues(plot: ScopePlot): { min: number[]; max: number[] } {
+function orderedValues(plot: ScopePlot): { min: number[]; max: number[]; mean: number[] } {
     const spc = plot.scopePointCount;
-    const min: number[] = [], max: number[] = [];
+    const min: number[] = [], max: number[] = [], mean: number[] = [];
     for (let i = spc - 1; i >= 0; i--) {
         const idx = (plot.ptr - i) & (spc - 1);
         min.push(plot.minValues[idx]);
         max.push(plot.maxValues[idx]);
+        mean.push(Number(plot.meanValues[idx].toFixed(9)));
     }
-    return { min, max };
+    return { min, max, mean };
 }
 
 describe("ScopePlot digital history fill", () => {
@@ -112,6 +113,8 @@ describe("ScopePlot digital history fill", () => {
         // col4-7 [60,100): steady true   -> 5..5
         expect(plot.minValues).toEqual([0, 0, 0, 0, 5, 5, 5, 5]);
         expect(plot.maxValues).toEqual([5, 0, 0, 5, 5, 5, 5, 5]);
+        // (time-weighted, for the FFT)
+        expect(plot.meanValues).toEqual([2.5, 0, 0, 5, 5, 5, 5, 5]);
         expect(plot.ptr).toBe(7);
     });
 

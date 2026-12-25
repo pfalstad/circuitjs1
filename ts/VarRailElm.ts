@@ -82,6 +82,8 @@ export class VarRailElm extends RailElm {
         CircuitElm.app.addWidgetToVerticalPanel(lbl);
 
         this.slider = new Scrollbar(Scrollbar.HORIZONTAL, value, 1, 0, 101);
+        // getVoltage() reads the slider directly, so just redraw (in case the sim is stopped)
+        this.slider.addChangeHandler(() => CircuitElm.app.repaint());
         CircuitElm.app.addWidgetToVerticalPanel(this.slider.element);
     }
 

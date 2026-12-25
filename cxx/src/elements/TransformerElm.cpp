@@ -163,11 +163,16 @@ void TransformerElm::reset() {
     currents[0] = currents[1] = curcounts[0] = curcounts[1] = curSourceValue1 = curSourceValue2 = 0;
 }
 
-double TransformerElm::calcEffectiveInductance(double l0, double i, double isat) {
-    if (isat <= 0)
-        return l0;
-    double r = i / isat;
-    return l0 / (1 + r * r);
+double TransformerElm::calcMagnetizingInductance() {
+    double lm = couplingCoef * inductance;
+    if (saturationCurrent <= 0)
+        return lm;
+    double x = (currents[0] + ratio * currents[1]) / saturationCurrent;
+    return lm / (1 + x * x);
+}
+
+double TransformerElm::calcPrimaryInductance() {
+    return (1 - couplingCoef) * inductance + calcMagnetizingInductance();
 }
 
 void TransformerElm::computeCoefficients(double l1, double l2, double m) {
@@ -205,9 +210,9 @@ void TransformerElm::stamp() {
 void TransformerElm::startIteration() {
     if (saturationCurrent > 0) {
         // recompute coefficients with current-dependent inductances
-        double l1 = calcEffectiveInductance(inductance, currents[0], saturationCurrent);
-        double l2 = calcEffectiveInductance(inductance * ratio * ratio, currents[1], saturationCurrent * ratio);
-        double m = couplingCoef * std::sqrt(l1 * l2);
+        double l1 = calcPrimaryInductance();
+        double l2 = l1 * ratio * ratio;
+        double m = calcMagnetizingInductance() * ratio;
         computeCoefficients(l1, l2, m);
     }
     double voltdiff1 = nodes[0]->v - nodes[2]->v;
@@ -255,8 +260,7 @@ void TransformerElm::getInfo(std::vector<std::string> &arr) {
     arr[5] = "I1 = " + getCurrentText(currents[0]);
     arr[6] = "I2 = " + getCurrentText(currents[1]);
     if (saturationCurrent > 0) {
-        double l1Eff = calcEffectiveInductance(inductance, currents[0], saturationCurrent);
-        arr[7] = "L1eff = " + getUnitText(l1Eff, "H");
+        arr[7] = "L1eff = " + getUnitText(calcPrimaryInductance(), "H");
     }
 }
 

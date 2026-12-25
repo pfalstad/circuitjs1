@@ -218,6 +218,9 @@ export class SwitchElm extends CircuitElm {
             this.position = 0;
     }
 
+    // does the circuit need to be analyzed again after changing position?
+    toggleNeedsAnalyze(): boolean { return true; }
+
     toggle(): void {
         CircuitElm.recordToggle(this);
         this.simpleToggle();

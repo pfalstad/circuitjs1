@@ -545,7 +545,7 @@ void RelayElm::flipXY(int xmy, int count) {
     CircuitElm::flipXY(xmy, count);
 }
 
-void RelayElm::dumpXmlModel(XmlElement *doc) {
+void RelayElm::dumpModelXml(XmlElement *doc) {
     if (!(model->builtIn || model->dumped))
         model->dumpXml(doc);
 }

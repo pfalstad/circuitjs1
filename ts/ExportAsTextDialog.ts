@@ -77,7 +77,7 @@ export class ExportAsTextDialog extends Dialog {
         const importButton = document.createElement("button");
         importButton.textContent = Locale.LS("Re-Import");
         importButton.onclick = async () => {
-            this.sim.undoManager?.pushUndo();
+            this.sim.undoManager?.pushUndo(true);
             const text = this.textArea.value;
             this.closeDialog();
             if (text != null) {

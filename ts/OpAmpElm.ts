@@ -210,18 +210,65 @@ export class OpAmpElm extends CircuitElm {
             CircuitElm.getVoltageText(this.maxOut);
     }
 
+    // The output is an ideal voltage source up to this current (A).  Past it, the output voltage
+    // sags by overloadResistance ohms.  Without that, an output driving a PN junction into another
+    // ideal source has no finite solution, and ends in a singular matrix (sharpie7#1014).
+    // Iterations that haven't converged yet can have big currents even if the real ones are small
+    // (250A in delta-pwm.txt).  A limit below that is harmless, but changes which random numbers
+    // are used, and so the exact waveforms that test expects
+    static readonly overloadCurrent = 1000;
+    static readonly overloadResistance = 1e-3;
+
     lastvd: number = 0;
+    lastOverload: number = 0;   // 1 or -1 (the sign of the current) if overloaded, else 0
     savedVd: number = 0;
     justLoaded: boolean = false;
 
+    // In the linear region, a circuit with net positive feedback has an equilibrium that a real
+    // op-amp would move away from, but we have no dynamics to do that, so we'd stay there forever
+    // (sharpie7#1009).  So when we converge in the linear region, check for that, and go to one of
+    // the limits instead.  There's no need to check again until we leave the linear region, or the
+    // circuit is stamped again (when a switch changes, for example)
+    stabilityChecked: boolean = false;
+    forceLimit: number = 0;     // 1 or -1 to go to that limit in the next iteration, else 0
+    limitsTried: number = 0;    // in this time step
+    lastVout: number = 0;       // at the end of the last time step
+
+    startIteration(): void {
+        this.limitsTried = this.forceLimit = 0;
+        this.lastVout = this.nodes[2].v;
+    }
+
+    // response is the change in output voltage per volt added to it, 1/(1-loop gain).  If it's
+    // negative, the loop gain is more than 1.  Returns true if we need to keep iterating
+    checkStability(response: number): boolean {
+        if (!(response < 0) || this.limitsTried === 2) {
+            // stable, or neither limit is a solution
+            this.stabilityChecked = true;
+            return false;
+        }
+        // the output moves away from the equilibrium, starting from where it was
+        const dir = this.lastVout >= this.nodes[2].v ? 1 : -1;
+        this.forceLimit = this.limitsTried === 0 ? dir : -dir;
+        this.limitsTried++;
+        return true;
+    }
+
     stamp(): void {
+        this.stabilityChecked = false;
         CircuitElm.sim.stampNonLinearVS(this.voltSource!);
         CircuitElm.sim.stampMatrixVN(this.nodes[2], this.voltSource!, 1);
     }
 
     doStep(): void {
-        const vd = this.justLoaded ? this.savedVd : this.nodes[1].v - this.nodes[0].v;
+        let vd = this.justLoaded ? this.savedVd : this.nodes[1].v - this.nodes[0].v;
         this.justLoaded = false;
+        if (this.forceLimit !== 0) {
+            // a big enough input to go to the limit
+            vd = this.lastvd = this.forceLimit * (this.maxOut - this.minOut) / this.gain;
+            this.forceLimit = 0;
+            CircuitElm.sim.converged = false;
+        }
         const midpoint = (this.maxOut + this.minOut) * .5;
         if (Math.abs(this.lastvd - vd) > .1)
             CircuitElm.sim.converged = false;
@@ -234,12 +281,16 @@ export class OpAmpElm extends CircuitElm {
         if (vd >= maxAdj / this.gain && (this.lastvd >= 0 || CircuitElm.app.getrand(4) === 1)) {
             dx = 1e-4;
             x = this.maxOut - dx * maxAdj / this.gain;
+            this.stabilityChecked = false;
         } else if (vd <= minAdj / this.gain && (this.lastvd <= 0 || CircuitElm.app.getrand(4) === 1)) {
             dx = 1e-4;
             x = this.minOut - dx * minAdj / this.gain;
+            this.stabilityChecked = false;
         } else {
             dx = this.gain;
             x = midpoint;
+            if (!this.stabilityChecked)
+                CircuitElm.sim.requestStabilityCheck(this);
         }
         //System.out.println("opamp " + vd + " " + volts[2] + " " + dx + " "  + x + " " + lastvd + " " + sim.converged);
 
@@ -248,6 +299,18 @@ export class OpAmpElm extends CircuitElm {
         CircuitElm.sim.stampMatrixNV(this.voltSource!, this.nodes[1], -dx);
         CircuitElm.sim.stampMatrixNV(this.voltSource!, this.nodes[2], 1);
         CircuitElm.sim.stampRightSideVS(this.voltSource!, x);
+
+        // current is from the last iteration, and is positive flowing into the output
+        const overload = Math.abs(this.current) > OpAmpElm.overloadCurrent ? Math.sign(this.current) : 0;
+        if (overload !== this.lastOverload)
+            CircuitElm.sim.converged = false;
+        this.lastOverload = overload;
+        if (overload !== 0) {
+            // Vout = x + r * (I - overload * overloadCurrent)
+            const r = OpAmpElm.overloadResistance;
+            CircuitElm.sim.stampMatrixVV(this.voltSource!, this.voltSource!, -r);
+            CircuitElm.sim.stampRightSideVS(this.voltSource!, -r * overload * OpAmpElm.overloadCurrent);
+        }
 
         this.lastvd = vd;
     }

@@ -166,8 +166,8 @@ void TriodeElm::doStep() {
     } else {
         ids = jsmath::pow(ival, 1.5) / kg1;
         double q = 1.5 * std::sqrt(ival) / kg1;
-        Gds = q;
-        gm = q / mu;
+        gm = q;          // dI/dVgk
+        Gds = q / mu;    // dI/dVpk
     }
     currentp = ids;
     currentc = ids + currentg;

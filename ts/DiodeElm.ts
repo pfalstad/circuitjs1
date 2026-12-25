@@ -94,7 +94,7 @@ export class DiodeElm extends CircuitElm {
 
     getDumpType(): number { return 'd'.charCodeAt(0); }
 
-    dumpXmlModel(doc: Document): void {
+    dumpModelXml(doc: Document): void {
         if (!(this.model.builtIn || this.model.dumped))
             this.model.dumpXml(doc);
     }

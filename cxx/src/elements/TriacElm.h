@@ -21,6 +21,24 @@
 
 #include "../core/CircuitElm.h"
 #include "Diode.h"
+#include "JunctionCapacitor.h"
+#include "ThyristorSwitch.h"
+
+// 3 nodes, 2 internal nodes
+// 1 = MT1, 0 = MT2, 2 = gate
+// 3 = internal node between MT1 and MT2 (mtinode)
+// 1,3 = variable resistor
+// 3,0 = back-to-back diodes
+// 2,1 = resistor
+//
+// The original model turns on and off once a time step, so it can switch back and forth
+// forever if neither one is consistent.  The v2 model (FLAG_V2) uses a ThyristorSwitch for the
+// variable resistor, which can settle part way on.  It also has one more internal node and
+// gate junctions:
+// 2,4 = gate series resistance
+// 4,1 = back-to-back diodes
+// 0,4 = junction capacitance
+// MT1 and MT2 are nodes 1 and 0 (instead of 0 and 1) so that MT1 will be at the bottom when drawn bottom-to-top
 
 class TriacElm : public CircuitElm {
 public:
@@ -30,9 +48,17 @@ public:
     static constexpr int mt2node = 0;
     static constexpr int gnode = 2;
     static constexpr int mtinode = 3;
+    static constexpr int gjnode = 4;
+    static constexpr int FLAG_V2 = 2;
+
+    static constexpr double gateSeriesResistance = 5;
 
     Diode diode03;
     Diode diode30;
+    Diode gateDiode41;
+    Diode gateDiode14;
+    ThyristorSwitch v2switch;
+    JunctionCapacitor junctionCap;
     bool state = false;
 
     double i1 = 0;
@@ -51,6 +77,7 @@ public:
 
     void setDefaults();
     void setup();
+    bool isV2() { return (flags & FLAG_V2) != 0; }
     bool nonLinear() override { return true; }
     void reset() override;
     int getDumpType() override { return 206; }
@@ -67,9 +94,10 @@ public:
     Point getPost(int n) override { return (n == 0) ? point1 : (n == 1) ? point2 : gate[1]; }
     double getCurrentIntoNode(int n) override;
     int getPostCount() override { return 3; }
-    int getInternalNodeCount() override { return 1; }
+    int getInternalNodeCount() override { return isV2() ? 2 : 1; }
     void stamp() override;
     void startIteration() override;
+    void stepFinished() override;
     void doStep() override;
     void getInfo(std::vector<std::string> &arr) override;
     void calculateCurrent() override;

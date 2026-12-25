@@ -45,6 +45,7 @@ import { Switch2Elm } from "./Switch2Elm";
 import type { AnalogSwitchElm } from "./AnalogSwitchElm";
 import type { AnalogSwitch2Elm } from "./AnalogSwitch2Elm";
 import { VoltageElm } from "./VoltageElm";
+import { NoiseFilter } from "./NoiseFilter";
 import { RailElm } from "./RailElm";
 import type { CurrentElm } from "./CurrentElm";
 import { GroundElm } from "./GroundElm";
@@ -127,6 +128,7 @@ import type { FMElm } from "./FMElm";
 import type { SweepElm } from "./SweepElm";
 import type { VarRailElm } from "./VarRailElm";
 import { DiodeModel } from "./DiodeModel";
+import { ThyristorSwitch } from "./ThyristorSwitch";
 import { CirSim } from "./CirSim";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 
@@ -246,6 +248,16 @@ function sourceSpec(e: any, timeStep: number): string | null {
     // gaussian, so it gets the same rms, max/sqrt(3).  (LTspice has no TRNOISE; its nearest
     // is a behavioral source, V=bias+2*max*white(time/step).)
     case VoltageElm.WF_NOISE:
+        // sloped noise is filtered from white, with 3 sigma at max.  ngspice's 1/f^a noise is
+        // the same filter, given the rms of the white noise going in, for a between 0 and 2.
+        // it has nothing for a rising spectrum, so that gets white noise with the same rms
+        if (e.noiseSlope < 0) {
+            const exponent = e.getNoiseExponent();
+            const rms = max / 3 / new NoiseFilter(exponent).gain;
+            return `DC ${num(bias)} TRNOISE(0 ${spiceValue(timeStep)} ${num(Math.min(-exponent, 1.99))} ${num(rms)})`;
+        }
+        if (e.noiseSlope > 0)
+            return `DC ${num(bias)} TRNOISE(${num(max / 3)} ${spiceValue(timeStep)} 0 0)`;
         return `DC ${num(bias)} TRNOISE(${num(max / Math.sqrt(3))} ${spiceValue(timeStep)} 0 0)`;
     }
     return null;
@@ -459,6 +471,46 @@ export function mosfetParams(e: any): string {
     return params;
 }
 
+// the v2 model of an SCR or triac.  posts: anode (or MT2), cathode (or MT1) and gate.
+//   the gate has a resistance to the cathode, and a resistance and a junction in parallel with
+//   it.  the anode goes through a diode and a resistance that depends smoothly on a state x to
+//   the cathode (for a triac, the diodes and junctions are in both directions).  x follows
+//   (gate current)/(trigger current) + (anode current)/(holding current), limited to 0-2, with a
+//   short time constant.  current through the junction capacitance, if there is any, counts as
+//   gate current.  see ThyristorSwitch
+function thyristorV2Part(e: any, triac: boolean, timeStep: number): ChipPart {
+    const S = ThyristorSwitch, a = triac ? "mt2" : "a", c = triac ? "mt1" : "c";
+    const size = (x: string) => triac ? `abs(${x})` : `(${x})`;
+    const params: StateParams = [["ic_x", e.v2switch.state]];
+    const cap = e.junctionCap, hasCap = cap.capacitance > 0, body: string[] = [];
+    let trigger = "I(Vgate)";
+    if (hasCap) {
+        // if the circuit hasn't run yet, the capacitance starts at 0V here, not at the voltage
+        // across it as in the simulator, so ignore it while it charges
+        trigger += cap.voltage === null ? `+u(time-${num(Math.max(timeStep, S.timeConstant))})*I(Vcj)` : "+I(Vcj)";
+        params.push(["ic_cj", cap.voltage ?? 0]);
+        body.push(`Vcj ${a} cj 0`, `Cj cj gj ${spiceValue(cap.capacitance)} IC={ic_cj}`);
+    }
+    const drive = `${size(trigger)}/${num(e.triggerI)}+${size("I(Vsense)")}/${num(e.holdingI)}`;
+    const u = `min(max((V(x)-${num(S.xOff)})/${num(S.xOn - S.xOff)},0),1)`;
+    body.push(`Vgate g g1 0`,
+              `Rgate g1 ${c} ${spiceValue(triac ? e.cresistance : e.gresistance)}`,
+              `Rgs g1 gj ${spiceValue(e.constructor.gateSeriesResistance)}`,
+              `Dg1 gj ${c} DT`,
+              ...(triac ? [`Dg2 ${c} gj DT`] : []),
+              `Vsense ${a} a1 0`,
+              // the state, on a capacitor.  past its limits, a large current pulls it back
+              `Cx x 0 ${spiceValue(S.timeConstant)} IC={ic_x}`,
+              `Bx 0 x I=min(max(${drive},-1000),1000)-V(x)-1e5*(max(V(x)-${S.xMax},0)+min(V(x),0))`,
+              `Bu u 0 V=${u}`,
+              `Bsw a1 i I=V(a1,i)*exp(${num(Math.log(S.offResistance / S.onResistance))}*V(u)*V(u)*(3-2*V(u)))/${num(S.offResistance)}`,
+              `D1 i ${c} DT`,
+              ...(triac ? [`D2 ${c} i DT`] : []),
+              `.model DT D (${diodeParams(DiodeModel.getDefaultModel())})`);
+    return { want: triac ? "TRIAC" : "SCR", size: 1, pins: [a, c, "g"], params,
+             desc: `${triac ? "triac" : "SCR"}, trigger ${spiceValue(e.triggerI)}A, holding ${spiceValue(e.holdingI)}A`, body };
+}
+
 // an SCR, triac, diac or spark gap as a part, with its on state held like a latch's and a
 // switch for its on and off resistances.  posts: the SCR's anode, cathode and gate; the
 // triac's MT2, MT1 and gate; the diac's and spark gap's two ends.
@@ -478,6 +530,8 @@ function thyristorPart(ce: CircuitElm, timeStep: number): ChipPart {
     const dmodel = `.model DT D (${diodeParams(DiodeModel.getDefaultModel())})`;
     // turns on once on is, and off once hold isn't
     const latch = (on: string, hold: string) => heldState("s", `${on}+(1-${on})*${hold}*V(s)`, timeStep, "{ic_s}");
+    if ((C === Loaded.SCRElm || C === Loaded.TriacElm) && e.isV2())
+        return thyristorV2Part(e, C === Loaded.TriacElm, timeStep);
     if (C === Loaded.SCRElm) {
         const ig = `(V(g)-V(c))/${spiceValue(e.gresistance)}`, ia = "I(Vsense)";
         return { want: "SCR", size: 1, pins: ["a", "c", "g"], params: [["ic_s", e.aresistance < 1 ? 1 : 0]],
@@ -1687,6 +1741,8 @@ class NetlistWriter {
                 this.leftOut(ce, n);
                 return;
             }
+            if (e.waveform === VoltageElm.WF_NOISE && e.noiseSlope > 0)
+                this.warnings.push("noise spectral slope");
             // SPICE's current is into the + end, which is CircuitJS's post 1 (or a rail's post)
             const ref = this.ref("V");
             this.vsources.set(ce, `(-I(${ref}))`);
@@ -1827,6 +1883,9 @@ class NetlistWriter {
         }
         // a logic input is a source at the high or low level (or in between, for ternary)
         if (C === LogicInputElm) {
+            // a disconnected tri-state input drives nothing
+            if (e.isDisconnected())
+                return;
             const v = e.isTernary() ? e.loV + e.position * (e.hiV - e.loV) * .5 : e.position === 0 ? e.loV : e.hiV;
             L(this.ref("V"), n[0], "0", "DC", num(v));
             return;

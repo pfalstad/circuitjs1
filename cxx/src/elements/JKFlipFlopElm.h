@@ -38,6 +38,7 @@ public:
     void setupPins() override;
     int getPostCount() override { return 5 + (hasReset() ? 1 : 0); }
     int getVoltageSourceCount() override { return 2; }
+    void loadClock() override { lastClock = pins[1].value; }
     void execute() override;
     int getDumpType() override { return 156; }
     std::optional<EditInfo> getChipEditInfo(int n) override;

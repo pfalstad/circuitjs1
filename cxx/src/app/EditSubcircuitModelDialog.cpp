@@ -53,7 +53,6 @@ EditSubcircuitModelDialog::EditSubcircuitModelDialog(CirSim *a) : QDialog(a), ap
 }
 
 bool EditSubcircuitModelDialog::createModel() {
-    std::set<int> nodeSet;
     model = app->sim->getCircuitAsComposite();
     // (that redid the node allocation, so the simulation needs it redone too)
     app->needAnalyze();
@@ -73,12 +72,6 @@ bool EditSubcircuitModelDialog::createModel() {
         const ExtListEntry &pin = model->extList[i];
         if (pin.busZ == 0)
             sideCounts[pin.side]++;
-        if (nodeSet.count(pin.node)) {
-            app->alert(Locale::LS("Can't have two input/output nodes connected!"));
-            model->remove();
-            return false;
-        }
-        nodeSet.insert(pin.node);
     }
 
     int xOffsetLeft = sideCounts[ChipElm::SIDE_W] > 0 ? 1 : 0;

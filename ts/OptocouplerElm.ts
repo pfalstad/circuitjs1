@@ -71,7 +71,7 @@ export class OptocouplerElm extends CompositeElm {
         }
     }
 
-    dumpXmlModel(doc: Document): void {
+    dumpModelXml(doc: Document): void {
         const model = this.diode.model;
         if (!(model.builtIn || model.dumped))
             model.dumpXml(doc);

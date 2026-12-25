@@ -150,7 +150,8 @@ void LatchElm::startIteration() {
         if (!p.output)
             p.value = nodes[i]->v > getThreshold();
     }
-    doLoad();
+    if (!skipAfterLoad())
+        doLoad();
 }
 
 void LatchElm::doStep() {

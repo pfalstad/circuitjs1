@@ -63,6 +63,7 @@
 #include "../elements/NoiseElm.h"
 #include "../elements/SubcircuitElm.h"
 #include "../elements/DarlingtonElm.h"
+#include "../elements/IGBTElm.h"
 #include "../elements/UnijunctionElm.h"
 #include "../elements/CrystalElm.h"
 #include "../elements/OTAElm.h"
@@ -77,6 +78,7 @@
 #include "../elements/VCCSElm.h"
 #include "../elements/SevenSegElm.h"
 #include "../elements/BusSplitterElm.h"
+#include "../elements/CompactBusSplitterElm.h"
 #include "../elements/TimeDelayRelayElm.h"
 #include "../elements/ROMElm.h"
 #include "../elements/SRAMElm.h"
@@ -98,6 +100,10 @@
 #include "../elements/TimerElm.h"
 #include "../elements/PisoShiftElm.h"
 #include "../elements/SipoShiftElm.h"
+#include "../elements/LinkElm.h"
+#include "../elements/UniversalShiftElm.h"
+#include "../elements/AddressableLatchElm.h"
+#include "../elements/DigitalComparatorElm.h"
 #include "../elements/LatchElm.h"
 #include "../elements/RingCounterElm.h"
 #include "../elements/Counter2Elm.h"
@@ -225,6 +231,7 @@ void registerElements() {
     reg<VCCSElm>("VCCSElm");
     reg<SevenSegElm>("SevenSegElm");
     reg<BusSplitterElm>("BusSplitterElm");
+    reg<CompactBusSplitterElm>("CompactBusSplitterElm");
     reg<TimeDelayRelayElm>("TimeDelayRelayElm");
     reg<ROMElm>("ROMElm");
     reg<SRAMElm>("SRAMElm");
@@ -246,6 +253,10 @@ void registerElements() {
     reg<TimerElm>("TimerElm");
     reg<PisoShiftElm>("PisoShiftElm");
     reg<SipoShiftElm>("SipoShiftElm");
+    reg<LinkElm>("LinkElm");
+    reg<UniversalShiftElm>("UniversalShiftElm");
+    reg<AddressableLatchElm>("AddressableLatchElm");
+    reg<DigitalComparatorElm>("DigitalComparatorElm");
     reg<LatchElm>("LatchElm");
     reg<RingCounterElm>("RingCounterElm");
     reg<Counter2Elm>("Counter2Elm");
@@ -270,6 +281,7 @@ void registerElements() {
     reg<DarlingtonElm>("DarlingtonElm");
     reg<NDarlingtonElm>("NDarlingtonElm");
     reg<PDarlingtonElm>("PDarlingtonElm");
+    reg<IGBTElm>("IGBTElm");
     reg<UnijunctionElm>("UnijunctionElm");
     reg<CrystalElm>("CrystalElm");
     reg<OTAElm>("OTAElm");

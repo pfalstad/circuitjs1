@@ -39,7 +39,7 @@ public:
     OptocouplerElm(int xx, int yy);
     OptocouplerElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st);
 
-    void dumpXmlModel(XmlElement *doc) override;
+    void dumpModelXml(XmlElement *doc) override;
     void dumpXml(XmlElement *doc, XmlElement *elem) override;
     void undumpXml(CircuitXMLDeserializer &xml) override;
     void reset() override;

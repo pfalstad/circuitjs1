@@ -54,8 +54,14 @@ public:
     Point getPost(int n) override { return ptEnds[n]; }
     int getPostCount() override { return 4; }
     void reset() override;
-    // compute effective inductance with saturation: L(I) = L0 / (1 + (I/Isat)^2)
-    double calcEffectiveInductance(double l0, double i, double isat);
+    // primary magnetizing inductance, with saturation: L(I) = L0 / (1 + (I/Isat)^2).
+    // the core sees the net ampere-turns of both windings, so I is the magnetizing current
+    // (referred to the primary), not either winding's own current.  load current mostly
+    // cancels out.  (using each winding's own current makes the model unstable)
+    double calcMagnetizingInductance();
+    // primary inductance, with saturation.  the leakage inductance is mostly in air, so it
+    // doesn't saturate
+    double calcPrimaryInductance();
     // compute a1-a4 companion model coefficients from effective inductances
     void computeCoefficients(double l1, double l2, double m);
     void stamp() override;

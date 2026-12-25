@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "Locale.h"
 #include "CustomLogicModel.h"
 
 #include <algorithm>
@@ -217,23 +218,22 @@ void CustomLogicModel::parseRules(EditInfo *ei) {
         std::string line = std::to_string(i + 1);
         if (s0.size() != 2) {
             if (ei != nullptr)
-                ei->setError("error on line " + line);
+                ei->setError(Locale::LSF("error on line %1", line));
             return;
         }
         if (s0[0].size() < inputs.size()) {
             if (ei != nullptr)
-                ei->setError("must have >= " + std::to_string(inputs.size()) + " digits on left side (line " + line + ")");
+                ei->setError(Locale::LSF("must have >= %1 digits on left side (line %2)", inputs.size(), line));
             return;
         }
         if (s0[0].size() > inputs.size() + outputs.size()) {
             if (ei != nullptr)
-                ei->setError("must have <= " + std::to_string(inputs.size() + outputs.size()) +
-                             " digits on left side (line " + line + ")");
+                ei->setError(Locale::LSF("must have <= %1 digits on left side (line %2)", inputs.size() + outputs.size(), line));
             return;
         }
         if (s0[1].size() != outputs.size()) {
             if (ei != nullptr)
-                ei->setError("must have " + std::to_string(outputs.size()) + " digits on right side (line " + line + ")");
+                ei->setError(Locale::LSF("must have %1 digits on right side (line %2)", outputs.size(), line));
             return;
         }
         const std::string &rl = s0[0];
@@ -246,7 +246,7 @@ void CustomLogicModel::parseRules(EditInfo *ei) {
             }
             if (xc < 'a' || xc > 'z') {
                 if (ei != nullptr)
-                    ei->setError("error on line " + line);
+                    ei->setError(Locale::LSF("error on line %1", line));
                 return;
             }
             // if a letter appears twice, capitalize it the 2nd time so we can compare

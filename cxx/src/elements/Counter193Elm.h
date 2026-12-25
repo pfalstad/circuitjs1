@@ -56,6 +56,10 @@ public:
     int getVoltageSourceCount() override { return bits + 2; }
     std::optional<EditInfo> getChipEditInfo(int n) override;
     void setChipEditValue(int n, EditInfo &ei) override;
+    void loadClock() override {
+        lastCPU = pins[cpuPost].value;
+        lastCPD = pins[cpdPost].value;
+    }
     void execute() override;
     int getDumpType() override { return 439; }
     std::string getXmlDumpType() override { return "ctr193"; }

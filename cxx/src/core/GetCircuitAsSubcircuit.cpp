@@ -17,9 +17,11 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include <set>
 #include <algorithm>
 #include <cstdlib>
 
+#include "Locale.h"
 #include "CircuitElm.h"
 #include "CircuitXMLSerializer.h"
 #include "CustomLogicModel.h"
@@ -68,9 +70,11 @@ SubcircuitModelRef SimulationManager::getCircuitAsComposite() {
 
     size_t nodeCount = sim->nodeList.size();
     std::vector<bool> used(nodeCount, false);
-    std::vector<bool> extnodes(nodeCount, false);
 
-    // find all the labeled nodes, get a list of them, and create a node number map
+    // find all the labeled nodes, get a list of them, and create a node number map.  labels with
+    // different names can share a node (pins connected inside the subcircuit); each gets a pin of
+    // its own.
+    std::set<std::string> seenLabels;
     for (size_t i = 0; i != sim->elmList.size(); i++) {
         CircuitElm *ce = sim->getElm((int) i);
         if (sel && !ce->isSelected())
@@ -81,7 +85,7 @@ SubcircuitModelRef SimulationManager::getCircuitAsComposite() {
         if (lne->isInternal())
             continue;
         // already added to list?
-        if (extnodes[ce->getNode(0)->index])
+        if (!seenLabels.insert(lne->text).second)
             continue;
 
         int side = ChipElm::SIDE_W;
@@ -94,7 +98,6 @@ SubcircuitModelRef SimulationManager::getCircuitAsComposite() {
 
         sideLabels[side].push_back(lne);
         for (int j = 0; j < lne->busWidth; j++) {
-            extnodes[ce->getNode(j)->index] = true;
             if (ce->getNode(j)->index == 0) {
                 app->alert("Node \"" + lne->text + "\" can't be connected to ground");
                 return nullptr;
@@ -160,7 +163,7 @@ SubcircuitModelRef SimulationManager::getCircuitAsComposite() {
         for (int j = 0; j != ce->getRefNodeCount(); j++) {
             int n = ce->getNode(ce->getRefNodeBase() + j)->index;
             if (n != 0 && !inModel[n]) {
-                app->alert("Element \"" + ce->getElmType() + "\" refers to a node outside the selection");
+                app->alert(Locale::LSF("Element '%1' refers to a node outside the selection", ce->getElmType()));
                 for (SwitchElm *se : closedSwitches)
                     se->position = 0;
                 return nullptr;

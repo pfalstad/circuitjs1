@@ -42,6 +42,7 @@ public:
     int getPostCount() override { return 4 + (hasReset() ? 1 : 0) + (hasSet() ? 1 : 0); }
     int getVoltageSourceCount() override { return 2; }
     void reset() override;
+    void loadClock() override { lastClock = pins[3].value; }
     void execute() override;
     int getDumpType() override { return 193; }
     std::optional<EditInfo> getChipEditInfo(int n) override;

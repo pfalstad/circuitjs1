@@ -24,6 +24,13 @@
 class StopTriggerElm : public CircuitElm {
 public:
     ELM_CLASS(StopTriggerElm)
+    // trigger types (index in the Trigger Type menu; saved in the circuit)
+    static constexpr int TYPE_GE = 0;
+    static constexpr int TYPE_LE = 1;
+    // ignores the voltage: stops when the delay has passed since the start, and again each
+    // time it passes after the circuit is restarted
+    static constexpr int TYPE_ALWAYS = 2;
+
     double triggerVoltage = 1;
     bool triggered = false;
     bool stopped = false;
@@ -52,6 +59,7 @@ public:
     void setPoints() override;
     void draw(Graphics &g) override;
     void stepFinished() override;
+    void checkCondition();
     double getVoltageDiff() override { return nodes[0]->v; }
     void getInfo(std::vector<std::string> &arr) override;
     std::optional<EditInfo> getEditInfo(int n) override;

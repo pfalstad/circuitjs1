@@ -240,7 +240,7 @@ void ModelManagerDialog::handleDelete() {
     std::string names;
     for (const TypedModel &tm : sel)
         names += (names.empty() ? "" : ", ") + tm.model->name;
-    if (!sim->confirm(Locale::LS("Are you sure you want to delete ") + names + "?"))
+    if (!sim->confirm(Locale::LSF("Are you sure you want to delete %1?", names)))
         return;
     for (const TypedModel &tm : sel)
         tm.type->registry->anyDelete(tm.model);

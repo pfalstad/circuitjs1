@@ -22,6 +22,8 @@
 #include <QLineEdit>
 #include <vector>
 
+#include "SearchScope.h"
+
 class CirSim;
 class QListWidget;
 struct PaletteCommand;
@@ -29,7 +31,9 @@ struct PaletteCommand;
 // Always-visible component search field (at the right end of the toolbar; the web
 // version puts it in the menu bar, which on macOS isn't part of the window). Typing
 // filters the element list directly, so placing a part no longer requires walking
-// through Draw -> submenu -> item. Enter or a click selects the placement mode.
+// through Draw -> submenu -> item. Enter or a click runs the selected entry.  A filter
+// button inside the field picks what is searched: everything (default), components only,
+// menu actions, or the example circuits (see SearchScope).
 //
 // The list is fed by CommandPaletteRegistry::componentCommands, i.e. the same
 // entries the command palette uses, so labels, translations and the
@@ -48,9 +52,19 @@ protected:
 private:
     static constexpr int MAX_RESULTS = 12;
     static constexpr int LIST_WIDTH = 340;
+    // Per-section caps in "all" mode, so one group can't crowd out the others.
+    static constexpr int MAX_ALL_COMPONENTS = 8;
+    static constexpr int MAX_ALL_MENU = 5;
+    static constexpr int MAX_ALL_CIRCUITS = 5;
 
+    struct Section {
+        const char *title;  // null: no heading
+        std::vector<PaletteCommand *> cmds;
+    };
+
+    void applyScope(SearchScopeSetting::Scope scope);
     void refresh();
-    void render(const QString &query);
+    void render(const QString &query, const std::vector<Section> &sections);
     void moveSelection(int delta);
     void select(int index);
     void clear();
@@ -61,5 +75,7 @@ private:
     // the focus, so typing stays in the field
     QListWidget *list;
     std::vector<PaletteCommand *> results;
+    std::vector<int> resultRows;  // list row of each result (section headings take rows too)
     int selected = 0;
+    int scopeListener = 0;
 };

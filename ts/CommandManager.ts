@@ -53,6 +53,7 @@ export class CommandManager {
     }
 
     menuPerformed(menu: string, item: string): void {
+        const fromKey = menu == "key";
         const contextPanel = this.app.ui?.contextPanel;
 
         // copying doesn't change anything, so it's allowed (e.g. when viewing a subcircuit),
@@ -156,6 +157,14 @@ export class CommandManager {
         // keep menuElm for the floating scope menu too: it is how scopepop finds its scope
         if (menu != "elm" && menu != "scopepop")
             this.app.mouse.menuElm = null;
+
+        // the menus disable these items when they don't apply, but a shortcut key gets here anyway
+        if (fromKey) {
+            const allowed = this.getFlipsAllowed(this.app.mouse.menuElm);
+            if ((item == "mirrorX" && !allowed.mirrorX) || (item == "mirrorY" && !allowed.mirrorY) ||
+                    ((item == "rotateCCW" || item == "rotateCW") && !allowed.rotate))
+                return;
+        }
 
         if (item == "cut")
             this.doCut();
@@ -281,19 +290,14 @@ export class CommandManager {
 
             if (item == "dock") {
                 const elm = this.app.mouse.menuElm as any;
-                if (sm.scopeCount == sm.scopes.length || !elm?.elmScope)
+                if (sm.isFull() || !elm?.elmScope)
                     return;
-                sm.scopes[sm.scopeCount] = elm.elmScope;
-                elm.clearElmScope();
-                sm.scopes[sm.scopeCount].position = sm.scopeCount;
-                sm.scopeCount++;
-                // remove the floating scope element itself.  (doDelete() would miss it, since
-                // it's not the mouse element any more, and would delete any selected elements)
-                const i = this.app.elmList.indexOf(elm);
-                if (i >= 0) {
-                    elm.delete();
-                    this.app.elmList.splice(i, 1);
-                }
+                const scope = elm.elmScope;
+                // (doDelete() would miss the floating scope element, since it's not the mouse
+                // element any more, and would delete any selected elements)
+                sm.removeScopeElm(elm);
+                scope.position = sm.scopeCount;
+                sm.scopes[sm.scopeCount++] = scope;
                 this.app.needAnalyze();      // need to rebuild scopeElmArr
             }
             if (item == "undock") {
@@ -339,12 +343,12 @@ export class CommandManager {
         }
 
         if (menu == "circuits" && item.indexOf("setup ") == 0) {
-            this.app.undoManager?.pushUndo();
+            this.app.undoManager?.pushUndo(true);
             const sp = item.indexOf(' ', 6);
             this.app.menus.readSetupFile(item.substring(6, sp), item.substring(sp + 1));
         }
         if (item == "newblankcircuit") {
-            this.app.undoManager?.pushUndo();
+            this.app.undoManager?.pushUndo(true);
             this.app.menus.readSetupFile("blank.txt", "Blank Circuit");
         }
 
@@ -518,6 +522,26 @@ export class CommandManager {
         return count;
     }
 
+    // which mirror/rotate commands can be used on the elements they would act on?  That's
+    // menuElm if it's not null and not selected, or else the selection, or else everything
+    // (the same choice as setMenuSelection() and prepareFlip() make)
+    getFlipsAllowed(menuElm: CircuitElm | null): { mirrorX: boolean; mirrorY: boolean; rotate: boolean } {
+        let elms: CircuitElm[];
+        if (menuElm != null && !menuElm.selected)
+            elms = [menuElm];
+        else {
+            elms = this.app.elmList.filter(ce => ce.isSelected());
+            if (elms.length == 0)
+                elms = this.app.elmList;
+        }
+        return {
+            mirrorX: elms.every(ce => ce.canFlipX()),
+            mirrorY: elms.every(ce => ce.canFlipY()),
+            // rotating is a diagonal flip and a vertical one
+            rotate:  elms.every(ce => ce.canFlipXY() && ce.canFlipY()),
+        };
+    }
+
     prepareFlip(): { cx: number; cy: number; count: number } {
         this.app.undoManager?.pushUndo();
         this.setMenuSelection();
@@ -640,7 +664,7 @@ export class CommandManager {
             const ce = elmList[i];
             if (ce.isSelected() && !ce.isScopeElm?.()) {
                 // only the models the copied elements use
-                ce.dumpXmlModel?.(doc);
+                ce.dumpModelXml?.(doc);
                 const elem = doc.createElement(ce.getXmlDumpType());
                 ce.dumpXml?.(doc, elem);
                 ce.dumpXmlState?.(doc, elem);

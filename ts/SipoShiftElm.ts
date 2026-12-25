@@ -88,6 +88,8 @@ export class SipoShiftElm extends ChipElm {
     getPostCount(): number { return 2 + this.bits; }
     getVoltageSourceCount(): number { return this.bits; }
 
+    loadClock(): void { this.clockstate = this.pins[1].value; }
+
     execute(): void {
         if (this.pins[1].value !== this.clockstate) {
             this.clockstate = this.pins[1].value;

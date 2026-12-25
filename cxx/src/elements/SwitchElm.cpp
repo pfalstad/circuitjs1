@@ -56,7 +56,8 @@ SwitchElm::SwitchElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st,
 
 void SwitchElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitElm::dumpXml(doc, elem);
-    if (position != 0)
+    // (flipping a switch doesn't count as modifying the circuit)
+    if (position != 0 && !CircuitXMLSerializer::comparing)
         CircuitXMLSerializer::dumpAttr(elem, "p", position);
     if (momentary)
         CircuitXMLSerializer::dumpAttr(elem, "mm", momentary);

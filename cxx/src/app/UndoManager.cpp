@@ -19,10 +19,46 @@
 
 #include "UndoManager.h"
 #include "CirSim.h"
+#include "core/Adjustable.h"
+#include "core/CircuitElm.h"
+#include "core/CircuitXMLSerializer.h"
 #include "core/ModelRegistry.h"
+#include "core/Scope.h"
+#include "core/XmlDoc.h"
 
 UndoItem::UndoItem(CirSim *sim, std::string d)
-    : dump(std::move(d)), scale(sim->transform[0]), transform4(sim->transform[4]), transform5(sim->transform[5]) {}
+    : dump(std::move(d)), key(makeKey(sim, dump)), scale(sim->transform[0]), transform4(sim->transform[4]),
+      transform5(sim->transform[5]) {}
+
+// Like the dump, but with only the state the user can edit, and without the scopes' auto
+// scale.  Unlike the dump used to check for unsaved changes, it has switch and slider
+// positions and the scopes, since undo restores those.
+std::string UndoItem::makeKey(CirSim *sim, const std::string &dump) {
+    ModelRegistryBase::clearAllDumpedFlags();
+    XmlElement root("cir");
+    for (CircuitElm *ce : sim->elmList) {
+        // dumpXml() may add a model to the root first, so append the element afterwards
+        auto elem = std::make_unique<XmlElement>(ce->getXmlDumpType());
+        ce->dumpXml(&root, elem.get());
+        ce->dumpUserState(&root, elem.get());
+        root.appendChild(std::move(elem));
+    }
+    size_t elmCount = root.children.size();
+    ScopeManager *sm = sim->scopeManager;
+    for (int i = 0; i != sm->scopeCount; i++)
+        sm->scopes[i]->dumpXml(&root);
+    // auto scale changes by itself (a manual scale is in ms)
+    for (size_t i = elmCount; i < root.children.size(); i++)
+        for (auto &plot : root.children[i]->children)
+            if (!plot->hasAttribute("ms"))
+                plot->removeAttribute("sc");
+    for (Adjustable *adj : sim->adjustables)
+        adj->dumpXml(&root, sim);
+    // the circuit's own settings are in the dump's root tag
+    std::string settings = CirSim::withoutSliders(dump.substr(0, dump.find('>') + 1));
+    return settings + "\n" + std::to_string(sim->hintType) + "\n" + std::to_string(sim->hintItem1) + "\n" +
+        std::to_string(sim->hintItem2) + "\n" + CircuitXMLSerializer::prettyPrint(&root);
+}
 
 void UndoManager::pushUndo() {
     redoStack.clear();
@@ -45,14 +81,14 @@ void UndoManager::doRedo() {
 
 // load the top state of the from stack, pushing the current state onto the other stack
 void UndoManager::undoOrRedo(std::vector<UndoItem> &from, std::vector<UndoItem> &to) {
-    std::string dump = sim->dumpCircuit();
-    // skip states identical to the current one (edits push the state after the change too),
-    // so undo doesn't appear to do nothing
-    std::string cur = CirSim::withoutSliders(dump);
-    while (!from.empty() && CirSim::withoutSliders(from.back().dump) == cur)
+    UndoItem cur(sim, sim->dumpCircuit());
+    // skip states that are the same as the current one except for simulation state like
+    // capacitor voltages (edits push the state after the change too, and it's different by
+    // now if the simulation is running), so undo doesn't appear to do nothing
+    while (!from.empty() && from.back().key == cur.key)
         from.pop_back();
     if (!from.empty()) {
-        to.emplace_back(sim, std::move(dump));
+        to.push_back(std::move(cur));
         UndoItem ui = std::move(from.back());
         from.pop_back();
         loadUndoItem(ui);

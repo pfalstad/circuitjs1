@@ -38,7 +38,7 @@ public:
     bool showPropertiesOnCreate() override { return false; }
     ELM_CLASS(RelayElm)
     RegistryModel *getModel() override;
-    void dumpXmlModel(XmlElement *doc) override;
+    void dumpModelXml(XmlElement *doc) override;
     static constexpr int FLAG_SWAP_COIL = 1;
     static constexpr int FLAG_SHOW_BOX = 2;
     static constexpr int FLAG_BOTH_SIDES_COIL = 4;

@@ -36,6 +36,12 @@ export class ScopePlot implements HistoryWatcher {
     // except ScopeTrigger's edge detection reads minValues/maxValues instead (see below).
     liveMin: number[];
     liveMax: number[];
+    // average value over each point's time steps, for the FFT.  The midpoint of min and max
+    // won't do: it lets frequencies above what the scope can show alias at full strength.
+    private liveMean: number[] = [];
+    private meanSum: number = 0;    // integral of the value over the current point so far
+    private meanTime: number = 0;   // time it covers (seconds, or ticks for a digital plot)
+    private lastSampleTime: number = 0;
     scopePointCount: number;
     ptr: number; // ptr is pointer to the current sample
     value: number; // Value - the property being shown - e.g. VAL_CURRENT
@@ -68,6 +74,7 @@ export class ScopePlot implements HistoryWatcher {
     // laps it - long before a rare trigger event comes around again. null means show live data.
     private frozenMin: number[] | null = null;
     private frozenMax: number[] | null = null;
+    private frozenMean: number[] | null = null;
     // Earliest `history` tick ScopeTrigger still needs kept to build a pending snapshot from
     // (see freezeFromHistory()), or -1 if none - folded into historyFloor() below.
     triggerFloor: number = -1;
@@ -230,6 +237,7 @@ export class ScopePlot implements HistoryWatcher {
     set minValues(a: number[]) { this.liveMin = a; this.thaw(); }
     get maxValues(): number[] { return this.frozenMax ?? this.liveMax; }
     set maxValues(a: number[]) { this.liveMax = a; this.thaw(); }
+    get meanValues(): number[] { return this.frozenMean ?? this.liveMean; }
 
     // Builds the trigger snapshot straight from `history` rather than from the live buffer,
     // which may never have held these columns at all (a frame that jumps further than the whole
@@ -240,12 +248,13 @@ export class ScopePlot implements HistoryWatcher {
         const spc = this.scopePointCount;
         this.frozenMin = new Array(spc).fill(0);
         this.frozenMax = new Array(spc).fill(0);
+        this.frozenMean = new Array(spc).fill(0);
         if (this.digitalChip !== null)
-            this.fillColumnsFromHistory(this.frozenMin, this.frozenMax, startIdx, nCols, startTick);
+            this.fillColumnsFromHistory(this.frozenMin, this.frozenMax, this.frozenMean, startIdx, nCols, startTick);
     }
 
     thaw(): void {
-        this.frozenMin = this.frozenMax = null;
+        this.frozenMin = this.frozenMax = this.frozenMean = null;
     }
 
     startIndex(w: number): number {
@@ -266,8 +275,12 @@ export class ScopePlot implements HistoryWatcher {
         this.acCount = 0;
         const oldMin = this.liveMin;
         const oldMax = this.liveMax;
+        const oldMean = this.liveMean;
         this.liveMin = new Array(spc).fill(0);
         this.liveMax = new Array(spc).fill(0);
+        this.liveMean = new Array(spc).fill(0);
+        this.meanSum = this.meanTime = 0;
+        this.lastSampleTime = SimulationManager.theSim!.t;
         if (oldMin !== null && oldMin.length > 0 && !full) {
             // preserve old data if possible
             let i;
@@ -276,6 +289,7 @@ export class ScopePlot implements HistoryWatcher {
                 const i2 = (this.ptr - i) & (oldSpc - 1);
                 this.liveMin[i1] = oldMin[i2];
                 this.liveMax[i1] = oldMax[i2];
+                this.liveMean[i1] = oldMean[i2] ?? 0;
             }
         } else
             this.lastUpdateTime = SimulationManager.theSim!.t;
@@ -314,17 +328,24 @@ export class ScopePlot implements HistoryWatcher {
             this.liveMin[this.ptr] = v;
         if (v > this.liveMax[this.ptr])
             this.liveMax[this.ptr] = v;
+        // weight by the time step, which can vary
+        const t = SimulationManager.theSim!.t;
+        const dt = t > this.lastSampleTime ? t - this.lastSampleTime : SimulationManager.theSim!.maxTimeStep;
+        this.lastSampleTime = t;
+        this.meanSum += v * dt;
+        this.meanTime += dt;
+        this.liveMean[this.ptr] = this.meanSum / this.meanTime;
         // A while, not an if: on the digital path this runs once per frame rather than once per
         // tick, so one call can cover many columns - each gets this frame's sample (a staircase,
         // but on the right timebase). Under the per-tick analog solve it advances at most once.
         const colTime = SimulationManager.theSim!.maxTimeStep * this.scopePlotSpeed;
-        const t = SimulationManager.theSim!.t;
         // more than a whole window behind (e.g. a fresh plot): skip ahead instead of looping
         if (t - this.lastUpdateTime > colTime * this.scopePointCount)
             this.lastUpdateTime += Math.floor((t - this.lastUpdateTime) / colTime - this.scopePointCount) * colTime;
         while (t - this.lastUpdateTime >= colTime) {
             this.ptr = (this.ptr + 1) & (this.scopePointCount - 1);
-            this.liveMin[this.ptr] = this.liveMax[this.ptr] = v;
+            this.liveMin[this.ptr] = this.liveMax[this.ptr] = this.liveMean[this.ptr] = v;
+            this.meanSum = this.meanTime = 0;
             this.lastUpdateTime += colTime;
         }
     }
@@ -403,7 +424,10 @@ export class ScopePlot implements HistoryWatcher {
             // a column whose colEnd === now open, rather than opening an empty one past it).
             const colEndNow = Math.ceil((now + epoch) / sp) * sp - epoch;
             const windowStart = colEndNow - spc * sp;
-            const curVal = this.fillColumnsFromHistory(this.liveMin, this.liveMax, 0, spc, windowStart);
+            const curVal = this.fillColumnsFromHistory(this.liveMin, this.liveMax, this.liveMean, 0, spc, windowStart, now);
+            // the last column is still open: the steady-state branch adds to its average
+            this.meanTime = now - (colEndNow - sp);
+            this.meanSum = this.liveMean[spc - 1] * this.meanTime;
 
             // See startIndex()/reset()'s (ptr - i) & (spc - 1) convention: ptr is the newest
             // column. liveMin/liveMax were just filled oldest-to-newest at indices
@@ -437,6 +461,11 @@ export class ScopePlot implements HistoryWatcher {
             while (cursor < now) {
                 const nextHistTime = hIdx < hist.length ? Number(hist[hIdx].time) : Infinity;
                 const boundary = Math.min(now, colEnd);
+                const next = Math.min(nextHistTime, boundary);
+                this.meanSum += (val ? hv : 0) * (next - cursor);
+                this.meanTime += next - cursor;
+                if (this.meanTime > 0)
+                    this.liveMean[this.ptr] = this.meanSum / this.meanTime;
                 if (nextHistTime < boundary) {
                     // A transition happens before the current column closes (and before `now`) -
                     // fold the new value into the still-open column. The value that was in effect
@@ -463,8 +492,9 @@ export class ScopePlot implements HistoryWatcher {
                         // open the next one flat at the currently-held value, same as timeStep()'s
                         // own ptr advance.
                         this.ptr = (this.ptr + 1) & (spc - 1);
-                                    const v = val ? hv : 0;
-                        this.liveMin[this.ptr] = this.liveMax[this.ptr] = v;
+                        const v = val ? hv : 0;
+                        this.liveMin[this.ptr] = this.liveMax[this.ptr] = this.liveMean[this.ptr] = v;
+                        this.meanSum = this.meanTime = 0;
                         colEnd += sp;
                     }
                 }
@@ -476,9 +506,11 @@ export class ScopePlot implements HistoryWatcher {
         this.lastValue = this.curDigitalVal ? hv : 0;
     }
 
-    // Fills `n` columns of min/max starting at index `start` (mod their length) from `history`,
+    // Fills `n` columns of min/max/mean starting at index `start` (mod their length) from `history`,
     // column `start` covering ticks [tick0, tick0 + sp). Returns the value in effect at the end.
-    private fillColumnsFromHistory(min: number[], max: number[], start: number, n: number, tick0: number): number {
+    // `now` is where history stops, if that's partway through the last column.
+    private fillColumnsFromHistory(min: number[], max: number[], mean: number[], start: number, n: number,
+            tick0: number, now: number = Infinity): number {
         const chip = this.digitalChip!;
         const hist = chip.history;
         const sp = this.scopePlotSpeed;
@@ -508,7 +540,14 @@ export class ScopePlot implements HistoryWatcher {
             const colEnd = tick0 + (col + 1) * sp;
             const v0 = curVal ? hv : 0;
             let mn = v0, mx = v0;
+            let sum = 0;
+            const colStart = colEnd - sp, meanEnd = Math.min(colEnd, now);
+            let cursor = colStart;
             while (hIdx < hist.length && Number(hist[hIdx].time) < colEnd) {
+                // (a transition before this column can only be one at the search floor)
+                const time = Math.max(cursor, Math.min(meanEnd, Number(hist[hIdx].time)));
+                sum += (curVal ? hv : 0) * (time - cursor);
+                cursor = time;
                 curVal = hist[hIdx].value;
                 const v = curVal ? hv : 0;
                 if (v < mn) mn = v;
@@ -517,6 +556,9 @@ export class ScopePlot implements HistoryWatcher {
             }
             min[(start + col) & mask] = mn;
             max[(start + col) & mask] = mx;
+            const vEnd = curVal ? hv : 0;
+            sum += vEnd * Math.max(0, meanEnd - cursor);
+            mean[(start + col) & mask] = meanEnd > colStart ? sum / (meanEnd - colStart) : vEnd;
         }
         return curVal;
     }

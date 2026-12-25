@@ -19,6 +19,8 @@
 
 #include "ScopeManager.h"
 
+#include <algorithm>
+
 #include "../elements/ScopeElm.h"
 
 #include "CircuitElm.h"
@@ -242,11 +244,48 @@ void ScopeManager::separateAll() {
 }
 
 void ScopeManager::addScope(std::unique_ptr<Scope> sc) {
-    if (scopeCount >= (int) scopes.size())
+    if (isFull())
         return;
     if (sc->position < 0)
         sc->position = scopeCount;
     scopes[scopeCount++] = std::move(sc);
+}
+
+std::vector<std::unique_ptr<Scope>> ScopeManager::setColumns(const std::vector<std::vector<Scope *>> &cols,
+                                                             std::unique_ptr<Scope> added) {
+    std::vector<std::unique_ptr<Scope>> rest;
+    for (int i = 0; i != scopeCount; i++)
+        rest.push_back(std::move(scopes[i]));
+    if (added)
+        rest.push_back(std::move(added));
+    int n = 0, pos = 0;
+    for (const std::vector<Scope *> &col : cols) {
+        if (col.empty())
+            continue;
+        for (Scope *s : col) {
+            auto it = std::find_if(rest.begin(), rest.end(), [s](const auto &p) { return p.get() == s; });
+            s->position = pos;
+            scopes[n++] = std::move(*it);
+            rest.erase(it);
+        }
+        pos++;
+    }
+    scopeCount = n;
+    scopeSelected = -1;
+    return rest;
+}
+
+std::unique_ptr<Scope> ScopeManager::removeScopeElm(ScopeElm *elm) {
+    std::unique_ptr<Scope> s = elm->takeElmScope();
+    auto it = std::find(sim->elmList.begin(), sim->elmList.end(), elm);
+    if (it != sim->elmList.end()) {
+        sim->elmList.erase(it);
+        sim->addToFreeList(elm);
+    }
+    // (this is rebuilt when the circuit is analyzed, but the mouse could be pressed before that)
+    auto &arr = sim->scopeElmArr;
+    arr.erase(std::remove(arr.begin(), arr.end(), elm), arr.end());
+    return s;
 }
 
 void ScopeManager::clearScopes() {
