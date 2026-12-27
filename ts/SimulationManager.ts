@@ -1805,7 +1805,9 @@ export class SimulationManager {
 	if (!this.digitalReady || this.digitalGraph == null || this.elmList.length === 0)
 	    return;
 
-	const steprate = Math.trunc(160 * this.app.getIterCount());
+	// live audio needs real time, whatever the speed slider says (unless it's at 0)
+	const steprate = this.analogOutputs?.isLive && this.app.getIterCount() > 0 ?
+	    1 / this.maxTimeStep : Math.trunc(160 * this.app.getIterCount());
 	const tm = Date.now();
 	const lit = this.lastIterTime;
 	if (lit === 0) {

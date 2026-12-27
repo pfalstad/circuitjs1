@@ -90,6 +90,9 @@ export class AnalogOutputs implements HistoryWatcher {
     /** Whether there are audio outputs, so that every run has to be watched and replayed. */
     get hasAudio(): boolean { return this.audio.length > 0; }
 
+    /** Whether an audio output is playing live, so the simulation should run at real time. */
+    get isLive(): boolean { return this.audio.some(a => a.elm.isLive()); }
+
     historyFloor(): number { return this.processedTo; }
 
     /** Sets every input from its chip's current value and updates the outputs. */
