@@ -542,25 +542,47 @@ export class CommandManager {
     prepareFlip(): { cx: number; cy: number; count: number } {
         this.app.undoManager?.pushUndo();
         this.setMenuSelection();
-        let minx = 30000, maxx = -30000;
-        let miny = 30000, maxy = -30000;
+        let minx = Infinity, maxx = -Infinity;
+        let miny = Infinity, maxy = -Infinity;
         const count = this.countSelected();
         for (const ce of this.app.elmList) {
             if (ce.isSelected() || count == 0) {
-                minx = Math.min(ce.x, Math.min(ce.x2, minx));
-                maxx = Math.max(ce.x, Math.max(ce.x2, maxx));
-                miny = Math.min(ce.y, Math.min(ce.y2, miny));
-                maxy = Math.max(ce.y, Math.max(ce.y2, maxy));
+                const b = ce.getFlipBounds();
+                minx = Math.min(minx, b.x);
+                maxx = Math.max(maxx, b.x + b.width);
+                miny = Math.min(miny, b.y);
+                maxy = Math.max(maxy, b.y + b.height);
             }
         }
-        // Java's int division truncates toward zero; replicate that here so cx/cy stay integers.
-        return { cx: Math.trunc((minx + maxx) / 2), cy: Math.trunc((miny + maxy) / 2), count };
+        // (nothing to flip)
+        if (minx > maxx)
+            return { cx: 0, cy: 0, count };
+        return { cx: (minx + maxx) / 2, cy: (miny + maxy) / 2, count };
+    }
+
+    // Mirroring and rotating have to move things by whole grid squares, or terminals would end
+    // up off the grid.  So when the center isn't on the grid, it may have to move.  To keep
+    // elements from drifting away when that's done repeatedly, the center always stays in the
+    // same grid square (counting its top and left edges as part of it).  Then mirroring twice,
+    // rotating four times, or rotating once each way puts everything back where it was.
+
+    // the top or left edge of the grid square a coordinate of the center is in
+    private gridFloor(c: number): number {
+        const g = this.app.gridSize;
+        return Math.floor(c / g) * g;
+    }
+
+    // twice the coordinate to reflect about, given that coordinate of the center: the edge of
+    // the center's grid square if it's on that, or else the middle of the square
+    private reflectAbout(c: number): number {
+        const edge = this.gridFloor(c);
+        return edge * 2 + (c == edge ? 0 : this.app.gridSize);
     }
 
     // mirror horizontally (flip left-right)
     mirrorX(): void {
         const fi = this.prepareFlip();
-        const center2 = fi.cx * 2;
+        const center2 = this.reflectAbout(fi.cx);
         for (const ce of this.app.elmList)
             if (ce.isSelected() || fi.count == 0)
                 ce.flipX(center2, fi.count);
@@ -570,40 +592,38 @@ export class CommandManager {
     // mirror vertically (flip top-bottom)
     mirrorY(): void {
         const fi = this.prepareFlip();
-        const center2 = fi.cy * 2;
+        const center2 = this.reflectAbout(fi.cy);
         for (const ce of this.app.elmList)
             if (ce.isSelected() || fi.count == 0)
                 ce.flipY(center2, fi.count);
         this.app.needAnalyze();
     }
 
-    // rotate 90 degrees counterclockwise: a diagonal flip followed by a vertical flip cancels out the mirroring and leaves a pure rotation
-    rotateCCW(): void {
+    // Rotating is a diagonal flip and a vertical one, which cancels out the mirroring; the
+    // direction depends on which is first.
+    private rotate(clockwise: boolean): void {
         const fi = this.prepareFlip();
-        const center2 = fi.cy * 2;
-        const xmy = this.app.snapGrid(fi.cx - fi.cy);
+        // the diagonal flip swaps the corners of the center's grid square, and the vertical
+        // one reflects the coordinate that rotating negates: y clockwise, or else x
+        const left = this.gridFloor(fi.cx), top = this.gridFloor(fi.cy);
+        const xmy = left - top;
+        const center2 = clockwise ? this.reflectAbout(fi.cy) : this.reflectAbout(fi.cx) - xmy * 2;
         for (const ce of this.app.elmList) {
             if (ce.isSelected() || fi.count == 0) {
-                ce.flipXY(xmy, fi.count);
-                ce.flipY(center2, fi.count);
+                if (clockwise) {
+                    ce.flipY(center2, fi.count);
+                    ce.flipXY(xmy, fi.count);
+                } else {
+                    ce.flipXY(xmy, fi.count);
+                    ce.flipY(center2, fi.count);
+                }
             }
         }
         this.app.needAnalyze();
     }
 
-    // rotate 90 degrees clockwise: same two flips as rotateCCW(), in the opposite order, giving the opposite rotation direction
-    rotateCW(): void {
-        const fi = this.prepareFlip();
-        const center2 = fi.cy * 2;
-        const xmy = this.app.snapGrid(fi.cx - fi.cy);
-        for (const ce of this.app.elmList) {
-            if (ce.isSelected() || fi.count == 0) {
-                ce.flipY(center2, fi.count);
-                ce.flipXY(xmy, fi.count);
-            }
-        }
-        this.app.needAnalyze();
-    }
+    rotateCCW(): void { this.rotate(false); }
+    rotateCW(): void { this.rotate(true); }
 
     doCut(): void {
         this.setMenuSelection();

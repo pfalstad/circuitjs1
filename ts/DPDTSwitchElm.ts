@@ -268,11 +268,25 @@ export class DPDTSwitchElm extends SwitchElm {
 
     getShortcut(): number { return 0; }
 
+    // distance from the first pole (which is at x, y) to the last
+    private getPoleSpan(): number { return this.openhs * 3 * (this.poleCount - 1); }
+
+    // (all the poles)
+    getFlipBounds(): Rectangle {
+        const r = super.getFlipBounds();
+        if (this.dx !== 0 && this.dy !== 0)
+            return r;
+        const ox = -Math.trunc(this.dpx1 * this.getPoleSpan()), oy = -Math.trunc(this.dpy1 * this.getPoleSpan());
+        return new Rectangle(r.x + Math.min(ox, 0), r.y + Math.min(oy, 0),
+                             r.width + Math.abs(ox), r.height + Math.abs(oy));
+    }
+
+    // the last pole becomes the first
     flip(): void {
         if (this.dx === 0)
-            this.x = this.x2 = this.x - Math.trunc(this.dpx1 * this.openhs * 3);
+            this.x = this.x2 = this.x - Math.trunc(this.dpx1 * this.getPoleSpan());
         if (this.dy === 0)
-            this.y = this.y2 = this.y - Math.trunc(this.dpy1 * this.openhs * 3);
+            this.y = this.y2 = this.y - Math.trunc(this.dpy1 * this.getPoleSpan());
         this.position = 1 - this.position;
     }
 

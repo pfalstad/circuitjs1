@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { Rectangle } from "./Rectangle";
 import { CircuitElm } from "./CircuitElm";
 import { CircuitNode } from "./CircuitNode";
 import { Graphics } from "./Graphics";
@@ -730,6 +731,12 @@ export abstract class ChipElm extends CircuitElm {
         if (s === ChipElm.SIDE_W) return ChipElm.SIDE_E;
         if (s === ChipElm.SIDE_E) return ChipElm.SIDE_W;
         return s;
+    }
+
+    // (the area between the corner pins)
+    getFlipBounds(): Rectangle {
+        return new Rectangle(this.x + this.cspc2, this.y,
+                             (this.flippedSizeX - 1) * this.cspc2, (this.flippedSizeY - 1) * this.cspc2);
     }
 
     flipX(center2: number, count: number): void {

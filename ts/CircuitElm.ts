@@ -696,6 +696,13 @@ export abstract class CircuitElm implements Editable {
         this.setPoints();
     }
 
+    // the area flipX(), flipY() and flipXY() flip, for finding the center of what's being
+    // flipped.  Flipping the element has to flip this too, or repeated flips could drift.
+    getFlipBounds(): Rectangle {
+        return new Rectangle(Math.min(this.x, this.x2), Math.min(this.y, this.y2),
+                             Math.abs(this.x2 - this.x), Math.abs(this.y2 - this.y));
+    }
+
     flipX(center2: number, count: number): void {
         this.x  = center2 - this.x;
         this.x2 = center2 - this.x2;

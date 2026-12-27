@@ -34,6 +34,7 @@
 // 0, 4 = junction capacitance
 // Its resistor is a ThyristorSwitch, which can settle part way on.
 
+import { Rectangle } from "./Rectangle";
 import { CircuitElm } from "./CircuitElm";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
@@ -389,6 +390,13 @@ export class SCRElm extends CircuitElm {
         }
         if (n === 4)
             this.junctionCap.capacitance = Math.max(ei.value, 0);
+    }
+
+    // x2, y2 is off to one side of the second terminal, to say which side the gate is on
+    // (or not; see fixEnds()), so use the terminal
+    getFlipBounds(): Rectangle {
+        const p1 = this.point1, p2 = this.point2;
+        return new Rectangle(Math.min(p1.x, p2.x), Math.min(p1.y, p2.y), Math.abs(p2.x - p1.x), Math.abs(p2.y - p1.y));
     }
 
     // if point1 and point2 are in line, then we don't know which way the gate

@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { Rectangle } from "./Rectangle";
 import { CompositeElm } from "./CompositeElm";
 import { SubcircuitChipElm } from "./SubcircuitChipElm";
 import { SubcircuitModel } from "./SubcircuitModel";
@@ -236,6 +237,11 @@ export class SubcircuitElm extends CompositeElm {
 
     getPostCount(): number { return this.postCount; }
     getPostWidth(n: number): number { return this.chip ? this.chip.getPostWidth(n) : 1; }
+
+    getFlipBounds(): Rectangle {
+        const c = this.chip;
+        return new Rectangle(this.x + c.cspc2, this.y, (c.flippedSizeX - 1) * c.cspc2, (c.flippedSizeY - 1) * c.cspc2);
+    }
 
     flipX(center2: number, count: number): void {
         this.flags ^= ChipElm.FLAG_FLIP_X;
