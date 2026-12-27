@@ -103,13 +103,16 @@ export class Toolbar {
 
         const switchInfo = [this.switchIcon, "SwitchElm", this.pushSwitchIcon, "PushSwitchElm", this.spdtIcon, "Switch2Elm",
                             this.dpdtIcon, "DPDTSwitchElm", this.aswitch1Icon, "AnalogSwitchElm",
-                            this.aswitch2Icon, "AnalogSwitch2Elm"];
+                            this.aswitch2Icon, "AnalogSwitch2Elm",
+                            this.relayIcon, "RelayElm", this.relayCoilIcon, "RelayCoilElm",
+                            this.relayContactIcon, "RelayContactElm"];
         this.element.appendChild(this.createButtonSet(switchInfo));
 
         const opAmpInfo = [this.opAmpBotIcon, "OpAmpElm", this.opAmpTopIcon, "OpAmpSwapElm"];
         this.element.appendChild(this.createButtonSet(opAmpInfo));
 
-        const transistorInfo = [this.transistorIcon, "NTransistorElm", this.pnpTransistorIcon, "PTransistorElm"];
+        const transistorInfo = [this.transistorIcon, "NTransistorElm", this.pnpTransistorIcon, "PTransistorElm",
+                                this.scrIcon, "SCRElm", this.triacIcon, "TriacElm", this.diacIcon, "DiacElm"];
         this.element.appendChild(this.createButtonSet(transistorInfo));
 
         const fetInfo = [this.fetIcon, "NMosfetElm", this.fetIcon2, "PMosfetElm",
@@ -125,17 +128,21 @@ export class Toolbar {
         this.element.appendChild(this.createButtonSet(gateInfo));
 
         const logicInfo = [this.logicInputIcon, "LogicInputElm", this.logicOutputIcon, "LogicOutputElm",
-                           this.analogOutputIcon, "OutputElm"];
+                           this.analogOutputIcon, "OutputElm", this.lampIcon, "LampElm",
+                           this.sevenSegIcon, "SevenSegElm"];
         this.element.appendChild(this.createButtonSet(logicInfo));
 
         const meterInfo = [this.voltmeterIcon, "ProbeElm", this.ammeterIcon, "AmmeterElm", this.ohmmeterIcon, "OhmMeterElm"];
         this.element.appendChild(this.createButtonSet(meterInfo));
 
-        const labelInfo = [this.labeledNodeIcon, "LabeledNodeElm", this.textIcon, "TextElm"];
+        const labelInfo = [this.labeledNodeIcon, "LabeledNodeElm", this.textIcon, "TextElm",
+                           this.boxIcon, "BoxElm", this.lineIcon, "LineElm"];
         this.element.appendChild(this.createButtonSet(labelInfo));
 
         const chipInfo = [this.dFlipFlopIcon, "DFlipFlopElm", this.jkFlipFlopIcon, "JKFlipFlopElm",
-                          this.timerIcon, "TimerElm", this.counterIcon, "CounterElm"];
+                          this.tFlipFlopIcon, "TFlipFlopElm", this.latchIcon, "LatchElm",
+                          this.counterIcon, "CounterElm", this.muxIcon, "MultiplexerElm",
+                          this.adderIcon, "FullAdderElm", this.timerIcon, "TimerElm"];
         this.element.appendChild(this.createButtonSet(chipInfo));
 
         // Create and add the mode label
@@ -330,6 +337,8 @@ export class Toolbar {
         const paletteContainer = document.createElement('div');
         paletteContainer.style.display = 'none';
         paletteContainer.className = 'palette-container';  // look and position: style.css
+        if (info.length / 2 > 6)
+            paletteContainer.classList.add('twoColumns');
 
         for (let i = 0; i < info.length; i += 2) {
             // Create each variant button
@@ -546,8 +555,24 @@ export class Toolbar {
     readonly ohmmeterIcon = lineIcon(iconCircle(12, 12, 7.5) + iconPath('M1 12H4.5M19.5 12H23') + iconText('\u03a9', 12, 12.5, 10));
     readonly labeledNodeIcon = lineIcon(iconPath('M1 12H7') + iconText('abc', 15.8, 11.5, 9));
     readonly textIcon = lineIcon(iconText('abc', 12, 11.5, 12));
-    readonly dFlipFlopIcon = lineIcon(iconPath('M5 3H19V21H5ZM1 8H5M1 16H5M19 8H23M5 14L8 16L5 18') + iconText('D', 13, 12.5, 11));
-    readonly jkFlipFlopIcon = lineIcon(iconPath('M5 3H19V21H5ZM1 7H5M1 12H5M1 17H5M19 7H23M5 10L8 12L5 14') + iconText('JK', 13.4, 12.5, 8.5));
+    readonly dFlipFlopIcon = lineIcon(iconPath('M5 3H19V21H5ZM1 8H5M1 16H5M19 8H23') + iconText('D', 12, 12.5, 11));
+    readonly jkFlipFlopIcon = lineIcon(iconPath('M5 3H19V21H5ZM1 7H5M1 12H5M1 17H5M19 7H23') + iconText('JK', 12, 12.5, 9));
     readonly timerIcon = lineIcon(iconPath('M3 4H21V20H3ZM1 8H3M1 16H3M21 8H23M21 16H23') + iconText('555', 12, 12.5, 9));
     readonly counterIcon = lineIcon(iconPath('M3 4H21V20H3ZM1 12H3M21 7H23M21 12H23M21 17H23') + iconText('CTR', 12, 12.5, 8));
+
+    readonly tFlipFlopIcon = lineIcon(iconPath('M5 3H19V21H5ZM1 8H5M1 16H5M19 8H23') + iconText('T', 12, 12.5, 11));
+    readonly latchIcon = lineIcon(iconPath('M3 4H21V20H3ZM1 8H3M1 16H3M21 8H23M21 16H23') + iconText('REG', 12, 12.5, 8));
+    readonly muxIcon = lineIcon(iconPath('M6 2V22L18 17V7ZM2 7H6M2 12H6M2 17H6M18 12H22M12 19.5V23'));
+    readonly adderIcon = lineIcon(iconPath('M3 4H21V20H3ZM1 8H3M1 16H3M21 12H23M12 8V16M8 12H16'));
+    readonly relayIcon = lineIcon(iconPath('M1 19H5C5 14.5 9.7 14.5 9.7 19C9.7 14.5 14.3 14.5 14.3 19C14.3 14.5 19 14.5 19 19H23M1 7H6L17 2.5M18 7H23') +
+        "<path stroke-dasharray='1.5 2' d='M12 5.5V14'/>");
+    readonly relayCoilIcon = lineIcon(iconPath('M12 1V7M12 17V23M4 7H20V17H4Z'));
+    readonly relayContactIcon = lineIcon(iconPath('M12 1V7M12 23V17L6.5 7.5'));
+    readonly scrIcon = lineIcon(iconPath('M1 10H8M16 10H23M16 5V15M16 10L20 15V21') + iconFill('M8 5V15L16 10Z'));
+    readonly triacIcon = lineIcon(iconPath('M12 1V8M12 16V23M3 8H21M3 16H21M12 16L17 20H22') + iconFill('M3.5 8H11.5L7.5 16Z') + iconFill('M12.5 16H20.5L16.5 8Z'));
+    readonly diacIcon = lineIcon(iconPath('M12 1V8M12 16V23M3 8H21M3 16H21') + iconFill('M3.5 8H11.5L7.5 16Z') + iconFill('M12.5 16H20.5L16.5 8Z'));
+    readonly lampIcon = lineIcon(iconCircle(12, 9, 7) + iconPath('M5 22V17L9.5 9H14.5L19 17V22'));
+    readonly sevenSegIcon = lineIcon(iconPath('M4 2H20V22H4Z') + "<g stroke-width='2'>" + iconPath('M9 6H15V18H9ZM9 12H15') + "</g>");
+    readonly boxIcon = lineIcon("<rect x='3' y='5' width='18' height='14' stroke-dasharray='3 2.5'/>");
+    readonly lineIcon = lineIcon("<path stroke-dasharray='3 2.5' d='M3 19L21 5'/>");
 }

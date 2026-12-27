@@ -1334,6 +1334,13 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
     box-shadow: var(--shadow);
 }
 
+.palette-container.twoColumns {
+    flex-flow: row wrap;
+    column-gap: 8px;
+    width: 88px;
+    box-sizing: content-box;
+}
+
 .paletteVariant {
     color: var(--text);
     cursor: pointer;
