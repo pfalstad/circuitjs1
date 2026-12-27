@@ -125,6 +125,91 @@ export class EditDialog extends Dialog {
         btnRow.appendChild(cancelBtn);
 
         this.dialogEl.addEventListener("mousedown", () => { this.untouched = false; });
+
+        if (ce instanceof CircuitElm && !this.stateOnly && !f.ui?.isReadOnly()) {
+            this.dialogEl.classList.add("hasElmActions");
+            // (after everything else, so it's last in the tab order and doesn't get the focus
+            // when the dialog opens; style.css puts it beside the title)
+            this.dialogEl.appendChild(this.buildActions(ce));
+        }
+    }
+
+    // buttons to rotate, mirror or delete the element
+    private buildActions(elm: CircuitElm): HTMLElement {
+        const row = document.createElement("div");
+        row.className = "elmActions";
+        // leave the focus where it is, and don't count as touching the editor, so that the
+        // next key pressed does what it would have done without this
+        row.addEventListener("mousedown", (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); });
+        // Enter presses the button, rather than OK
+        row.addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "Enter") e.stopPropagation(); });
+
+        const flips: { item: string; button: HTMLButtonElement }[] = [];
+        const add = (tooltip: string, icon: string, action: () => void) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.title = Locale.LS(tooltip);
+            button.setAttribute("aria-label", button.title);
+            button.innerHTML = icon;
+            button.onclick = action;
+            row.appendChild(button);
+            return button;
+        };
+        const updateFlips = () => {
+            const allowed = this.cframe.commands.getFlipsAllowed(elm);
+            for (const f of flips)
+                f.button.disabled = !(f.item === "mirrorX" ? allowed.mirrorX :
+                                      f.item === "mirrorY" ? allowed.mirrorY : allowed.rotate);
+        };
+        const addFlip = (item: string, tooltip: string, icon: string) => {
+            const button = add(tooltip, "<i class='cirjsicon-" + icon + "'></i>", () => {
+                this.runElmCommand(elm, item);
+                this.refreshChoices();
+                updateFlips();
+            });
+            flips.push({ item, button });
+        };
+        addFlip("rotateCCW", "Rotate CCW", "ccw");
+        addFlip("rotateCW", "Rotate CW", "cw");
+        addFlip("mirrorX", "Mirror X", "flip-x");
+        addFlip("mirrorY", "Mirror Y", "flip-y");
+        add("Delete", EditDialog.TRASH_ICON, () => {
+            this.closeDialog();
+            this.runElmCommand(elm, "delete");
+        }).classList.add("elmDelete");
+        updateFlips();
+        return row;
+    }
+
+    private static readonly TRASH_ICON = "<svg width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='currentColor' " +
+        "stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'>" +
+        "<path d='M2.5 4H13.5M6 4V2.5H10V4M4 4L4.7 13.5H11.3L12 4M6.7 6.5V11M9.3 6.5V11'/></svg>";
+
+    // run a context menu command on just this element, whatever is selected or under the mouse
+    private runElmCommand(elm: CircuitElm, item: string): void {
+        const mouse = this.cframe.mouse;
+        mouse.clearSelection();
+        mouse.setMouseElm(null);
+        mouse.menuElm = elm;
+        this.cframe.commands.menuPerformed("elm", item);
+        mouse.menuElm = null;
+        mouse.clearSelection();
+        this.cframe.undoManager?.writeRecoveryToStorage();
+        this.cframe.repaint();
+    }
+
+    // show the current state of the checkboxes and choices, which mirroring or rotating may have
+    // changed (a chip's Flip X, say), leaving alone any text that hasn't been applied yet
+    private refreshChoices(): void {
+        for (let i = 0; i !== this.einfocount; i++) {
+            const ei = this.einfos[i], now = this.elm.getEditInfo(i);
+            if (ei === null || now === null || ei.name !== now.name)
+                continue;
+            if (ei.checkbox?.element && now.checkbox !== null)
+                ei.checkbox.setState(now.checkbox.state);
+            if (ei.choice?.element && now.choice !== null)
+                ei.choice.element.selectedIndex = now.choice.selectedIndex;
+        }
     }
 
     // The editor pops up whenever an element is created or clicked, with its first text field

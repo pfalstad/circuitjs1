@@ -1030,6 +1030,52 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
     cursor: move;
 }
 
+/* rotate, mirror and delete buttons, beside the title of an element's editor (EditDialog.ts) */
+.circuitDialog .elmActions {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    display: flex;
+    gap: 2px;
+}
+
+/* (leaves room for them) */
+.circuitDialog.hasElmActions > h3 {
+    padding-right: 158px;
+    min-height: 26px;
+}
+
+.circuitDialog .elmActions button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    font-size: 16px;
+    color: var(--text);
+    background: none;
+    border: none;
+    border-radius: var(--radius-sm);
+}
+
+.circuitDialog .elmActions button:hover:enabled {
+    background: var(--hover);
+}
+
+.circuitDialog .elmActions button:disabled {
+    color: var(--text-disabled);
+}
+
+.circuitDialog .elmActions .elmDelete {
+    margin-left: 8px;
+}
+
+.circuitDialog .elmActions .elmDelete:hover:enabled {
+    color: var(--danger);
+}
+
 /* brief non-blocking message, e.g. after loading a subcircuit library */
 .toast {
     position: fixed;
