@@ -174,6 +174,10 @@ void OptocouplerElm::setPoints() {
 bool OptocouplerElm::isFlippedX() const { return (flags & ChipElm::FLAG_FLIP_X) != 0; }
 bool OptocouplerElm::isFlippedY() const { return (flags & ChipElm::FLAG_FLIP_Y) != 0; }
 
+Rectangle OptocouplerElm::getFlipBounds() {
+    return Rectangle(x + cspc2, y, cspc2, cspc2);
+}
+
 void OptocouplerElm::flipX(int center2, int count) {
     flags ^= ChipElm::FLAG_FLIP_X;
     if (count != 1) {

@@ -112,6 +112,7 @@ public:
     std::optional<EditInfo> getEditInfo(int n) override;
     void setEditValue(int n, EditInfo &ei) override;
     void fixEnds();
+    Rectangle getFlipBounds() override;
     void flipX(int c2, int count) override;
     void flipY(int c2, int count) override;
     void flipXY(int c2, int count) override;

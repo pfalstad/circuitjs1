@@ -228,6 +228,9 @@ public:
     void setPositionFromXml(const XmlElement *elem);
     bool allowMove(int dx, int dy);
     virtual void movePoint(int n, int dx, int dy);
+    // the area flipX(), flipY() and flipXY() flip, for finding the center of what's being
+    // flipped.  Flipping the element has to flip this too, or repeated flips could drift.
+    virtual Rectangle getFlipBounds();
     virtual void flipX(int center2, int count);
     virtual void flipY(int center2, int count);
     virtual void flipXY(int xmy, int count);

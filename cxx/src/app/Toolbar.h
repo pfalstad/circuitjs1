@@ -46,6 +46,13 @@ public:
 
     // render one of the SVG icon strings from Toolbar.ts
     static QPixmap svgPixmap(const char *svg, int size, const QColor &color, qreal dpr);
+    static QIcon svgIcon(const char *svg, int size, qreal dpr);
+    // a glyph in the fontello icon font
+    static QIcon fontIcon(int glyph, int size, qreal dpr);
+    static constexpr int ICON_CCW = 0xe802;
+    static constexpr int ICON_CW = 0xe805;
+    static constexpr int ICON_FLIP_Y = 0xe815;
+    static constexpr int ICON_FLIP_X = 0xe816;
 
 private:
     void setSvgIcon(QToolButton *b, const char *svg, int size);
@@ -54,15 +61,14 @@ private:
     QToolButton *createFontButton(int glyph, const QString &tooltip, std::function<void()> action);
     QToolButton *undoButton = nullptr;
     QToolButton *redoButton = nullptr;
-    QToolButton *resistorButton = nullptr;
     // a button with a palette of variants (capacitor/polarized capacitor, etc) that pops
     // up below it on hover.  info is icon, class, icon, class, ...; the first pair is the
-    // default.  Choosing a variant makes it the button's element.
+    // default.  Choosing a variant makes it the button's element.  For a ground, the class
+    // is followed by ":" and the symbol type.
     QToolButton *createButtonSet(const std::vector<std::pair<const char *, QString>> &info);
     void showPalette(QToolButton *b, QFrame *palette);
     void closeAllPalettes();
     bool eventFilter(QObject *obj, QEvent *e) override;
-    QIcon makeIcon(const char *svg, int size);
     void buttonClicked(QToolButton *b);
     // set up press-and-drag from a button (whose element class is its "cls" property)
     // onto the canvas, and the hover hint
@@ -84,7 +90,22 @@ private:
     QToolButton *dragButton = nullptr;
     // installed on the application while a toolbar drag is pending
     QObject *dragFilter;
-    // palette variant buttons -> make that variant its button's element
-    QMap<QToolButton *, std::function<void()>> variantSelectors;
+    // the variants in the button sets, by class name (or "GroundElm:" and the symbol type)
+    struct Variant {
+        const char *icon;
+        QToolButton *button;         // the toolbar button that opens the palette
+        QToolButton *paletteButton;  // its button in the palette
+    };
+    QMap<QString, Variant> variants;
+    QString variantLabel(const QString &key);
+    // make a variant its button's element, and show it there
+    void showVariant(const QString &key);
+    // ...and switch to it
+    void selectVariant(const QString &key);
+    bool isVariantShown(const QString &key);
+    void setVariantIcon(const QString &key, const char *icon);
+    // make the ground button show the symbol that new grounds get, which can also be changed
+    // by editing a ground
+    void syncGroundButton();
     QTimer *paletteCloser;  // polls the mouse while a palette is open; closes it once the mouse leaves
 };

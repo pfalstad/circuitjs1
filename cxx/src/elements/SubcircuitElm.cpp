@@ -214,6 +214,10 @@ void SubcircuitElm::propagateHighVoltage() {
     }
 }
 
+Rectangle SubcircuitElm::getFlipBounds() {
+    return Rectangle(x + chip->cspc2, y, (chip->flippedSizeX - 1) * chip->cspc2, (chip->flippedSizeY - 1) * chip->cspc2);
+}
+
 void SubcircuitElm::flipX(int center2, int count) {
     flags ^= ChipElm::FLAG_FLIP_X;
     if (count != 1) {

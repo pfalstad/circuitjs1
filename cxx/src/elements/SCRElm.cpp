@@ -331,6 +331,13 @@ void SCRElm::fixEnds() {
     y2 = pt.y;
 }
 
+// x2, y2 is off to one side of the second terminal, to say which side the gate is on
+// (or not; see fixEnds()), so use the terminal
+Rectangle SCRElm::getFlipBounds() {
+    return Rectangle(std::min(point1.x, point2.x), std::min(point1.y, point2.y),
+                     std::abs(point2.x - point1.x), std::abs(point2.y - point1.y));
+}
+
 void SCRElm::flipX(int c2, int count) {
     fixEnds();
     CircuitElm::flipX(c2, count);

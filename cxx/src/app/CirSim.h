@@ -260,6 +260,9 @@ public:
     void mirrorY(CircuitElm *menuElm);
     void rotateCCW(CircuitElm *menuElm);
     void rotateCW(CircuitElm *menuElm);
+    // mirror, rotate or delete just this element, whatever is selected or under the mouse
+    enum class ElmCommand { MirrorX, MirrorY, RotateCCW, RotateCW, Delete };
+    void runElmCommand(CircuitElm *ce, ElmCommand cmd);
     // the element under the mouse, for commands from shortcut keys
     CircuitElm *keyMenuElm();
     void enableDisableMenuItems();
@@ -398,9 +401,13 @@ private:
     void drawBottomArea(Graphics &g);
     void selectScopeCursor();
     struct FlipInfo {
-        int cx, cy, count;
+        double cx, cy;
+        int count;
     };
     FlipInfo prepareFlip(CircuitElm *menuElm);
+    int gridFloor(double c);
+    int reflectAbout(double c);
+    void rotate(CircuitElm *menuElm, bool clockwise);
     void setMenuSelection(CircuitElm *menuElm);
     int countSelected();
     std::string copyOfSelectedElms();

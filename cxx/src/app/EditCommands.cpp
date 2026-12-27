@@ -31,6 +31,7 @@
 #include <QRegularExpression>
 #include <QVBoxLayout>
 #include <cctype>
+#include <cmath>
 #include <algorithm>
 #include <optional>
 
@@ -76,24 +77,44 @@ int CirSim::countSelected() {
 CirSim::FlipInfo CirSim::prepareFlip(CircuitElm *menuElm) {
     pushUndo();
     setMenuSelection(menuElm);
-    int minx = 30000, maxx = -30000;
-    int miny = 30000, maxy = -30000;
+    double minx = 0, maxx = 0, miny = 0, maxy = 0;
+    bool any = false;
     int count = countSelected();
     for (CircuitElm *ce : elmList) {
         if (ce->isSelected() || count == 0) {
-            minx = std::min(ce->x, std::min(ce->x2, minx));
-            maxx = std::max(ce->x, std::max(ce->x2, maxx));
-            miny = std::min(ce->y, std::min(ce->y2, miny));
-            maxy = std::max(ce->y, std::max(ce->y2, maxy));
+            Rectangle b = ce->getFlipBounds();
+            minx = any ? std::min(minx, b.x) : b.x;
+            maxx = any ? std::max(maxx, b.x + b.width) : b.x + b.width;
+            miny = any ? std::min(miny, b.y) : b.y;
+            maxy = any ? std::max(maxy, b.y + b.height) : b.y + b.height;
+            any = true;
         }
     }
     return {(minx + maxx) / 2, (miny + maxy) / 2, count};
 }
 
+// Mirroring and rotating have to move things by whole grid squares, or terminals would end
+// up off the grid.  So when the center isn't on the grid, it may have to move.  To keep
+// elements from drifting away when that's done repeatedly, the center always stays in the
+// same grid square (counting its top and left edges as part of it).  Then mirroring twice,
+// rotating four times, or rotating once each way puts everything back where it was.
+
+// the top or left edge of the grid square a coordinate of the center is in
+int CirSim::gridFloor(double c) {
+    return (int) std::floor(c / gridSize) * gridSize;
+}
+
+// twice the coordinate to reflect about, given that coordinate of the center: the edge of
+// the center's grid square if it's on that, or else the middle of the square
+int CirSim::reflectAbout(double c) {
+    int edge = gridFloor(c);
+    return edge * 2 + (c == edge ? 0 : gridSize);
+}
+
 // mirror horizontally (flip left-right)
 void CirSim::mirrorX(CircuitElm *menuElm) {
     FlipInfo fi = prepareFlip(menuElm);
-    int center2 = fi.cx * 2;
+    int center2 = reflectAbout(fi.cx);
     for (CircuitElm *ce : elmList)
         if (ce->isSelected() || fi.count == 0)
             ce->flipX(center2, fi.count);
@@ -103,41 +124,54 @@ void CirSim::mirrorX(CircuitElm *menuElm) {
 // mirror vertically (flip top-bottom)
 void CirSim::mirrorY(CircuitElm *menuElm) {
     FlipInfo fi = prepareFlip(menuElm);
-    int center2 = fi.cy * 2;
+    int center2 = reflectAbout(fi.cy);
     for (CircuitElm *ce : elmList)
         if (ce->isSelected() || fi.count == 0)
             ce->flipY(center2, fi.count);
     needAnalyze();
 }
 
-// rotate 90 degrees counterclockwise: a diagonal flip followed by a vertical flip cancels
-// out the mirroring and leaves a pure rotation
-void CirSim::rotateCCW(CircuitElm *menuElm) {
+// Rotating is a diagonal flip and a vertical one, which cancels out the mirroring; the
+// direction depends on which is first.
+void CirSim::rotate(CircuitElm *menuElm, bool clockwise) {
     FlipInfo fi = prepareFlip(menuElm);
-    int center2 = fi.cy * 2;
-    int xmy = snapGrid(fi.cx - fi.cy);
+    // the diagonal flip swaps the corners of the center's grid square, and the vertical
+    // one reflects the coordinate that rotating negates: y clockwise, or else x
+    int xmy = gridFloor(fi.cx) - gridFloor(fi.cy);
+    int center2 = clockwise ? reflectAbout(fi.cy) : reflectAbout(fi.cx) - xmy * 2;
     for (CircuitElm *ce : elmList) {
         if (ce->isSelected() || fi.count == 0) {
-            ce->flipXY(xmy, fi.count);
-            ce->flipY(center2, fi.count);
+            if (clockwise) {
+                ce->flipY(center2, fi.count);
+                ce->flipXY(xmy, fi.count);
+            } else {
+                ce->flipXY(xmy, fi.count);
+                ce->flipY(center2, fi.count);
+            }
         }
     }
     needAnalyze();
 }
 
-// rotate 90 degrees clockwise: same two flips as rotateCCW(), in the opposite order,
-// giving the opposite rotation direction
-void CirSim::rotateCW(CircuitElm *menuElm) {
-    FlipInfo fi = prepareFlip(menuElm);
-    int center2 = fi.cy * 2;
-    int xmy = snapGrid(fi.cx - fi.cy);
-    for (CircuitElm *ce : elmList) {
-        if (ce->isSelected() || fi.count == 0) {
-            ce->flipY(center2, fi.count);
-            ce->flipXY(xmy, fi.count);
-        }
+void CirSim::rotateCCW(CircuitElm *menuElm) { rotate(menuElm, false); }
+void CirSim::rotateCW(CircuitElm *menuElm) { rotate(menuElm, true); }
+
+void CirSim::runElmCommand(CircuitElm *ce, ElmCommand cmd) {
+    mouse.clearSelection();
+    mouse.setMouseElm(nullptr);
+    switch (cmd) {
+    case ElmCommand::MirrorX: mirrorX(ce); break;
+    case ElmCommand::MirrorY: mirrorY(ce); break;
+    case ElmCommand::RotateCCW: rotateCCW(ce); break;
+    case ElmCommand::RotateCW: rotateCW(ce); break;
+    case ElmCommand::Delete:
+        pushUndo();
+        doDelete(ce);
+        break;
     }
-    needAnalyze();
+    mouse.clearSelection();
+    writeRecoveryToStorage();
+    repaint();
 }
 
 void CirSim::doCut(CircuitElm *menuElm) {

@@ -27,6 +27,7 @@ public:
     void addRoutingObstacle(WireRouter &wr) override;
     ELM_CLASS(GroundElm)
     static int lastSymbolType;
+    static constexpr const char *symbolNames[] = {"Earth", "Chassis", "Signal", "Common"};  // by symbolType
     int symbolType;
 
     // this is needed for old subcircuits which have GroundElm dumped

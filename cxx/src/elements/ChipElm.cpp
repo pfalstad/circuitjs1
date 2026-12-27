@@ -612,6 +612,11 @@ int ChipElm::flippedXSide(int s) {
     return s;
 }
 
+// (the area between the corner pins)
+Rectangle ChipElm::getFlipBounds() {
+    return Rectangle(x + cspc2, y, (flippedSizeX - 1) * cspc2, (flippedSizeY - 1) * cspc2);
+}
+
 void ChipElm::flipX(int center2, int count) {
     flags ^= FLAG_FLIP_X;
     if (count != 1) {

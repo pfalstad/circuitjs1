@@ -228,11 +228,21 @@ void DPDTSwitchElm::setEditValue(int n, EditInfo &ei) {
         resistance = ei.value;
 }
 
+// (all the poles)
+Rectangle DPDTSwitchElm::getFlipBounds() {
+    Rectangle r = SwitchElm::getFlipBounds();
+    if (dx != 0 && dy != 0)
+        return r;
+    int ox = -(int) std::trunc(dpx1 * getPoleSpan()), oy = -(int) std::trunc(dpy1 * getPoleSpan());
+    return Rectangle(r.x + std::min(ox, 0), r.y + std::min(oy, 0), r.width + std::abs(ox), r.height + std::abs(oy));
+}
+
+// the last pole becomes the first
 void DPDTSwitchElm::flip() {
     if (dx == 0)
-        x = x2 = x - (int) std::trunc(dpx1 * openhs * 3);
+        x = x2 = x - (int) std::trunc(dpx1 * getPoleSpan());
     if (dy == 0)
-        y = y2 = y - (int) std::trunc(dpy1 * openhs * 3);
+        y = y2 = y - (int) std::trunc(dpy1 * getPoleSpan());
     position = 1 - position;
 }
 

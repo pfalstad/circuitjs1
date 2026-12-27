@@ -304,6 +304,10 @@ void CircuitElm::movePoint(int n, int ddx, int ddy) {
     setPoints();
 }
 
+Rectangle CircuitElm::getFlipBounds() {
+    return Rectangle(std::min(x, x2), std::min(y, y2), std::abs(x2 - x), std::abs(y2 - y));
+}
+
 void CircuitElm::flipX(int center2, int) {
     x = center2 - x;
     x2 = center2 - x2;

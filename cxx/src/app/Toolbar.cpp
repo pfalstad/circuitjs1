@@ -30,8 +30,9 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QTimer>
-#include <QVBoxLayout>
+#include <QGridLayout>
 #include <QPainter>
+#include <QRegularExpression>
 #include <QSvgRenderer>
 #include <QToolButton>
 
@@ -39,6 +40,7 @@
 #include "ToolbarIcons.h"
 #include "core/ElementFactory.h"
 #include "core/Locale.h"
+#include "elements/GroundElm.h"
 
 static QString LS(const char *s) { return QString::fromStdString(Locale::LS(s)); }
 
@@ -71,6 +73,19 @@ QPixmap Toolbar::svgPixmap(const char *svg, int size, const QColor &color, qreal
     doc.replace("currentColor", color.name());
     // QtSvg doesn't know CSS generic families; asking for one costs a slow font lookup
     doc.replace("font-family='sans-serif'", "font-family='Helvetica'");
+    // nor dominant-baseline, so move text down by half the height of a capital letter
+    static const QRegularExpression textTag("<text [^>]*dominant-baseline='central'[^>]*>");
+    static const QRegularExpression fontSize(" font-size='([\\d.]+)px'"), textY(" y='([\\d.]+)'");
+    for (qsizetype pos = 0;;) {
+        QRegularExpressionMatch m = textTag.match(doc, pos);
+        if (!m.hasMatch())
+            break;
+        QString tag = m.captured();
+        double y = textY.match(tag).captured(1).toDouble() + fontSize.match(tag).captured(1).toDouble() * .36;
+        tag.replace(textY, QString(" y='%1'").arg(y));
+        doc.replace(m.capturedStart(), m.capturedLength(), tag);
+        pos = m.capturedStart() + tag.size();
+    }
     QSvgRenderer r(doc.toUtf8());
     QPixmap pm(QSize(size, size) * dpr);
     pm.fill(Qt::transparent);
@@ -80,7 +95,7 @@ QPixmap Toolbar::svgPixmap(const char *svg, int size, const QColor &color, qreal
     return pm;
 }
 
-static QIcon fontIcon(int glyph, int size, qreal dpr) {
+QIcon Toolbar::fontIcon(int glyph, int size, qreal dpr) {
     static QString family;
     if (family.isEmpty()) {
         int id = QFontDatabase::addApplicationFont(CirSim::resourceDir() + "/font/fontello.ttf");
@@ -104,8 +119,7 @@ static QIcon fontIcon(int glyph, int size, qreal dpr) {
     return icon;
 }
 
-QIcon Toolbar::makeIcon(const char *svg, int size) {
-    qreal dpr = devicePixelRatioF();
+QIcon Toolbar::svgIcon(const char *svg, int size, qreal dpr) {
     QIcon icon;
     icon.addPixmap(svgPixmap(svg, size, iconColor, dpr), QIcon::Normal, QIcon::Off);
     icon.addPixmap(svgPixmap(svg, size, activeColor, dpr), QIcon::Normal, QIcon::On);
@@ -119,7 +133,7 @@ QIcon Toolbar::makeIcon(const char *svg, int size) {
 void Toolbar::setSvgIcon(QToolButton *b, const char *svg, int size) {
     b->setProperty("svgIcon", QVariant::fromValue((qulonglong) (quintptr) svg));
     b->setProperty("svgIconSize", size);
-    b->setIcon(makeIcon(svg, size));
+    b->setIcon(svgIcon(svg, size, devicePixelRatioF()));
 }
 
 // the UI theme changed: redraw the icons in its colors and restyle
@@ -131,7 +145,8 @@ void Toolbar::refreshTheme() {
     for (QToolButton *b : buttons) {
         QVariant svg = b->property("svgIcon");
         if (svg.isValid())
-            b->setIcon(makeIcon((const char *) (quintptr) svg.toULongLong(), b->property("svgIconSize").toInt()));
+            b->setIcon(svgIcon((const char *) (quintptr) svg.toULongLong(), b->property("svgIconSize").toInt(),
+                               devicePixelRatioF()));
         QVariant glyph = b->property("fontGlyph");
         if (glyph.isValid())
             b->setIcon(fontIcon(glyph.toInt(), 24, devicePixelRatioF()));
@@ -142,15 +157,34 @@ void Toolbar::applyStyle() {
     setStyleSheet("QToolBar { background: palette(window); border: 1px solid palette(mid); padding: 2px; spacing: 3px; }"
                   "QToolButton { border: none; padding: 1px; }"
                   "QToolButton:checked { background: palette(midlight); }");
-    if (modeLabel)
-        modeLabel->setStyleSheet("QLabel { font-size: 16px; color: palette(window-text); padding-left: 8px;"
-                                 "  padding-right: 10px; }");
     for (QFrame *p : palettes)
         p->setStyleSheet("QFrame#palette { background: palette(base); border: 1px solid palette(mid); }"
                          "QToolButton { border: none; padding: 0px; background: transparent; }");
 }
 
 namespace {
+// The mode label takes whatever space the buttons and the search field leave, and is cut short
+// if that isn't enough, so that it doesn't push the search field off the end of the toolbar.
+class ModeLabel : public QLabel {
+public:
+    ModeLabel() { setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred); }
+    QSize sizeHint() const override { return QSize(0, QLabel::sizeHint().height()); }
+    QSize minimumSizeHint() const override { return sizeHint(); }
+
+protected:
+    void paintEvent(QPaintEvent *) override {
+        QPainter p(this);
+        QFont f = font();
+        f.setPixelSize(14);
+        p.setFont(f);
+        p.setPen(palette().color(QPalette::WindowText));
+        QRect r = rect().adjusted(8, 0, -8, 0);
+        QString s = p.fontMetrics().elidedText(text(), Qt::ElideRight, r.width());
+        p.drawText(r, Qt::AlignLeft | Qt::AlignVCenter, s);
+        setToolTip(s == text() ? QString() : text());
+    }
+};
+
 // forwards every event in the application to Toolbar::handleToolbarDrag()
 class ToolbarDragFilter : public QObject {
 public:
@@ -193,37 +227,96 @@ Toolbar::Toolbar(CirSim *a) : QToolBar(a), app(a) {
     createFontButton(ICON_ZOOM_OUT, LS("Zoom Out"), [this] { app->mouse.zoomCircuit(-20, true); app->repaint(); });
 
     using namespace ToolbarIcons;
-    createIconButtonForClass(wireIcon, "WireElm");
-    resistorButton = createIconButtonForClass(app->options.euroResistor ? euroResistorIcon : resistorIcon, "ResistorElm");
-    createIconButtonForClass(groundIcon, "GroundElm");
+    createButtonSet({{routedWireIcon, "RoutedWireElm"}, {wireIcon, "WireElm"}});
+    createButtonSet({{resistorIcon, "ResistorElm"}, {potIcon, "PotElm"}});
+    // the symbols, in the order of GroundElm's symbolType
+    createButtonSet({{groundIcon, "GroundElm:0"}, {chassisGroundIcon, "GroundElm:1"},
+                     {signalGroundIcon, "GroundElm:2"}, {commonGroundIcon, "GroundElm:3"}});
     createButtonSet({{capacitorIcon, "CapacitorElm"}, {polarCapacitorIcon, "PolarCapacitorElm"}});
-    createIconButtonForClass(inductIcon, "InductorElm");
-    createIconButtonForClass(diodeIcon, "DiodeElm");
-    createButtonSet({{voltage2Icon, "DCVoltageElm"}, {acSrcIcon, "ACVoltageElm"}});
-    createIconButtonForClass(railIcon, "RailElm");
-    createButtonSet({{switchIcon, "SwitchElm"}, {spdtIcon, "Switch2Elm"}, {aswitch1Icon, "AnalogSwitchElm"},
-                     {aswitch2Icon, "AnalogSwitch2Elm"}});
+    createButtonSet({{inductIcon, "InductorElm"}, {transformerIcon, "TransformerElm"},
+                     {tappedTransformerIcon, "TappedTransformerElm"}});
+    createButtonSet({{diodeIcon, "DiodeElm"}, {ledIcon, "LEDElm"}, {zenerIcon, "ZenerElm"}});
+    createButtonSet({{voltage2Icon, "DCVoltageElm"}, {acSrcIcon, "ACVoltageElm"}, {currentIcon, "CurrentElm"}});
+    createButtonSet({{railIcon, "RailElm"}, {acRailIcon, "ACRailElm"}, {squareRailIcon, "SquareRailElm"},
+                     {clockIcon, "ClockElm"}});
+    createButtonSet({{switchIcon, "SwitchElm"}, {pushSwitchIcon, "PushSwitchElm"}, {spdtIcon, "Switch2Elm"},
+                     {dpdtIcon, "DPDTSwitchElm"}, {aswitch1Icon, "AnalogSwitchElm"},
+                     {aswitch2Icon, "AnalogSwitch2Elm"}, {relayIcon, "RelayElm"}, {relayCoilIcon, "RelayCoilElm"},
+                     {relayContactIcon, "RelayContactElm"}});
     createButtonSet({{opAmpBotIcon, "OpAmpElm"}, {opAmpTopIcon, "OpAmpSwapElm"}});
-    createButtonSet({{transistorIcon, "NTransistorElm"}, {pnpTransistorIcon, "PTransistorElm"}});
-    createButtonSet({{fetIcon, "NMosfetElm"}, {fetIcon2, "PMosfetElm"}});
-    createIconButtonForClass(inverterIcon, "InverterElm");
+    createButtonSet({{transistorIcon, "NTransistorElm"}, {pnpTransistorIcon, "PTransistorElm"},
+                     {scrIcon, "SCRElm"}, {triacIcon, "TriacElm"}, {diacIcon, "DiacElm"}});
+    createButtonSet({{fetIcon, "NMosfetElm"}, {fetIcon2, "PMosfetElm"}, {njfetIcon, "NJfetElm"},
+                     {pjfetIcon, "PJfetElm"}});
+    createButtonSet({{inverterIcon, "InverterElm"}, {schmittIcon, "SchmittElm"},
+                     {invertingSchmittIcon, "InvertingSchmittElm"}, {triStateIcon, "TriStateElm"}});
     createButtonSet({{andIcon, "AndGateElm"}, {nandIcon, "NandGateElm"}, {orIcon, "OrGateElm"},
                      {norIcon, "NorGateElm"}, {xorIcon, "XorGateElm"}, {xnorIcon, "XnorGateElm"}});
+    createButtonSet({{logicInputIcon, "LogicInputElm"}, {logicOutputIcon, "LogicOutputElm"},
+                     {analogOutputIcon, "OutputElm"}, {lampIcon, "LampElm"}, {sevenSegIcon, "SevenSegElm"}});
+    createButtonSet({{voltmeterIcon, "ProbeElm"}, {ammeterIcon, "AmmeterElm"}, {ohmmeterIcon, "OhmMeterElm"}});
+    createButtonSet({{labeledNodeIcon, "LabeledNodeElm"}, {textIcon, "TextElm"}, {boxIcon, "BoxElm"},
+                     {lineIcon, "LineElm"}});
+    createButtonSet({{dFlipFlopIcon, "DFlipFlopElm"}, {jkFlipFlopIcon, "JKFlipFlopElm"},
+                     {tFlipFlopIcon, "TFlipFlopElm"}, {latchIcon, "LatchElm"}, {counterIcon, "CounterElm"},
+                     {muxIcon, "MultiplexerElm"}, {adderIcon, "FullAdderElm"}, {timerIcon, "TimerElm"}});
+    setEuroResistors(app->options.euroResistor);
 
     // the mode label
-    modeLabel = new QLabel();
+    modeLabel = new ModeLabel();
     applyStyle();
     addWidget(modeLabel);
 
     // the component search field, at the right end
-    QWidget *spacer = new QWidget();
-    spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-    addWidget(spacer);
     addWidget(new ComponentSearch(app));
 }
 
 void Toolbar::setEuroResistors(bool euro) {
-    setSvgIcon(resistorButton, euro ? ToolbarIcons::euroResistorIcon : ToolbarIcons::resistorIcon, 24);
+    setVariantIcon("ResistorElm", euro ? ToolbarIcons::euroResistorIcon : ToolbarIcons::resistorIcon);
+    setVariantIcon("PotElm", euro ? ToolbarIcons::euroPotIcon : ToolbarIcons::potIcon);
+}
+
+void Toolbar::setVariantIcon(const QString &key, const char *icon) {
+    Variant &v = variants[key];
+    v.icon = icon;
+    setSvgIcon(v.paletteButton, icon, 40);
+    if (isVariantShown(key))
+        showVariant(key);
+}
+
+bool Toolbar::isVariantShown(const QString &key) {
+    return variants[key].button->property("variant").toString() == key;
+}
+
+QString Toolbar::variantLabel(const QString &key) {
+    QString cls = key.section(':', 0, 0), symbol = key.section(':', 1);
+    QString label = app->classToLabelMap.value(cls, cls);
+    return symbol.isEmpty() ? label : label + " (" + LS(GroundElm::symbolNames[symbol.toInt()]) + ")";
+}
+
+void Toolbar::showVariant(const QString &key) {
+    const Variant &v = variants[key];
+    QString cls = key.section(':', 0, 0);
+    highlightableButtons.remove(v.button->property("cls").toString());
+    setSvgIcon(v.button, v.icon, 24);
+    v.button->setToolTip(variantLabel(key));
+    v.button->setProperty("cls", cls);
+    v.button->setProperty("variant", key);
+    highlightableButtons[cls] = v.button;
+}
+
+void Toolbar::selectVariant(const QString &key) {
+    QString symbol = key.section(':', 1);
+    if (!symbol.isEmpty())
+        GroundElm::lastSymbolType = symbol.toInt();
+    showVariant(key);
+    app->setMouseMode(key.section(':', 0, 0));
+}
+
+void Toolbar::syncGroundButton() {
+    QString key = "GroundElm:" + QString::number(GroundElm::lastSymbolType);
+    if (variants.contains(key) && !isVariantShown(key))
+        showVariant(key);
 }
 
 void Toolbar::enableUndoRedo(bool undo, bool redo) {
@@ -261,7 +354,9 @@ QToolButton *Toolbar::createIconButtonForClass(const char *icon, const QString &
 }
 
 QToolButton *Toolbar::createButtonSet(const std::vector<std::pair<const char *, QString>> &info) {
-    QToolButton *b = createIconButtonForClass(info[0].first, info[0].second);
+    QToolButton *b = createIconButtonForClass(info[0].first, info[0].second.section(':', 0, 0));
+    b->setToolTip(variantLabel(info[0].second));
+    b->setProperty("variant", info[0].second);
 
     // a frameless popup that doesn't take focus from the main window
     QFrame *palette = new QFrame(this, Qt::ToolTip | Qt::FramelessWindowHint);
@@ -269,41 +364,38 @@ QToolButton *Toolbar::createButtonSet(const std::vector<std::pair<const char *, 
     palette->setObjectName("palette");
     palette->setStyleSheet("QFrame#palette { background: palette(base); border: 1px solid palette(mid); }"
                            "QToolButton { border: none; padding: 0px; background: transparent; }");
-    QVBoxLayout *layout = new QVBoxLayout(palette);
+    QGridLayout *layout = new QGridLayout(palette);
     layout->setContentsMargins(5, 5, 5, 5);
     layout->setSpacing(0);
+    const int columns = info.size() > 6 ? 2 : 1;
+    if (columns > 1)
+        layout->setHorizontalSpacing(8);
 
     bool anyEnabled = false;
     for (const auto &v : info) {
         const char *icon = v.first;
-        QString cls = v.second;
+        QString key = v.second;
+        QString cls = key.section(':', 0, 0);
         QToolButton *vb = new QToolButton(palette);
         setSvgIcon(vb, icon, 40);
         vb->setIconSize(QSize(40, 40));
         vb->setAutoRaise(true);
-        vb->setToolTip(app->classToLabelMap.value(cls, cls));
+        vb->setToolTip(variantLabel(key));
         bool ok = ElementFactory::hasClass(cls.toStdString());
         vb->setEnabled(ok);
         anyEnabled |= ok;
         vb->setProperty("cls", cls);
-        // choosing a variant makes it this button's element, and switches to it
-        auto selectVariant = [this, b, icon, cls] {
-            highlightableButtons.remove(b->property("cls").toString());
-            setSvgIcon(b, icon, 24);
-            b->setToolTip(app->classToLabelMap.value(cls, cls));
-            b->setProperty("cls", cls);
-            highlightableButtons[cls] = b;
-            app->setMouseMode(cls);
-        };
-        variantSelectors[vb] = selectVariant;
-        connect(vb, &QToolButton::clicked, this, [this, selectVariant] {
-            selectVariant();
+        vb->setProperty("paletteVariant", key);
+        variants[key] = Variant{icon, b, vb};
+        connect(vb, &QToolButton::clicked, this, [this, key] {
+            selectVariant(key);
             closeAllPalettes();
         });
         // pressing and dragging (rather than just clicking) a variant drops that
         // variant directly, instead of switching modes
         addDragSupport(vb);
-        layout->addWidget(vb);
+        int n = layout->count();
+        layout->addWidget(vb, n / columns, n % columns);
     }
     palette->adjustSize();
     palettes[b] = palette;
@@ -326,12 +418,15 @@ bool Toolbar::eventFilter(QObject *obj, QEvent *e) {
     QToolButton *b = qobject_cast<QToolButton *>(obj);
     if (b == nullptr)
         return QToolBar::eventFilter(obj, e);
+    const QString paletteVariant = b->property("paletteVariant").toString();
     if (e->type() == QEvent::Enter) {
+        syncGroundButton();
         if (palettes.contains(b) && b->isEnabled())
             showPalette(b, palettes[b]);
         // while hovering over an element-creation button, tell the user how to use it
         if (b->property("dragSource").toBool() && b->isEnabled()) {
-            QString label = app->classToLabelMap.value(b->property("cls").toString());
+            QString label = !paletteVariant.isEmpty() ? variantLabel(paletteVariant)
+                                                      : app->classToLabelMap.value(b->property("cls").toString());
             if (!label.isEmpty())
                 setModeLabel(QString::fromStdString(Locale::LSF("%1: Drag And Drop To Create", label.toStdString())));
         }
@@ -340,8 +435,8 @@ bool Toolbar::eventFilter(QObject *obj, QEvent *e) {
     } else if (e->type() == QEvent::MouseButtonPress && b->property("dragSource").toBool() && b->isEnabled()) {
         QMouseEvent *me = static_cast<QMouseEvent *>(e);
         if (me->button() == Qt::LeftButton) {
-            if (variantSelectors.contains(b))
-                variantSelectors[b]();
+            if (!paletteVariant.isEmpty())
+                selectVariant(paletteVariant);
             app->mouse.beginToolbarDrag(b->property("cls").toString(), me->globalPosition().toPoint());
             if (app->mouse.isToolbarDragPending()) {
                 dragButton = b;
@@ -462,6 +557,10 @@ void Toolbar::setModeLabel(const QString &text) {
 }
 
 void Toolbar::highlightButton(const QString &key) {
+    syncGroundButton();
+    // the mode may be a variant its button isn't showing (picked from the menu or with a shortcut)
+    if (variants.contains(key) && !isVariantShown(key))
+        showVariant(key);
     if (activeButton != nullptr)
         activeButton->setChecked(false);
     activeButton = highlightableButtons.value(key, nullptr);

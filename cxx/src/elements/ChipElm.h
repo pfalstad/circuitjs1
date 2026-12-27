@@ -183,6 +183,7 @@ public:
     bool isFlippedXY() { return hasFlag(FLAG_FLIP_XY); }
     virtual bool allowBus() { return false; }
     int flippedXSide(int s);
+    Rectangle getFlipBounds() override;
     void flipX(int center2, int count) override;
     void flipY(int center2, int count) override;
     void flipXY(int xmy, int count) override;

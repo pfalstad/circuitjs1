@@ -26,6 +26,7 @@
 #include "core/EditInfo.h"
 
 class CirSim;
+class CircuitElm;
 class QGridLayout;
 class QHBoxLayout;
 class QLabel;
@@ -85,6 +86,11 @@ private:
     // Ctrl-C and so on).
     bool shouldPassKeyThrough(QKeyEvent *e);
     void installKeyFilter();
+    // buttons to rotate, mirror or delete the element
+    QWidget *buildActions(CircuitElm *ce);
+    // show the current state of the checkboxes and choices, which mirroring or rotating may have
+    // changed (a MOSFET's Swap D/S, say), leaving alone any text that hasn't been applied yet
+    void refreshChoices();
 
     CirSim *cframe;
     std::vector<Field> fields;

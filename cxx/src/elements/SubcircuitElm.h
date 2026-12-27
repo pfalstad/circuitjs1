@@ -63,6 +63,7 @@ public:
     void setHighVoltage(double hv) override { highVoltage = hv; }
     int getPostCount() override { return postCount; }
     int getPostWidth(int n) override { return chip ? chip->getPostWidth(n) : 1; }
+    Rectangle getFlipBounds() override;
     void flipX(int center2, int count) override;
     void flipY(int center2, int count) override;
     bool isFlippedX() const { return (flags & ChipElm::FLAG_FLIP_X) != 0; }

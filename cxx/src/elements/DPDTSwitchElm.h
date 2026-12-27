@@ -62,7 +62,10 @@ public:
     std::optional<EditInfo> getEditInfo(int n) override;
     void setEditValue(int n, EditInfo &ei) override;
     int getShortcut() override { return 0; }
+    // distance from the first pole (which is at x, y) to the last
+    int getPoleSpan() { return openhs * 3 * (poleCount - 1); }
     void flip();
+    Rectangle getFlipBounds() override;
     void flipX(int c2, int count) override;
     void flipY(int c2, int count) override;
     void flipXY(int c2, int count) override;

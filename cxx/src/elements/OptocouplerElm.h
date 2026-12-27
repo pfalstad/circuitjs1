@@ -49,6 +49,7 @@ public:
     bool isFlippedX() const;
     bool isFlippedY() const;
     bool canFlipXY() override { return false; }
+    Rectangle getFlipBounds() override;
     void flipX(int center2, int count) override;
     void flipY(int center2, int count) override;
     int getDumpType() override { return 407; }

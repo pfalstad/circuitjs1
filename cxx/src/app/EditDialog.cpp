@@ -37,12 +37,15 @@
 #include <QPushButton>
 #include <QTextEdit>
 #include <QRegularExpression>
+#include <QSignalBlocker>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 #include <cmath>
 #include <stdexcept>
 
 #include "CirSim.h"
+#include "Toolbar.h"
 #include "core/CircuitElm.h"
 #include "core/JsMath.h"
 #include "core/JsNumber.h"
@@ -89,6 +92,8 @@ EditDialog::EditDialog(Editable *ce, CirSim *f) : QDialog(f, Qt::Tool), elm(ce),
         setWindowModality(Qt::ApplicationModal);
 
     QVBoxLayout *main = new QVBoxLayout(this);
+    if (CircuitElm *e = dynamic_cast<CircuitElm *>(ce); e != nullptr && !stateOnly && !f->isReadOnly())
+        main->addWidget(buildActions(e));
     errorLabel = new QLabel();
     errorLabel->setStyleSheet("QLabel { color: red; }");
     errorLabel->hide();
@@ -125,6 +130,75 @@ EditDialog::EditDialog(Editable *ce, CirSim *f) : QDialog(f, Qt::Tool), elm(ce),
     connect(cancelBtn, &QPushButton::clicked, this, [this] { closeDialog(); });
 
     installKeyFilter();
+}
+
+QWidget *EditDialog::buildActions(CircuitElm *ce) {
+    static const char *trashIcon = "<svg><g transform='scale(1.5)' fill='none' stroke='currentColor' stroke-width='1.4' "
+                                   "stroke-linecap='round' stroke-linejoin='round'><path d='M2.5 4H13.5M6 4V2.5H10V4"
+                                   "M4 4L4.7 13.5H11.3L12 4M6.7 6.5V11M9.3 6.5V11'/></g></svg>";
+    QWidget *row = new QWidget();
+    QHBoxLayout *h = new QHBoxLayout(row);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->setSpacing(4);
+    const qreal dpr = devicePixelRatioF();
+    auto add = [&](const char *tooltip, const QIcon &icon) {
+        QToolButton *b = new QToolButton();
+        b->setIcon(icon);
+        b->setIconSize(QSize(18, 18));
+        b->setToolTip(LS(tooltip));
+        b->setAccessibleName(LS(tooltip));
+        b->setAutoRaise(true);
+        // leave the focus where it is (and see eventFilter())
+        b->setFocusPolicy(Qt::NoFocus);
+        b->setProperty("elmAction", true);
+        h->addWidget(b);
+        return b;
+    };
+    using Cmd = CirSim::ElmCommand;
+    QToolButton *ccw = add("Rotate CCW", Toolbar::fontIcon(Toolbar::ICON_CCW, 18, dpr));
+    QToolButton *cw = add("Rotate CW", Toolbar::fontIcon(Toolbar::ICON_CW, 18, dpr));
+    QToolButton *mx = add("Mirror X", Toolbar::fontIcon(Toolbar::ICON_FLIP_X, 18, dpr));
+    QToolButton *my = add("Mirror Y", Toolbar::fontIcon(Toolbar::ICON_FLIP_Y, 18, dpr));
+    h->addStretch(1);
+    QToolButton *del = add("Delete", Toolbar::svgIcon(trashIcon, 18, dpr));
+
+    auto updateFlips = [this, ce, ccw, cw, mx, my] {
+        CirSim::FlipsAllowed allowed = cframe->getFlipsAllowed(ce);
+        ccw->setEnabled(allowed.rotate);
+        cw->setEnabled(allowed.rotate);
+        mx->setEnabled(allowed.mirrorX);
+        my->setEnabled(allowed.mirrorY);
+    };
+    for (auto [b, cmd] : {std::pair(ccw, Cmd::RotateCCW), std::pair(cw, Cmd::RotateCW), std::pair(mx, Cmd::MirrorX),
+                          std::pair(my, Cmd::MirrorY)})
+        connect(b, &QToolButton::clicked, this, [this, ce, cmd = cmd, updateFlips] {
+            cframe->runElmCommand(ce, cmd);
+            refreshChoices();
+            updateFlips();
+        });
+    connect(del, &QToolButton::clicked, this, [this, ce] {
+        CirSim *f = cframe;
+        closeDialog();
+        f->runElmCommand(ce, Cmd::Delete);
+    });
+    updateFlips();
+    return row;
+}
+
+void EditDialog::refreshChoices() {
+    for (int i = 0; i < (int) fields.size(); i++) {
+        std::optional<EditInfo> now = elm->getEditInfo(i);
+        if (!now || now->name != fields[i].ei.name)
+            continue;
+        if (QCheckBox *cb = qobject_cast<QCheckBox *>(fields[i].widget); cb && now->checkbox) {
+            QSignalBlocker block(cb);
+            cb->setChecked(now->checkbox->state);
+        }
+        if (QComboBox *sel = qobject_cast<QComboBox *>(fields[i].widget); sel && now->choice) {
+            QSignalBlocker block(sel);
+            sel->setCurrentIndex(now->choice->selectedIndex);
+        }
+    }
 }
 
 // watch keys and clicks in the dialog and all its widgets (again when it's rebuilt)
@@ -167,7 +241,9 @@ bool EditDialog::shouldPassKeyThrough(QKeyEvent *e) {
 }
 
 bool EditDialog::eventFilter(QObject *obj, QEvent *e) {
-    if (e->type() == QEvent::MouseButtonPress)
+    // (the rotate, mirror and delete buttons don't count as touching the editor, so that the
+    // next key pressed does what it would have done without them)
+    if (e->type() == QEvent::MouseButtonPress && !obj->property("elmAction").toBool())
         untouched = false;
     // (a key the focused widget doesn't take goes on to its parents; only look at it once)
     if (e->type() != QEvent::KeyPress || obj != (QApplication::focusWidget() ? QApplication::focusWidget() : this))

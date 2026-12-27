@@ -113,10 +113,8 @@ std::optional<EditInfo> GroundElm::getEditInfo(int n) {
     if (n == 0) {
         EditInfo ei("Symbol", 0);
         ei.choice = Choice();
-        ei.choice->add("Earth");
-        ei.choice->add("Chassis");
-        ei.choice->add("Signal");
-        ei.choice->add("Common");
+        for (const char *name : symbolNames)
+            ei.choice->add(name);
         ei.choice->select(symbolType);
         return ei;
     }
