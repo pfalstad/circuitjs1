@@ -32,6 +32,7 @@ import { parseIntStrict } from "./NumberParse";
 
 export class GroundElm extends CircuitElm {
     static lastSymbolType: number = 0;
+    static readonly symbolNames = ["Earth", "Chassis", "Signal", "Common"];     // by symbolType
     symbolType: number;
 
     // this is needed for old subcircuits which have GroundElm dumped
@@ -153,10 +154,8 @@ export class GroundElm extends CircuitElm {
         if (n == 0) {
             const ei = new EditInfo("Symbol", 0);
             ei.choice = new Choice();
-            ei.choice.add("Earth");
-            ei.choice.add("Chassis");
-            ei.choice.add("Signal");
-            ei.choice.add("Common");
+            for (const name of GroundElm.symbolNames)
+                ei.choice.add(name);
             ei.choice.select(this.symbolType);
             return ei;
         }
