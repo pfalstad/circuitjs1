@@ -62,7 +62,15 @@ struct Cirque {
     T* queue = nullptr;
     int mask = 0, first = 0, next = 0;
 
+    Cirque() {}
+    ~Cirque() { delete[] queue; }
+    Cirque(const Cirque&) = delete;
+    Cirque& operator=(const Cirque&) = delete;
+    // (for std::vector<Cirque>, which moves its elements when it grows)
+    Cirque(Cirque&& o) noexcept : queue(o.queue), mask(o.mask), first(o.first), next(o.next) { o.queue = nullptr; }
+
     void init(int queueSize) {
+        delete[] queue;
         mask = queueSize - 1;
         queue = new T[queueSize]();
         first = next = 0;
@@ -107,6 +115,7 @@ struct LinkMask {
     uint32_t inl;
 
     LinkMask() : words(&inl), n(1), inl(0) {}
+    ~LinkMask() { if (words != &inl) delete[] words; }
     LinkMask(const LinkMask&) = delete;
     LinkMask& operator=(const LinkMask&) = delete;
 
