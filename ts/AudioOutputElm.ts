@@ -41,7 +41,6 @@ export class AudioOutputElm extends CircuitElm {
     sampleStep: number = 0;
     dataStart: number = 0;
     static lastSamplingRate: number = 8000;
-    static okToChangeTimeStep: boolean = false;
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -79,10 +78,6 @@ export class AudioOutputElm extends CircuitElm {
         this.setButtonLabel();
     }
 
-    draggingDone(): void {
-        this.setTimeStep();
-    }
-
     // get next unused labelNum value
     getNextLabelNum(): number {
         let num = 1;
@@ -106,9 +101,8 @@ export class AudioOutputElm extends CircuitElm {
     reset(): void {
         this.dataPtr = 0;
         this.dataFull = false;
-        this.dataSampleCount = 0;
-        this.nextDataSample = 0;
-        this.dataSample = 0;
+        this.dataStart = 0;
+        this.partialSum = this.partialTime = 0;
     }
     setPoints(): void {
         super.setPoints();
@@ -146,24 +140,34 @@ export class AudioOutputElm extends CircuitElm {
         arr[4] = "samples = " + ct + (this.dataFull ? "" : "/" + this.dataCount);
     }
 
-    dataSampleCount: number = 0;
-    nextDataSample: number = 0;
-    dataSample: number = 0;
+    // the sample being recorded: voltage * time so far, and the time it covers
+    partialSum: number = 0;
+    partialTime: number = 0;
 
-    stepFinished(): void {
-        this.dataSample += this.nodes[0].v;
-        this.dataSampleCount++;
-        if (CircuitElm.sim.t >= this.nextDataSample) {
-            this.nextDataSample += this.sampleStep;
-            this.data[this.dataPtr++] = this.dataSample / this.dataSampleCount;
-            this.dataSampleCount = 0;
-            this.dataSample = 0;
+    /** Records the input being at `v` for the next `dt` seconds. Each sample is the exact average
+     * over its period, so how long the time step is, and whether the sampling rate is a multiple
+     * of it, don't matter. On the digital path, digital/AnalogOutputs.ts calls this with the time
+     * between transitions. */
+    addLevel(v: number, dt: number): void {
+        while (dt > 0) {
+            const need = this.sampleStep - this.partialTime;
+            if (dt < need) {
+                this.partialSum += v * dt;
+                this.partialTime += dt;
+                return;
+            }
+            this.data[this.dataPtr++] = (this.partialSum + v * need) / this.sampleStep;
+            this.partialSum = this.partialTime = 0;
+            dt -= need;
             if (this.dataPtr >= this.dataCount) {
                 this.dataPtr = 0;
                 this.dataFull = true;
             }
         }
     }
+
+    // (only runs under the analog solve)
+    stepFinished(): void { this.addLevel(this.nodes[0].v, CircuitElm.sim.timeStep); }
 
     setDataCount(): void {
         this.dataCount = Math.floor(this.samplingRate * this.duration);
@@ -172,7 +176,7 @@ export class AudioOutputElm extends CircuitElm {
         this.dataPtr = 0;
         this.dataFull = false;
         this.sampleStep = 1. / this.samplingRate;
-        this.nextDataSample = CircuitElm.sim.t + this.sampleStep;
+        this.partialSum = this.partialTime = 0;
     }
 
     readonly samplingRateChoices = [8000, 11025, 16000, 22050, 44100, 48000];
@@ -223,32 +227,6 @@ export class AudioOutputElm extends CircuitElm {
                 this.samplingRate = nsr;
                 AudioOutputElm.lastSamplingRate = nsr;
                 this.setDataCount();
-                this.setTimeStep();
-            }
-        }
-    }
-
-    setTimeStep(): void {
-        /*
-        // timestep must be smaller than 1/sampleRate
-        if (sim.timeStep > sampleStep)
-            sim.timeStep = sampleStep;
-        else {
-            // make sure sampleStep/timeStep is an integer.  otherwise we get distortion
-//          int frac = (int)Math.round(sampleStep/sim.timeStep);
-//          sim.timeStep = sampleStep / frac;
-
-            // actually, just make timestep = 1/sampleRate
-            sim.timeStep = sampleStep;
-        }
-        */
-
-//      int frac = (int)Math.round(Math.max(sampleStep*33000, 1));
-        const target = this.sampleStep / 8;
-        if (CircuitElm.sim.maxTimeStep !== target) {
-            if (AudioOutputElm.okToChangeTimeStep || window.confirm(Locale.LS("Adjust timestep for best audio quality and performance?"))) {
-                CircuitElm.sim.maxTimeStep = target;
-                AudioOutputElm.okToChangeTimeStep = true;
             }
         }
     }

@@ -187,9 +187,6 @@ export class EditOptions implements Editable {
     setEditValue(n: number, ei: EditInfo): void {
         if (n === 0) {
             this.sim.maxTimeStep = ei.value;
-
-            // if timestep changed manually, prompt before changing it again
-            // AudioOutputElm.okToChangeTimeStep = false;
         }
         if (n === 1)
             CircuitElm.voltageRange = ei.value;

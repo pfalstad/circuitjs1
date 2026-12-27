@@ -11,6 +11,11 @@
     recomputing the DACs and sampling the scopes just before and at each one. That gives the exact
     per-tick output at a cost proportional to transitions, not ticks, so the engine still runs the
     frame in one batch.
+
+    Audio outputs (AudioOutputElm) are recorded by the same replay, whether a digital chip or a DAC
+    drives them: each gets the level its input held between transitions and for how long. Unlike a
+    scope, which only needs what it shows, they need every transition, so with one in the circuit
+    the whole run is replayed.
 */
 
 import { ChipState } from "./chip";
@@ -19,12 +24,20 @@ import type { EngineChip } from "./engine";
 import { findDigitalDriver, digitalOutputChipResolved } from "./DigitalGraphBuilder";
 import type { DigitalGraph } from "./DigitalGraphBuilder";
 
+/** An audio output, and the voltages for 0 and 1 of the digital chip driving it. Without one,
+ * `value` stays -1 and its node's voltage (a DAC's output, a DC source) is used. */
+interface AudioTap { elm: any; low: number; high: number; value: number; }
+
 export class AnalogOutputs implements HistoryWatcher {
     /** The elements, ordered so one feeding another's V+ comes first. */
     readonly elms: any[];
     /** Distinct chips driving an element's input, and which (element, bit) each one feeds. */
     private chips: EngineChip[] = [];
     private feeds: { elm: any; bit: number }[][] = [];
+    private audio: AudioTap[] = [];
+    private audioFeeds: AudioTap[][] = [];
+    /** Each chip's value at processedTo. */
+    private replayed: number[] = [];
     private watching = false;
     /** Graph tick the history has been replayed through. */
     private processedTo = 0;
@@ -33,23 +46,49 @@ export class AnalogOutputs implements HistoryWatcher {
         const elms = elmList.filter(e => typeof e?.digitalAnalogUpdate === "function");
         this.elms = orderByVref(elms);
         const index = new Map<EngineChip, number>();
+        const chipIndex = (chip: EngineChip): number => {
+            let k = index.get(chip);
+            if (k === undefined) {
+                k = this.chips.length;
+                index.set(chip, k);
+                this.chips.push(chip);
+                this.feeds.push([]);
+                this.audioFeeds.push([]);
+            }
+            return k;
+        };
         for (const e of this.elms) {
             e.digitalBits = new Int8Array(e.bits).fill(-1);
             for (let i = 0; i < e.bits; i++) {
                 const driver = findDigitalDriver(e, i);
                 const chip = driver ? digitalOutputChipResolved(driver.elm, driver.postIndex, graph) : null;
                 if (!chip) continue;
-                let k = index.get(chip);
-                if (k === undefined) {
-                    k = this.chips.length;
-                    index.set(chip, k);
-                    this.chips.push(chip);
-                    this.feeds.push([]);
-                }
-                this.feeds[k].push({ elm: e, bit: i });
+                this.feeds[chipIndex(chip)].push({ elm: e, bit: i });
             }
         }
+        for (const elm of elmList) {
+            if (!elm?.isAudioOutputElm?.()) continue;
+            const tap: AudioTap = { elm, low: 0, high: 5, value: -1 };
+            this.audio.push(tap);
+            // a shared net (tri-state bus, pass transistors) has a chip of its own
+            const node = elm.nodes[0];
+            const driver = findDigitalDriver(elm, 0);
+            const chip = graph.triStateChipByNode.get(node) ??
+                (driver ? digitalOutputChipResolved(driver.elm, driver.postIndex, graph) : null);
+            if (!chip) continue;
+            // the same voltages syncDigitalToNodesNew() gives the node
+            const passHigh = graph.passNodeVoltage.get(node);
+            if (passHigh !== undefined) tap.high = passHigh;
+            else if (typeof driver?.elm.getDigitalVoltage === "function") {
+                tap.low = driver.elm.getDigitalVoltage(false);
+                tap.high = driver.elm.getDigitalVoltage(true);
+            } else if (typeof driver?.elm.highVoltage === "number") tap.high = driver.elm.highVoltage;
+            this.audioFeeds[chipIndex(chip)].push(tap);
+        }
     }
+
+    /** Whether there are audio outputs, so that every run has to be watched and replayed. */
+    get hasAudio(): boolean { return this.audio.length > 0; }
 
     historyFloor(): number { return this.processedTo; }
 
@@ -62,28 +101,33 @@ export class AnalogOutputs implements HistoryWatcher {
     /** Starts or stops watching the input chips' history. Call before running the engine, so the
      * run's transitions are recorded. */
     watch(on: boolean, now: number): void {
-        if (on === this.watching || this.chips.length === 0) return;
+        if (on === this.watching) return;
         this.watching = on;
         for (const c of this.chips) {
             if (on) { c.skipBackfillTo(now); c.addHistoryWatcher(this); }
             else c.removeHistoryWatcher(this);
         }
         this.processedTo = now;
+        if (on) this.replayed = this.chips.map(c => c.currentValue());
     }
 
     /** Replays the input transitions in the last `window` ticks up to `now` (or since the last
-     * replay, if later), calling sample(tick) with the outputs as they stood at each tick just
-     * before a change and at the change itself. */
-    replay(now: number, window: number, sample: (tick: number) => void): void {
+     * replay, if later), calling sample(tick) with the DAC outputs as they stood at each tick just
+     * before a change and at the change itself. With an audio output, replays everything since the
+     * last replay and records it (a tick being `tickTime` seconds), but still only calls sample()
+     * for ticks inside the window. */
+    replay(now: number, window: number, tickTime: number, sample: (tick: number) => void): void {
         if (!this.watching) return;
-        const lo = Math.max(this.processedTo, now - window);
+        const sampleFrom = now - window;
+        const lo = this.hasAudio ? this.processedTo : Math.max(this.processedTo, sampleFrom);
         // an asleep chip's history only exists once backfilled; skip what's outside the window
         let hi = now;
-        for (const c of this.chips) {
-            if (c.state !== ChipState.ASLEEP) continue;
+        const known = this.chips.map(c => {     // the tick each one's history is complete to
+            if (c.state !== ChipState.ASLEEP) return now;
             c.skipBackfillTo(lo);
-            hi = Math.min(hi, c.backfillHistory(now));
-        }
+            return c.backfillHistory(now);
+        });
+        for (const t of known) hi = Math.min(hi, t);
 
         // each chip's value at `lo`, and its transitions in (lo, hi]. History entries are changes
         // of a 1-bit output, so the value just before the first one after `lo` is its opposite.
@@ -95,7 +139,10 @@ export class AnalogOutputs implements HistoryWatcher {
                 const m = (a + b) >> 1;
                 if (h[m].time <= lo) a = m + 1; else b = m;
             }
-            this.setChip(k, a < h.length ? 1 - h[a].value : this.chips[k].currentValue());
+            // (currentValue() is the value at `now`, so it won't do for a history that stops short)
+            this.replayed[k] = a < h.length ? 1 - h[a].value :
+                known[k] < now && lo === this.processedTo ? this.replayed[k] : this.chips[k].currentValue();
+            this.setChip(k, this.replayed[k]);
             for (let j = a; j < h.length && h[j].time <= hi; j++) events.push({ t: h[j].time, k, v: h[j].value });
         }
         this.update();
@@ -103,21 +150,33 @@ export class AnalogOutputs implements HistoryWatcher {
 
         const outs = this.elms.map(e => e.nodes[e.bits]);
         const before = new Float64Array(outs.length);
+        let audioTo = lo;
+        const recordTo = (t: number) => {
+            for (const a of this.audio)
+                a.elm.addLevel(a.value < 0 ? a.elm.nodes[0].v : a.value ? a.high : a.low, (t - audioTo) * tickTime);
+            audioTo = t;
+        };
         for (let j = 0; j < events.length; ) {
             const t = events[j].t;
+            recordTo(t);
             for (let i = 0; i < outs.length; i++) before[i] = outs[i].v;
-            for (; j < events.length && events[j].t === t; j++) this.setChip(events[j].k, events[j].v);
-            if (!this.update()) continue;
+            for (; j < events.length && events[j].t === t; j++) {
+                this.replayed[events[j].k] = events[j].v;
+                this.setChip(events[j].k, events[j].v);
+            }
+            if (!this.update() || t <= sampleFrom) continue;
             const after = outs.map(n => n.v);
             for (let i = 0; i < outs.length; i++) outs[i].v = before[i];
             sample(t - 1);
             for (let i = 0; i < outs.length; i++) outs[i].v = after[i];
             sample(t);
         }
+        recordTo(hi);
         this.processedTo = hi;
     }
 
     private setChip(k: number, v: number): void {
+        for (const a of this.audioFeeds[k]) a.value = v;
         for (const f of this.feeds[k]) f.elm.digitalBits[f.bit] = v;
     }
 

@@ -750,7 +750,7 @@ export class Menus {
             "Add Instruction Display",        "InstructionDisplayElm",
             "Add LED Array",                  "LEDArrayElm",
             "Add Data Export",                "DataRecorderElm",
-            //"Add Audio Output",               "AudioOutputElm",
+            "Add Audio Output",               "AudioOutputElm",
             "Add Stop Trigger",               "StopTriggerElm",
             "Add DC Motor",                   "DCMotorElm",
             "Add 3-Phase Motor",              "ThreePhaseMotorElm",

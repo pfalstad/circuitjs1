@@ -1853,10 +1853,11 @@ export class SimulationManager {
 	const engineStart = performance.now();
 	// With a DAC on a scope, record its input chips' transitions during the run and replay the
 	// ones inside the scope window afterwards, sampling the scopes at each - see
-	// digital/AnalogOutputs.ts.
+	// digital/AnalogOutputs.ts. An audio output is recorded from the same replay.
 	const analog = this.analogOutputs;
 	const window = analog && analog.elms.length > 0 ? this.app.scopeManager?.analogWindowTicks?.() ?? 0 : 0;
-	analog?.watch(window > 0, circuit.globalTime);
+	const replay = analog !== null && (window > 0 || analog.hasAudio);
+	analog?.watch(replay, circuit.globalTime);
 	// Split at the stop tick, if one is set (see stopTick): run to it, report it, run on. The
 	// callback may set inputs (they take effect from the stop tick) and the next stop.
 	let actualTicks = 0;
@@ -1883,9 +1884,9 @@ export class SimulationManager {
 	}
 	this.t += actualTicks * this.maxTimeStep;
 	this.timeStepCount += actualTicks;
-	if (analog && window > 0) {
+	if (replay && this.analogOutputs === analog) {
 	    const now = circuit.globalTime, tNow = this.t;
-	    analog.replay(now, window, (tick) => {
+	    analog.replay(now, window, this.maxTimeStep, (tick) => {
 		this.t = tNow - (now - tick) * this.maxTimeStep;
 		this.app.scopeManager.timeStep();
 	    });
@@ -1921,6 +1922,9 @@ export class SimulationManager {
     runTestBatch(testHooks: NonNullable<typeof SimulationManager.testHooks>, fixedSteps: number): void {
 	const circuit = this.digitalGraph!.circuit;
 	const engineStart = performance.now();
+	const analog = this.analogOutputs;
+	if (analog?.hasAudio)
+	    analog.watch(true, circuit.globalTime);
 	let total = 0;
 	for (;;) {
 	    const remaining = fixedSteps - this.stepsSinceReset % fixedSteps;
@@ -1941,6 +1945,8 @@ export class SimulationManager {
 	    if (this.stepsSinceReset % fixedSteps === 0 || !this.app.simRunning)
 		break;
 	}
+	if (analog?.hasAudio && this.analogOutputs === analog)
+	    analog.replay(circuit.globalTime, 0, this.maxTimeStep, () => {});
 	this.digitalEngineMs += performance.now() - engineStart;
 	this.timeStepAccum = 0;
 	if (this.app.ui)
