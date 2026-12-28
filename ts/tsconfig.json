@@ -43,5 +43,5 @@
     "moduleDetection": "force",
     "skipLibCheck": true,
   },
-  "exclude": ["old", "node_modules", "vite.config.ts"]
+  "exclude": ["old", "_probe", "node_modules", "vite.config.ts"]
 }
