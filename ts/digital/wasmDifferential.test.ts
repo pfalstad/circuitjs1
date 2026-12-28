@@ -71,6 +71,15 @@ function buildCircuit(trigger: { count: number; delay: number }) {
     ], [[0, 1], [1, 2]]);
     connect({ elm: stages[2], num: 1 }, { elm: mono, num: 0 });
 
+    // Another triggered by q1, with an active-low reset from q4 that cuts pulses short.
+    const shared2: MonostableShared = { expireChip: null, lastT: false };
+    const mono2 = elm([
+        monostableQCell(shared2, 4, () => 70, () => true).inputPins(1, 25, 3).outputPin(2),
+        monostableExpCell(shared2, () => 70).inputPins(2).outputPin(25),
+    ], [[0, 1], [1, 2], [2, 3]]);
+    connect({ elm: stages[1], num: 1 }, { elm: mono2, num: 0 });
+    connect({ elm: stages[4], num: 1 }, { elm: mono2, num: 2 });
+
     // Stop trigger on q5 & q6 & en; a custom sink on the monostable's output.
     const gate = and2();
     connect({ elm: stages[5], num: 1 }, { elm: gate, num: 0 });
@@ -92,7 +101,7 @@ function buildCircuit(trigger: { count: number; delay: number }) {
     connect({ elm: mono, num: 1 }, { elm: sink, num: 0 });
     connect({ elm: ram, num: 5 }, { elm: and2(), num: 0 });
 
-    return { elms: [clk, en, ...stages, gnd, ram, mono, gate, gate2, trig, sink], trig, sinkCalls: () => sinkCalls };
+    return { elms: [clk, en, ...stages, gnd, ram, mono, mono2, gate, gate2, trig, sink], trig, sinkCalls: () => sinkCalls };
 }
 
 describe("WASM engine matches the TypeScript engine", () => {

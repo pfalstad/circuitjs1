@@ -103,17 +103,23 @@ export function sramBitCell(mem: SramMemory, addrBits: number, bitMask: number, 
     return new ChipDescBuilder(null, null).nativeKind({ kind: "sram", mem, addrBits, bitMask, invert });
 }
 
-/** A monostable's Q cell. Inputs: T (trigger), EXP (the timer cell's output). */
+/** A monostable's Q cell. Inputs: T (trigger), EXP (the timer cell's output), and optionally R
+ * (reset). `invert` has a bit per input: 1 for an inverted trigger, 4 for an active-low reset
+ * (which must be left clear if there is no R input, as that reads as 0). */
 export function monostableQCell(shared: MonostableShared, invert: number,
         fallDelay: () => number, retriggerable: () => boolean): ChipDescBuilder {
     const update = (chip: Chip, mask: number): void => {
         chip.inputs ^= mask;
-        const tHigh = ((chip.inputs & 1) ^ invert) !== 0;
+        const tHigh = ((chip.inputs ^ invert) & 1) !== 0;
         const expHigh = (chip.inputs & 2) !== 0;
+        const reset = ((chip.inputs ^ invert) & 4) !== 0;
         const risingT = tHigh && !shared.lastT;
         shared.lastT = tHigh;
 
-        if (expHigh && chip.output === 1) {
+        if (reset) {
+            if (chip.output === 1) chip.pendingEvent = chip.circuit.queuePush(chip, 0); // fall
+            else chip.pendingEvent = 0; // cancel a rise triggered at this same instant
+        } else if (expHigh && chip.output === 1) {
             chip.pendingEvent = chip.circuit.queuePush(chip, 0); // fall
         } else if (risingT) {
             if (chip.output === 0) {
@@ -137,6 +143,8 @@ export function monostableExpCell(shared: MonostableShared, fallDelay: () => num
             chip.pendingEvent = chip.circuit.queuePush(chip, fallDelay()); // arm countdown
         } else if (chip.output === 1) {
             chip.pendingEvent = chip.circuit.queuePush(chip, 0); // reset immediately
+        } else {
+            chip.pendingEvent = 0; // Q was reset mid-pulse: cancel countdown
         }
     };
     return customChipStart(update).nativeKind({ kind: "monoExp", shared, fallDelay });

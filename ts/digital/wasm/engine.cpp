@@ -752,12 +752,15 @@ void Chip::customUpdate(int32_t mask) {
         MonoGroup& shared = c->monoGroups[(int)param[0]];
         int32_t invert = (int32_t)param[1];
         inputs ^= mask;
-        bool tHigh = ((inputs & 1) ^ invert) != 0;
+        bool tHigh = ((inputs ^ invert) & 1) != 0;
         bool expHigh = (inputs & 2) != 0;
+        bool reset = ((inputs ^ invert) & 4) != 0;
         bool risingT = tHigh && !shared.lastT;
         shared.lastT = tHigh;
 
-        if (expHigh && _output == 1) {
+        if (reset) {
+            pendingEvent = _output == 1 ? c->queuePush(this, 0) : 0;
+        } else if (expHigh && _output == 1) {
             pendingEvent = c->queuePush(this, 0);
         } else if (risingT) {
             if (_output == 0) {
@@ -782,8 +785,9 @@ void Chip::customUpdate(int32_t mask) {
         bool qHigh = (inputs & 1) != 0;
         if (qHigh) {
             pendingEvent = c->queuePush(this, param[2]);
-        } else if (_output == 1) {
-            pendingEvent = c->queuePush(this, 0);
+        } else {
+            // 0 cancels the countdown, if Q was reset mid-pulse
+            pendingEvent = _output == 1 ? c->queuePush(this, 0) : 0;
         }
         return;
     }

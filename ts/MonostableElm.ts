@@ -35,6 +35,7 @@ import { parseFloatStrict } from "./NumberParse";
 
 export class MonostableElm extends ChipElm {
     static readonly FLAG_INVERT_TRIGGER = 2;
+    static readonly FLAG_RESET = 4;
 
     private prevInputValue: boolean = false;
     private retriggerable: boolean = false;
@@ -43,6 +44,7 @@ export class MonostableElm extends ChipElm {
     private delay: number = 0.01;
 
     invertTrigger(): boolean { return (this.flags & MonostableElm.FLAG_INVERT_TRIGGER) !== 0; }
+    hasReset(): boolean { return (this.flags & MonostableElm.FLAG_RESET) !== 0; }
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -69,6 +71,10 @@ export class MonostableElm extends ChipElm {
         this.pins[2] = new Pin(this, 1, ChipElm.SIDE_E, "Q");
         this.pins[2].output = true;
         this.pins[2].lineOver = true;
+        if (this.hasReset()) {
+            this.pins[3] = new Pin(this, 1, ChipElm.SIDE_W, "R");
+            this.pins[3].bubble = true; // active low
+        }
     }
 
     reset(): void {
@@ -77,30 +83,41 @@ export class MonostableElm extends ChipElm {
         this.triggered = this.prevInputValue = false;
     }
 
-    getPostCount(): number { return 3; }
+    getPostCount(): number { return this.hasReset() ? 4 : 3; }
     getVoltageSourceCount(): number { return 2; }
 
     digitalSynthesis(): DigitalSynthesis {
-        const T = 1, Q = 2, QBAR = 3;
+        const T = 1, Q = 2, QBAR = 3, R = 4;
         const EXP = i1;
         const fallDelayTicks = () => Math.max(1, Math.round(this.delay / TIMESCALE));
-        const invertBit = this.invertTrigger() ? 1 : 0;
+        const hasReset = this.hasReset();
+        // bit per input of the Q cell: T if inverted, and R (active low) if there is one
+        const invert = (this.invertTrigger() ? 1 : 0) | (hasReset ? 4 : 0);
+        const qInputs = hasReset ? [T, EXP, R] : [T, EXP];
+        const pinMap = new Map([[0, T], [1, Q], [2, QBAR]]);
+        if (hasReset) pinMap.set(3, R);
 
         const shared: MonostableShared = { expireChip: null, lastT: false };
 
         const qbarLogic: ChipLogic = (pin) => { pin[QBAR] = pin[Q] ? 0 : 1; };
 
         const desc: ChipDesc[] = [
-            monostableQCell(shared, invertBit, fallDelayTicks, () => this.retriggerable).inputPins(T, EXP).outputPin(Q),
+            monostableQCell(shared, invert, fallDelayTicks, () => this.retriggerable).inputPins(...qInputs).outputPin(Q),
             monostableExpCell(shared, fallDelayTicks).inputPins(Q).outputPin(EXP),
             chipStart(qbarLogic).inputPins(Q).outputPin(QBAR),
         ];
-        return { desc, pinMap: new Map([[0, T], [1, Q], [2, QBAR]]) };
+        return { desc, pinMap };
     }
 
     execute(): void {
         const trigValue = this.pins[0].value !== this.invertTrigger();
-        if (trigValue && this.prevInputValue !== trigValue && (this.retriggerable || !this.triggered)) {
+        if (this.hasReset() && !this.pins[3].value) {
+            // ends the pulse and ignores triggers. The trigger is still tracked below, so
+            // releasing reset while it's active doesn't start a pulse
+            this.pins[1].value = false;
+            this.pins[2].value = true;
+            this.triggered = false;
+        } else if (trigValue && this.prevInputValue !== trigValue && (this.retriggerable || !this.triggered)) {
             this.lastRisingEdge = CircuitElm.sim.t;
             this.pins[1].value = true;
             this.pins[2].value = false;
@@ -139,6 +156,8 @@ export class MonostableElm extends ChipElm {
             return new EditInfo("Period (s)", this.delay, 0.001, 0.1);
         if (n === 2)
             return EditInfo.createCheckbox("Invert Trigger", this.invertTrigger());
+        if (n === 3)
+            return EditInfo.createCheckbox("Reset Pin", this.hasReset()).setStructural();
         return super.getChipEditInfo(n);
     }
 
@@ -150,6 +169,12 @@ export class MonostableElm extends ChipElm {
         if (n === 2) {
             this.flags = ei.changeFlag(this.flags, MonostableElm.FLAG_INVERT_TRIGGER);
             this.setupPins();
+            this.setPoints();
+        }
+        if (n === 3) {
+            this.flags = ei.changeFlag(this.flags, MonostableElm.FLAG_RESET);
+            this.setupPins();
+            this.allocNodes();
             this.setPoints();
         }
         super.setChipEditValue(n, ei);
