@@ -17,6 +17,8 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { CircuitNode } from "./CircuitNode";
+import type { Rating } from "./Rating";
 import { CircuitElm } from "./CircuitElm";
 import { Graphics } from "./Graphics";
 import { Color } from "./Color";
@@ -29,7 +31,32 @@ import { Choice } from "./Choice";
 import { Locale } from "./Locale";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
 
+const speakerRatings: readonly Rating<AudioOutputElm>[] = [
+    { key: "wp", label: "Speaker mean power", field: "Speaker Power Warning (W)", unit: "W",
+      initial: .5, aggregation: "mean", read: e => e.getPower(),
+      hint: "Reduce the drive level or use a higher power speaker." },
+    { key: "wd", label: "Speaker DC offset", field: "Speaker DC Warning (V)", unit: "V",
+      initial: .1, aggregation: "mean", read: e => e.getVoltageDiff(),
+      hint: "Check the output bias or add a series coupling capacitor." },
+];
+
 export class AudioOutputElm extends CircuitElm {
+    // The usual audio probe draws no current. A nonzero resistance explicitly
+    // connects a simple voice-coil load between the output and ground.
+    speakerResistance = 0;
+    getRatings(): readonly Rating[] { return this.speakerResistance > 0 ? speakerRatings : super.getRatings(); }
+    canFailOpen(rating: Rating): boolean { return rating.key === "wp"; }
+    hasGroundConnection(n: number): boolean { return this.speakerResistance > 0; }
+    private load(): number { return this.failure ? CircuitElm.openResistance : this.speakerResistance; }
+    stamp(): void {
+        if (this.speakerResistance > 0)
+            CircuitElm.sim.stampResistor(this.nodes[0], CircuitNode.ground, this.load());
+    }
+    calculateCurrent(): void {
+        this.current = this.speakerResistance > 0 ? this.getVoltageDiff() / this.load() : 0;
+    }
+    getCurrentIntoNode(n: number): number { return -this.current; }
+
     dataCount: number = 0;
     dataPtr: number = 0;
     data: number[] = [];
@@ -68,9 +95,13 @@ export class AudioOutputElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "du", this.duration);
         CircuitXMLSerializer.dumpAttr(elem, "sa", this.samplingRate);
         CircuitXMLSerializer.dumpAttr(elem, "la", this.labelNum);
+        if (this.speakerResistance > 0)
+            CircuitXMLSerializer.dumpAttr(elem, "speaker", this.speakerResistance);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
+        const load = xml.parseDoubleAttr("speaker", 0);
+        this.speakerResistance = Number.isFinite(load) && load > 0 ? load : 0;
         super.undumpXml(xml);
         this.duration = xml.parseDoubleAttr("du", this.duration);
         this.samplingRate = xml.parseIntAttr("sa", this.samplingRate);
@@ -144,6 +175,8 @@ export class AudioOutputElm extends CircuitElm {
         arr[2] = "start = " + CircuitElm.getUnitText(this.dataFull ? CircuitElm.sim.t - this.duration : this.dataStart, "s");
         arr[3] = "dur = " + CircuitElm.getUnitText(dur, "s");
         arr[4] = "samples = " + ct + (this.dataFull ? "" : "/" + this.dataCount);
+        if (this.speakerResistance > 0)
+            arr[5] = "P = " + CircuitElm.getUnitText(this.getPower(), "W");
     }
 
     dataSampleCount: number = 0;
@@ -151,7 +184,7 @@ export class AudioOutputElm extends CircuitElm {
     dataSample: number = 0;
 
     stepFinished(): void {
-        this.dataSample += this.nodes[0].v;
+        if (!this.failure) this.dataSample += this.nodes[0].v;
         this.dataSampleCount++;
         if (CircuitElm.sim.t >= this.nextDataSample) {
             this.nextDataSample += this.sampleStep;
@@ -192,7 +225,9 @@ export class AudioOutputElm extends CircuitElm {
             }
             return ei;
         }
-        if (n === 2) {
+        if (n === 2)
+            return new EditInfo("Speaker Load (ohms, 0 = probe)", this.speakerResistance).setNonNegative().disallowSliders();
+        if (n === 3) {
             const ei = new EditInfo("", 0, -1, -1);
             const url = AudioOutputElm.getLastBlob();
             if (url === null)
@@ -213,6 +248,14 @@ export class AudioOutputElm extends CircuitElm {
         return null;
     }
     setEditValue(n: number, ei: EditInfo): void {
+        if (n === 2 && ei.value !== this.speakerResistance) {
+            if (!Number.isFinite(ei.value) || ei.value < 0) {
+                ei.setError("Invalid value");
+                return;
+            }
+            this.speakerResistance = ei.value;
+            ei.newDialog = true;
+        }
         if (n === 0 && ei.value > 0) {
             this.duration = ei.value;
             this.setDataCount();

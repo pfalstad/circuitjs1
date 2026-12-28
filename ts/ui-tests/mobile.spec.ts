@@ -401,3 +401,25 @@ test("the fields and dialogs are dark, whatever the desktop page's theme is", as
     // the desktop page's setting is left alone
     expect(await page.evaluate(() => localStorage.getItem("uiTheme"))).toBe("light");
 });
+
+test("overload settings stay in sync and component limits can be edited by touch", async ({ page }) => {
+    await open(page, "&startCircuit=ohms.txt");
+    await page.locator('.mTopBar [aria-label="Menu"]').tap();
+    const warnings = page.getByLabel("Show Overload Warnings");
+    const failures = page.getByLabel("Simulate Component Failures");
+    await failures.tap();
+    await expect(warnings).toBeChecked();
+    await warnings.tap();
+    await expect(failures).not.toBeChecked();
+    await warnings.tap();
+    await page.locator(".mSheetClose").tap();
+    const touch = await Touch.create(page);
+    await touch.tap(await elmCenter(page, "ResistorElm"));
+    const limit = page.getByLabel("Power Warning (W)").and(page.locator(".mValue"));
+    await limit.fill("125m");
+    await limit.press("Enter");
+    await expect.poll(() => page.evaluate(() => {
+        const part = (window as any).__app.elmList.find((e: any) => e.isResistorElm());
+        return part.ratingLimit(part.getRatings()[0]);
+    })).toBe(.125);
+});

@@ -17,7 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { CapacitorElm } from "./CapacitorElm";
+import { CapacitorElm, capacitorVoltage } from "./CapacitorElm";
 import { CircuitElm } from "./CircuitElm";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
@@ -26,8 +26,19 @@ import { Graphics } from "./Graphics";
 import { Point } from "./Point";
 import { StringTokenizer } from "./StringTokenizer";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+const ratings: readonly Rating<PolarCapacitorElm>[] = [
+    { ...capacitorVoltage, read: e => Math.max(0, e.getVoltageDiff()) },
+    // Reuse the existing reverse-voltage stop setting.
+    { key: "wr", stopsSimulation: true, label: "Capacitor reverse voltage", unit: "V", initial: e => e.maxNegativeVoltage,
+      read: e => Math.max(0, -e.getVoltageDiff()),
+      hint: "Connect the positive terminal to the higher voltage or use a non-polarized capacitor." },
+];
 
 export class PolarCapacitorElm extends CapacitorElm {
+    getRatings(): readonly Rating[] { return ratings; }
+
     maxNegativeVoltage: number;
 
     constructor(xx: number, yy: number);
@@ -103,7 +114,7 @@ export class PolarCapacitorElm extends CapacitorElm {
     }
 
     stepFinished(): void {
-        if (this.getVoltageDiff() < 0 && this.getVoltageDiff() < -this.maxNegativeVoltage)
+        if (!this.failure && this.getVoltageDiff() < 0 && this.getVoltageDiff() < -this.maxNegativeVoltage)
             CircuitElm.sim.stop("capacitor exceeded max reverse voltage", this);
         super.stepFinished();
     }

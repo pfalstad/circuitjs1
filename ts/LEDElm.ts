@@ -18,7 +18,7 @@
 */
 
 import { DiodeElm } from "./DiodeElm";
-import type { OverloadWarning } from "./CircuitElm";
+import type { Rating } from "./Rating";
 import { DiodeModel } from "./DiodeModel";
 import { Color } from "./Color";
 import { Graphics } from "./Graphics";
@@ -30,13 +30,18 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseFloatStrict } from "./NumberParse";
 
+const ratings: readonly Rating<LEDElm>[] = [
+    { key: "wi", legacyKey: "wi", label: "LED current", field: "Forward Current Warning (A)", unit: "A", initial: .02,
+      read: e => Math.max(0, e.current), hint: "Limit the current with a larger series resistor." },
+    { key: "wr", label: "LED reverse voltage", field: "Reverse Voltage Warning (V)", unit: "V", initial: 5,
+      read: e => Math.max(0, -e.getVoltageDiff()), hint: "Check LED polarity or add a reverse protection diode." },
+];
+
 export class LEDElm extends DiodeElm {
     colorR: number;
     colorG: number;
     colorB: number;
     maxBrightnessCurrent: number;
-    static readonly defaultWarningCurrent = .02;
-    warningCurrent = LEDElm.defaultWarningCurrent;
 
     static lastLEDModelName: string = "default-led";
 
@@ -79,8 +84,6 @@ export class LEDElm extends DiodeElm {
         CircuitXMLSerializer.dumpAttr(elem, "cg", this.colorG);
         CircuitXMLSerializer.dumpAttr(elem, "cb", this.colorB);
         CircuitXMLSerializer.dumpAttr(elem, "mbc", this.maxBrightnessCurrent);
-        if (this.warningCurrent !== LEDElm.defaultWarningCurrent)
-            CircuitXMLSerializer.dumpAttr(elem, "wi", this.warningCurrent);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
@@ -89,7 +92,6 @@ export class LEDElm extends DiodeElm {
         this.colorG = xml.parseDoubleAttr("cg", this.colorG);
         this.colorB = xml.parseDoubleAttr("cb", this.colorB);
         this.maxBrightnessCurrent = xml.parseDoubleAttr("mbc", this.maxBrightnessCurrent);
-        this.warningCurrent = xml.parseDoubleAttr("wi", LEDElm.defaultWarningCurrent);
     }
 
     setPoints(): void {
@@ -114,7 +116,7 @@ export class LEDElm extends DiodeElm {
         const cr = 12;
         DiodeElm.drawThickCircle(g, this.ledCenter.x, this.ledCenter.y, cr);
         const cr2 = cr - 4;
-        let w = this.current / this.maxBrightnessCurrent;
+        let w = this.failure ? 0 : this.current / this.maxBrightnessCurrent;
         if (w > 0)
             w = 255 * (1 + .2 * Math.log(w));
         if (w > 255) w = 255;
@@ -131,12 +133,7 @@ export class LEDElm extends DiodeElm {
 
     getElmType(): string { return "LED"; }
 
-    getOverloadWarning(): OverloadWarning | null {
-        if (!(this.warningCurrent > 0 && this.current > this.warningCurrent))
-            return null;
-        return { label: Locale.LS("LED current"), value: this.current, limit: this.warningCurrent, unit: "A",
-            hint: Locale.LS("Limit the current with a larger series resistor.") };
-    }
+    getRatings(): readonly Rating[] { return ratings; }
 
     getInfo(arr: string[]): void {
         super.getInfo(arr);
@@ -146,17 +143,11 @@ export class LEDElm extends DiodeElm {
             arr[0] = Locale.LS("LED") + " (" + this.modelName + ")";
     }
 
-    // Append after DiodeElm's model picker and buttons (Edit Model is optional).
-    // Their indices must stay stable if the option changes with the editor open.
-    private get warningIndex(): number { return this.model.readOnly ? 7 : 8; }
-
     getEditInfo(n: number): EditInfo | null {
         if (n === 0) return new EditInfo("Red Value (0-1)",             this.colorR,              0, 1).setDimensionless();
         if (n === 1) return new EditInfo("Green Value (0-1)",           this.colorG,              0, 1).setDimensionless();
         if (n === 2) return new EditInfo("Blue Value (0-1)",            this.colorB,              0, 1).setDimensionless();
         if (n === 3) return new EditInfo("Max Brightness Current (A)",  this.maxBrightnessCurrent, 0, .1);
-        if (n === this.warningIndex && this.showOverloadWarnings())
-            return new EditInfo("Forward Current Warning (A)", this.warningCurrent).setNonNegative().disallowSliders();
         return super.getEditInfo(n - 4);
     }
 
@@ -165,9 +156,7 @@ export class LEDElm extends DiodeElm {
         if (n === 1) this.colorG = ei.value;
         if (n === 2) this.colorB = ei.value;
         if (n === 3) this.maxBrightnessCurrent = ei.value;
-        if (n === this.warningIndex)
-            this.warningCurrent = ei.value;
-        else if (n >= 4)
+        if (n >= 4)
             super.setEditValue(n - 4, ei);
     }
 

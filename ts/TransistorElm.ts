@@ -37,6 +37,19 @@ import { CirSim } from "./CirSim";
 import { ScrollValuePopup } from "./ScrollValuePopup";
 import { TypeScrollPopup } from "./TypeScrollPopup";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+// Example small-signal limits. Power includes both the base and collector contributions.
+const ratings: readonly Rating<TransistorElm>[] = [
+    { key: "wi", label: "Collector current", field: "Collector Current Warning (A)", unit: "A", initial: .2,
+      read: e => Math.abs(e.ic), hint: "Reduce the collector current or use a higher current transistor." },
+    { key: "wv", label: "Collector-emitter voltage", field: "Collector-Emitter Voltage Warning (V)", unit: "V", initial: 40,
+      read: e => Math.abs(e.nodes[1].v - e.nodes[2].v), hint: "Limit the voltage across collector and emitter." },
+    { key: "wr", label: "Reverse base-emitter voltage", field: "Reverse Base-Emitter Voltage Warning (V)", unit: "V", initial: 6,
+      read: e => Math.max(0, e.pnp * (e.nodes[2].v - e.nodes[0].v)), hint: "Check transistor polarity and limit reverse base drive." },
+    { key: "wp", label: "Transistor power", field: "Power Warning (W)", unit: "W", initial: .625,
+      read: e => e.getPower(), hint: "Reduce the collector current or use a higher power transistor." },
+];
 
 export class TransistorElm extends CircuitElm {
     // node 0 = base
@@ -249,6 +262,9 @@ export class TransistorElm extends CircuitElm {
 
     getPostCount(): number { return 3; }
 
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(): boolean { return true; }
+
     getPower(): number {
         return (this.nodes[0].v - this.nodes[2].v) * this.ib + (this.nodes[1].v - this.nodes[2].v) * this.ic;
     }
@@ -366,12 +382,20 @@ export class TransistorElm extends CircuitElm {
     }
 
     stamp(): void {
+        if (this.failure) {
+            this.reset();
+            this.ib = this.ic = this.ie = 0;
+            CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[1], CircuitElm.openResistance);
+            CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[2], CircuitElm.openResistance);
+            return;
+        }
         CircuitElm.sim.stampNonLinear(this.nodes[0]);
         CircuitElm.sim.stampNonLinear(this.nodes[1]);
         CircuitElm.sim.stampNonLinear(this.nodes[2]);
     }
 
     doStep(): void {
+        if (this.failure) return;
         let vbc = this.justLoaded ? this.pnp * this.lastvbc : this.pnp * (this.nodes[0].v - this.nodes[1].v); // typically negative
         let vbe = this.justLoaded ? this.pnp * this.lastvbe : this.pnp * (this.nodes[0].v - this.nodes[2].v); // typically positive
         this.justLoaded = false;
@@ -614,7 +638,9 @@ export class TransistorElm extends CircuitElm {
         const vbc = this.nodes[0].v - this.nodes[1].v;
         const vbe = this.nodes[0].v - this.nodes[2].v;
         const vce = this.nodes[1].v - this.nodes[2].v;
-        if (vbc*this.pnp > .2)
+        if (this.failure)
+            arr[2] = "Component failure";
+        else if (vbc*this.pnp > .2)
             arr[2] = vbe*this.pnp > .2 ? "saturation" : "reverse active";
         else
             arr[2] = vbe*this.pnp > .2 ? "fwd active" : "cutoff";
@@ -774,6 +800,12 @@ export class TransistorElm extends CircuitElm {
     }
 
     stepFinished(): void {
+        if (this.failure) {
+            this.ic = (this.nodes[1].v - this.nodes[0].v) / CircuitElm.openResistance;
+            this.ie = (this.nodes[2].v - this.nodes[0].v) / CircuitElm.openResistance;
+            this.ib = -this.ic - this.ie;
+            return;
+        }
         // stop for huge currents that make simulator act weird
         if (Math.abs(this.ic) > 1e12 || Math.abs(this.ib) > 1e12)
             CircuitElm.sim.stop("max current exceeded", this);

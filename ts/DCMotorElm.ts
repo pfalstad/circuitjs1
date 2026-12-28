@@ -32,8 +32,18 @@ import { Point } from "./Point";
 import { StringTokenizer } from "./StringTokenizer";
 import { VoltageSource } from "./VoltageSource";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+const ratings: readonly Rating<DCMotorElm>[] = [
+    { key: "wi", label: "Motor winding current", field: "Winding Current Warning (A)", unit: "A", initial: 2,
+      aggregation: "rms", read: e => Math.abs(e.coilCurrent),
+      hint: "Check for a stalled rotor or reduce the motor load." },
+];
 
 export class DCMotorElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(): boolean { return true; }
+
     ind: Inductor;
     indInertia: Inductor;
     resistance: number;
@@ -135,7 +145,7 @@ export class DCMotorElm extends CircuitElm {
 
     stamp(): void {
         this.ind.stamp(this.nodes[0], this.nodes[2]);
-        CircuitElm.sim.stampResistor(this.nodes[2], this.nodes[3], this.resistance);
+        CircuitElm.sim.stampResistor(this.nodes[2], this.nodes[3], this.failure ? CircuitElm.openResistance : this.resistance);
         CircuitElm.sim.stampVoltageSource(this.nodes[3], this.nodes[1], this.voltSources[0]);
         this.indInertia.stamp(this.nodes[4], this.nodes[5]);
         CircuitElm.sim.stampResistor(this.nodes[5], CircuitNode.ground, this.b);

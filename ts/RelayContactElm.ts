@@ -29,8 +29,16 @@ import { Point } from "./Point";
 import { RelayCoilElm } from "./RelayCoilElm";
 import { StringTokenizer } from "./StringTokenizer";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+import { contactCurrent } from "./RelayRatings";
+
+const ratings: readonly Rating<RelayContactElm>[] = [
+    { ...contactCurrent, read: e => Math.abs(e.switchCurrent) },
+];
 
 export class RelayContactElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+
     r_on: number;
     r_off: number;
     swposts: Point[];

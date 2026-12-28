@@ -17,7 +17,8 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { CircuitElm, type OverloadWarning } from "./CircuitElm";
+import type { Rating } from "./Rating";
+import { CircuitElm } from "./CircuitElm";
 import { Graphics } from "./Graphics";
 import { Point } from "./Point";
 import { StringTokenizer } from "./StringTokenizer";
@@ -28,10 +29,16 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseFloatStrict } from "./NumberParse";
 
+const ratings: readonly Rating<ResistorElm>[] = [{
+    key: "wp", legacyKey: "wp", label: "Resistor power", field: "Power Warning (W)", unit: "W", initial: .25,
+    read: e => e.getPower(), hint: "Reduce current or use a higher power rating."
+}];
+
 export class ResistorElm extends CircuitElm {
     resistance: number;
-    static readonly defaultWarningPower = .25;
-    warningPower = ResistorElm.defaultWarningPower;
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(): boolean { return true; }
+    private effectiveResistance(): number { return this.failure ? CircuitElm.openResistance : this.resistance; }
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -51,14 +58,11 @@ export class ResistorElm extends CircuitElm {
     dumpXml(doc: Document, elem: Element): void {
         super.dumpXml(doc, elem);
         CircuitXMLSerializer.dumpAttr(elem, "r", this.resistance);
-        if (this.warningPower !== ResistorElm.defaultWarningPower)
-            CircuitXMLSerializer.dumpAttr(elem, "wp", this.warningPower);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
         super.undumpXml(xml);
         this.resistance = xml.parseDoubleAttr("r", this.resistance);
-        this.warningPower = xml.parseDoubleAttr("wp", ResistorElm.defaultWarningPower);
     }
 
     ps3: Point = new Point();
@@ -122,12 +126,12 @@ export class ResistorElm extends CircuitElm {
     addRoutingObstacle(wr: WireRouter): void { this.addRoutingObstacleWithLeads(wr, 6); }
 
     calculateCurrent(): void {
-        this.current = (this.nodes[0].v - this.nodes[1].v) / this.resistance;
+        this.current = (this.nodes[0].v - this.nodes[1].v) / this.effectiveResistance();
         //System.out.print(this + " res current set to " + current + "\n");
     }
 
     stamp(): void {
-        CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[1], this.resistance);
+        CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[1], this.effectiveResistance());
     }
 
     getInfo(arr: string[]): void {
@@ -135,14 +139,6 @@ export class ResistorElm extends CircuitElm {
         this.getBasicInfo(arr);
         arr[3] = "R = " + CircuitElm.getUnitText(this.resistance, Locale.ohmString);
         arr[4] = "P = " + CircuitElm.getUnitText(this.getPower(), "W");
-    }
-
-    getOverloadWarning(): OverloadWarning | null {
-        const power = this.getPower();
-        if (!(this.warningPower > 0 && power > this.warningPower))
-            return null;
-        return { label: Locale.LS("Resistor power"), value: power, limit: this.warningPower, unit: "W",
-            hint: Locale.LS("Reduce current or use a higher power rating.") };
     }
 
     getScopeText(v: number): string {
@@ -153,16 +149,12 @@ export class ResistorElm extends CircuitElm {
         // ohmString doesn't work here on linux
         if (n === 0)
             return new EditInfo("Resistance (ohms)", this.resistance, 0, 0);
-        if (n === 1 && this.showOverloadWarnings())
-            return new EditInfo("Power Warning (W)", this.warningPower).setNonNegative().disallowSliders();
         return null;
     }
 
     setEditValue(n: number, ei: EditInfo): void {
         if (n === 0)
             this.resistance = (ei.value <= 0) ? 1e-9 : ei.value;
-        if (n === 1)
-            this.warningPower = ei.value;
     }
 
     getShortcut(): number { return 'r'.charCodeAt(0); }

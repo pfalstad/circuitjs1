@@ -1122,17 +1122,52 @@ then this won’t have any effect.<span style='mso-spacerun:yes'>  </span>The <
 Speed</b> slider lets you adjust the speed of the dots, in case the currents
 are so weak (or strong) that the dots are moving too slowly (or too quickly).<o:p></o:p></p>
 
-<p>Enable <b>Options &gt; Show Overload Warnings</b> to see which LEDs and
-resistors exceed their warning thresholds. Match the numbers on the circuit
-to the readings and suggested fixes. The simulation keeps running.
-The initial thresholds are 20 mA of LED forward current and 250 mW of
-resistor power. With warnings enabled, edit a part to set its threshold
-using its datasheet, or enter zero to disable that check. The LED's
-<b>Max Brightness Current</b> only controls its appearance.</p>
+<p><b>Options &gt; Show Overload Warnings</b> checks the top-level circuit
+after each successful simulation step. Match the numbers on the diagram to the
+readings in the list. A <b>Warning</b> appears at 90% of a limit and
+<b>Overload</b> above it. A brief peak can appear until the next display update.
+Select the heading to collapse the list. The simulator continues to run.</p>
 
-<p>Your browser remembers the switch. Custom thresholds are saved with the
-circuit. The checks sample instantaneous values in the displayed circuit at
-each redraw. They can miss brief pulses and do not predict heating or damage.</p>
+<p>Enable warnings, then edit a part to set its limits from its datasheet.
+The initial values are examples. Enter zero to disable an individual warning.
+Custom limits are saved with the circuit. The browser remembers the display setting.</p>
+
+<ul>
+<li>LEDs and diodes have forward current and reverse voltage limits. The LED
+starts at 20 mA and 5 V. <b>Max Brightness Current</b> only affects the display.
+Resistors and Zener diodes have power limits (initially 250 mW and 500 mW).</li>
+<li>Capacitors have a voltage limit. The existing <b>Max Reverse Voltage</b>
+setting on a polarized capacitor still stops the simulation if exceeded.</li>
+<li>Bipolar transistors and MOSFETs have current, voltage and dissipation limits.
+For example, a transistor carrying 100 mA with 10 V across collector and
+emitter dissipates about 1 W, above the example limit of 625 mW.</li>
+<li>Power pins are checked on 555 timers and the 741 and LM324 models, including
+reverse supply polarity. The 555 also has an output current limit.</li>
+<li>Other checks cover battery current, inductor current and saturation,
+lamp filament temperature, relay coil voltage and contact current, and RMS
+winding currents of DC and three-phase motors.</li>
+<li>Audio Output normally draws no current. Set <b>Speaker Load (ohms, 0 = probe)</b>
+to a resistance such as 8 to connect a resistive load to ground. This changes
+the circuit even with warnings off. Reopen the editor to adjust mean power and
+DC offset limits. This simple load omits frequency-dependent speaker impedance.
+Motor RMS and speaker averages use blocks of 100 ms of simulated time.</li>
+</ul>
+
+<p><b>Options &gt; Simulate Component Failures</b> also enables warnings. It is
+off on each page load. After 100 ms of continuous overload (one full block for
+averaged checks), supported parts fail open. The simulator uses a 1 G&Omega; path
+and keeps the reading that triggered the failure. This applies to resistors,
+LEDs, diodes, Zeners, capacitors, bipolar transistors, MOSFETs, batteries,
+inductor windings, lamps, DC motors, relay coils and speaker power. Checks on
+ICs, three-phase motors, relay contacts, time-delay relays, core saturation and
+speaker DC offset only give warnings. Fix the problem and press <b>Reset</b>,
+or turn off failure simulation to restore the parts. Failed states are temporary.</p>
+
+<p>For example, try a 5 V source with a 10 &Omega; resistor and red LED in series.
+With failures enabled the LED goes dark. Change the resistance to 330 &Omega;
+and press <b>Reset</b>. The LED now stays lit. These rules illustrate circuit
+behavior. Actual failure times and modes depend on the part, cooling, pulse
+duration and other conditions. A circuit without warnings can still be unsafe.</p>
 
 <p>The <b>Circuits menu</b> can be used to view some interesting pre-defined
 circuits. Once a circuit is selected, you may modify it all you want.

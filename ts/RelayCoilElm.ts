@@ -30,8 +30,15 @@ import { Point } from "./Point";
 import { RelayContactElm } from "./RelayContactElm";
 import { StringTokenizer } from "./StringTokenizer";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+import { coilVoltage } from "./RelayRatings";
+
+const ratings: readonly Rating<RelayCoilElm>[] = [coilVoltage];
 
 export class RelayCoilElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(): boolean { return true; }
+
     inductance: number;
     ind: Inductor;
     label: string;
@@ -247,7 +254,8 @@ export class RelayCoilElm extends CircuitElm {
 
     stamp(): void {
         this.ind.stamp(this.nodes[this.nCoil1], this.nodes[this.nCoil3]);
-        CircuitElm.sim.stampResistor(this.nodes[this.nCoil3], this.nodes[this.nCoil2], this.coilR);
+        CircuitElm.sim.stampResistor(this.nodes[this.nCoil3], this.nodes[this.nCoil2],
+            this.failure ? CircuitElm.openResistance : this.coilR);
         if (this.type === RelayCoilElm.TYPE_ON_DELAY) {
             this.switchingTimeOn = this.switchingTime;
             this.switchingTimeOff = 0;

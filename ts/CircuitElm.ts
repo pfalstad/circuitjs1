@@ -38,14 +38,7 @@ import { SimulationManager } from "./SimulationManager";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseIntStrict } from "./NumberParse";
-
-export interface OverloadWarning {
-    label: string;
-    value: number;
-    limit: number;
-    unit: string;
-    hint: string;
-}
+import { defaultLimit, noRatings, type Overload, type Rating } from "./Rating";
 
 // circuit element class
 export abstract class CircuitElm implements Editable {
@@ -1353,8 +1346,32 @@ export abstract class CircuitElm implements Editable {
 
     getPower(): number { return this.getVoltageDiff() * this.current; }
 
-    // Sampled for display only. Warning thresholds never change the circuit equations.
-    getOverloadWarning(): OverloadWarning | null { return null; }
+    // Only the optional failure mode changes conduction. As with a blown fuse,
+    // keep a high-resistance path so the circuit matrix remains connected.
+    static readonly openResistance = 1e9;
+    failure?: Overload;
+    private ratingLimits?: Record<string, number>;
+
+    getRatings(): readonly Rating[] { return noRatings; }
+    canFailOpen(rating: Rating): boolean { return false; }
+    ratingLimit(rating: Rating): number {
+        return this.ratingLimits?.[rating.key] ?? defaultLimit(this, rating);
+    }
+
+    setRatingLimit(rating: Rating, value: number): void {
+        if (value === defaultLimit(this, rating)) {
+            if (this.ratingLimits) delete this.ratingLimits[rating.key];
+        } else if (Number.isFinite(value) && value >= 0)
+            (this.ratingLimits ??= {})[rating.key] = value;
+    }
+
+    ratingFields(): Rating[] {
+        return this.showOverloadWarnings() ? this.getRatings().filter(r => r.field) : [];
+    }
+
+    ratingEditInfo(rating: Rating): EditInfo {
+        return new EditInfo(rating.field!, this.ratingLimit(rating)).setNonNegative().disallowSliders();
+    }
 
     getScopeValue(x: number): number {
         return (x === Scope.VAL_CURRENT) ? this.getCurrent() :
@@ -1451,7 +1468,7 @@ export abstract class CircuitElm implements Editable {
     needsShortcut(): boolean { return this.getShortcut() > 0; }
     getShortcut(): number { return 0; }
     showValues(): boolean { return CircuitElm.app.menus.showValuesCheckItem.getState(); }
-    showOverloadWarnings(): boolean { return CircuitElm.app.menus.overloadWarningsCheckItem.getState(); }
+    showOverloadWarnings(): boolean { return CircuitElm.app?.menus?.overloadWarningsCheckItem?.getState() ?? false; }
     showPower(): boolean { return CircuitElm.app.menus.powerCheckItem.getState(); }
     showEuroResistors(): boolean { return CircuitElm.app.menus.euroResistorCheckItem.getState(); }
     showOhmSymbol(): boolean { return CircuitElm.app.menus.showOhmCheckItem.getState(); }
@@ -1479,7 +1496,7 @@ export abstract class CircuitElm implements Editable {
     // (overridden to false for elements whose settings are rarely changed on creation)
     showPropertiesOnCreate(): boolean { return this.hasProperties(); }
     // whether this element has any editable properties
-    hasProperties(): boolean { return this.getEditInfo(0) != null; }
+    hasProperties(): boolean { return this.getEditInfo(0) != null || this.ratingFields().length > 0; }
     isLogicInputElm(): boolean { return false; }
     isVarRailElm(): boolean { return false; }
     isPotElm(): boolean { return false; }
@@ -1596,10 +1613,21 @@ export abstract class CircuitElm implements Editable {
         CircuitXMLSerializer.dumpAttr(elem, "x", this.x + " " + this.y + " " + this.x2 + " " + this.y2);
         //if (flags != 0)   // can't do this because some elements set flags to a nonzero value in constructor
         CircuitXMLSerializer.dumpAttr(elem, "f", this.flags);
+        if (this.ratingLimits)
+            for (const [key, value] of Object.entries(this.ratingLimits))
+                CircuitXMLSerializer.dumpAttr(elem, "limit-" + key, value);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
         this.flags = xml.parseIntAttr("f", this.flags);
+        this.ratingLimits = undefined;
+        for (const r of this.getRatings()) {
+            if (!r.field) continue;
+            const fallback = r.legacyKey ? xml.parseDoubleAttr(r.legacyKey, -1) : -1;
+            const value = xml.parseDoubleAttr("limit-" + r.key, fallback);
+            if (Number.isFinite(value) && value >= 0)
+                (this.ratingLimits ??= {})[r.key] = value;
+        }
     }
 
     dumpXmlState(doc: Document, elem: Element): void {}

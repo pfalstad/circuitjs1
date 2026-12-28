@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import { RatingMonitor } from "./Rating";
 import type { OpAmpElm } from "./OpAmpElm";
 import { Point } from "./Point";
 import { CircuitNode } from "./CircuitNode";
@@ -228,7 +229,33 @@ export class SimulationManager {
 	*/
     }
 
+    readonly ratings = new RatingMonitor();
+    private checkingRatings = false;
+    private simulateFailures = false;
+
+    configureRatings(showLastSolution = false): void {
+        const wasSimulating = this.simulateFailures;
+        this.checkingRatings = this.app.menus?.overloadWarningsCheckItem?.getState() ?? false;
+        this.simulateFailures = this.checkingRatings && this.app.menus.componentFailuresCheckItem.getState();
+        this.ratings.configure(this.app.elmList, this.checkingRatings);
+        if (wasSimulating && !this.simulateFailures && this.clearFailures())
+            this.app.needAnalyze();
+        else if (showLastSolution && this.checkingRatings && this.stepsSinceReset && !this.needsStamp)
+            this.ratings.step(0, false);
+    }
+
+    private clearFailures(): boolean {
+        let changed = false;
+        for (const elm of this.app.elmList) {
+            if (!elm.failure) continue;
+            elm.failure = undefined;
+            changed = true;
+        }
+        return changed;
+    }
+
     resetTime(): void {
+        this.clearFailures();
     	this.t = this.timeStepAccum = 0;
     	this.timeStepCount = 0;
     	this.stepsSinceReset = 0;
@@ -1164,6 +1191,7 @@ export class SimulationManager {
     analyzeCircuit(): void {
 	this.app.setStopElm(null, null);
 	this.elmList = this.app.elmList;
+	this.configureRatings();
 	if (this.elmList.length === 0) {
 	    this.app.postDrawList = [];
 	    this.app.badConnectionList = [];
@@ -1812,6 +1840,11 @@ export class SimulationManager {
 		    m.lastNodeVoltages![i] = m.nodeVoltages[i];
 	    }
 //	    SimulationManager.console("set lastrightside at " + this.t + " " + this.lastNodeVoltages);
+
+	    // Only converged time steps contribute to stress. Rebuild the matrix
+	    // before the next solve when a component has just failed open.
+	    if (this.checkingRatings && this.ratings.step(this.timeStep, this.simulateFailures))
+		this.stampCircuit();
 
 	    tm = Date.now();
 	    lit = tm;

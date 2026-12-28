@@ -32,8 +32,19 @@ import { Color } from "./Color";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+export const capacitorVoltage: Rating<CapacitorElm> = {
+    key: "wv", label: "Capacitor voltage", field: "Voltage Warning (V)", unit: "V", initial: 16,
+    read: e => Math.abs(e.getVoltageDiff()),
+    hint: "Reduce the voltage or use a capacitor with a higher voltage rating."
+};
+const ratings = [capacitorVoltage];
 
 export class CapacitorElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(rating: Rating): boolean { return rating.key === "wv"; }
+
     capacitance: number;
     compResistance: number;
     voltdiff: number;
@@ -165,6 +176,17 @@ export class CapacitorElm extends CircuitElm {
         }
     }
     stamp(): void {
+        if (this.failure) {
+            // Drop old companion values so a later repair starts uncharged,
+            // even if calculateCurrent() runs while nodes are being reassigned.
+            this.voltdiff = this.curSourceValue = this.current = this.compResistance = 0;
+            this.capNode2 = 1;
+            CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[1], CircuitElm.openResistance);
+            // Keep the ESR node referenced if it was allocated for this analysis.
+            if (this.getInternalNodeCount())
+                CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[2], this.seriesResistance);
+            return;
+        }
         if (this.doDcAnalysis()) {
             // when finding DC operating point, replace cap with a 100M resistor
             CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[1], 1e8);
@@ -195,6 +217,7 @@ export class CapacitorElm extends CircuitElm {
             CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[2], this.seriesResistance);
     }
     startIteration(): void {
+        if (this.failure) return;
         if (this.isTrapezoidal())
             this.curSourceValue = -this.voltdiff/this.compResistance-this.current;
         else
@@ -202,11 +225,16 @@ export class CapacitorElm extends CircuitElm {
     }
 
     stepFinished(): void {
-        this.voltdiff = this.nodes[0].v-this.nodes[this.capNode2].v;
+        if (!this.failure)
+            this.voltdiff = this.nodes[0].v-this.nodes[this.capNode2].v;
         this.calculateCurrent();
     }
 
     calculateCurrent(): void {
+        if (this.failure) {
+            this.current = this.getVoltageDiff() / CircuitElm.openResistance;
+            return;
+        }
         const voltdiff = this.nodes[0].v - this.nodes[this.capNode2].v;
         if (this.doDcAnalysis()) {
             this.current = voltdiff/1e8;
@@ -219,7 +247,7 @@ export class CapacitorElm extends CircuitElm {
             this.current = voltdiff/this.compResistance + this.curSourceValue;
     }
     doStep(): void {
-        if (this.doDcAnalysis())
+        if (this.failure || this.doDcAnalysis())
             return;
         CircuitElm.sim.stampCurrentSource(this.nodes[0], this.nodes[this.capNode2], this.curSourceValue);
     }
@@ -280,7 +308,7 @@ export class CapacitorElm extends CircuitElm {
     getSeriesResistance(): number { return this.seriesResistance; }
     setCapacitance(c: number): void { this.capacitance = c; }
     setSeriesResistance(c: number): void { this.seriesResistance = c; }
-    isIdealCapacitor(): boolean { return (this.seriesResistance === 0); }
+    isIdealCapacitor(): boolean { return !this.failure && this.seriesResistance === 0; }
 
     addRoutingObstacle(wr: WireRouter): void { this.addRoutingObstacleWithLeads(wr, 12); }
     validate(): boolean {

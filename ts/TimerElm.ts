@@ -23,8 +23,19 @@ import { CircuitNode } from "./CircuitNode";
 import { StringTokenizer } from "./StringTokenizer";
 import { EditInfo } from "./EditInfo";
 import { Checkbox } from "./Checkbox";
+import type { Rating } from "./Rating";
+import { supplyRatings } from "./SupplyRatings";
+
+const ratings: readonly Rating<TimerElm>[] = [
+    ...supplyRatings<TimerElm>(e => e.nodes[TimerElm.N_VCC].v - (e.hasGroundPin() ? e.nodes[TimerElm.N_GND].v : 0), 16),
+    { key: "wi", label: "555 output current", field: "Output Current Warning (A)", unit: "A", initial: .2,
+      read: e => Math.abs(e.pins[TimerElm.N_OUT].current),
+      hint: "Reduce the output current or use a separate driver." },
+];
 
 export class TimerElm extends ChipElm {
+    getRatings(): readonly Rating[] { return ratings; }
+
     static readonly FLAG_RESET   = 2;
     static readonly FLAG_GROUND  = 4;
     static readonly FLAG_NUMBERS = 8;

@@ -32,8 +32,21 @@ import { SimulationManager } from "./SimulationManager";
 import { StringTokenizer } from "./StringTokenizer";
 import { VoltageSource } from "./VoltageSource";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+// Track RMS separately for each stator winding, including unbalanced drives.
+const ratings: readonly Rating<ThreePhaseMotorElm>[] = [
+    { key: "wu", label: "Motor phase U current", field: "Phase U Current Warning (A)", unit: "A", initial: 10,
+      aggregation: "rms", read: e => Math.abs(e.coilCurrents[0]), hint: "Check all three phases and make sure the rotor can turn." },
+    { key: "wv", label: "Motor phase V current", field: "Phase V Current Warning (A)", unit: "A", initial: 10,
+      aggregation: "rms", read: e => Math.abs(e.coilCurrents[1]), hint: "Check all three phases and make sure the rotor can turn." },
+    { key: "ww", label: "Motor phase W current", field: "Phase W Current Warning (A)", unit: "A", initial: 10,
+      aggregation: "rms", read: e => Math.abs(e.coilCurrents[2]), hint: "Check all three phases and make sure the rotor can turn." },
+];
 
 export class ThreePhaseMotorElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+
     Rs: number; Rr: number; Ls: number; Lr: number; Lm: number;
     b: number;
     angle: number = CircuitElm.pi / 2;

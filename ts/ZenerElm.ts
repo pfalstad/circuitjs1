@@ -27,6 +27,13 @@ import { Point } from "./Point";
 import { Polygon } from "./Polygon";
 import { StringTokenizer } from "./StringTokenizer";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+// Reverse breakdown is the intended operating region of a Zener.
+const ratings: readonly Rating<ZenerElm>[] = [
+    { key: "wp", label: "Zener power", field: "Power Warning (W)", unit: "W", initial: .5,
+      read: e => e.getPower(), hint: "Increase the series resistance or use a higher power Zener." },
+];
 
 export class ZenerElm extends DiodeElm {
     static lastZenerModelName: string = "default-zener";
@@ -99,6 +106,8 @@ export class ZenerElm extends DiodeElm {
     readonly default_zvoltage = 5.6;
 
     getElmType(): string { return "Zener diode"; }
+
+    getRatings(): readonly Rating[] { return ratings; }
 
     getInfo(arr: string[]): void {
         super.getInfo(arr);

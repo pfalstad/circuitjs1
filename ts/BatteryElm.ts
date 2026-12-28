@@ -29,12 +29,21 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { Locale } from "./Locale";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+const ratings: readonly Rating<BatteryElm>[] = [
+    { key: "wi", label: "Battery current", field: "Battery Current Warning (A)", unit: "A", initial: 1,
+      read: e => Math.abs(e.current), hint: "Check for a short circuit or excessive charging current." },
+];
 
 // Battery model: drawn like a DC voltage source, but internally modeled as
 //   (-) terminal -- Vsrc -- nodeA -- R0 -- nodeB -- (R1 parallel C1) -- (+) terminal
 // Vsrc's voltage is derived from the state of charge (SOC) via a configurable
 // table.  SOC is tracked over time by coulomb counting the terminal current.
 export class BatteryElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(): boolean { return true; }
+
     static readonly FLAG_SHOW_VOLTAGE = 1;
     static readonly FLAG_SHOW_SOC = 2;
 
@@ -239,7 +248,7 @@ export class BatteryElm extends CircuitElm {
 
     stamp(): void {
         CircuitElm.sim.stampVoltageSource(this.nodes[0], this.nodes[2], this.voltSource);
-        CircuitElm.sim.stampResistor(this.nodes[2], this.nodes[3], this.r0);
+        CircuitElm.sim.stampResistor(this.nodes[2], this.nodes[3], this.failure ? CircuitElm.openResistance : this.r0);
         CircuitElm.sim.stampResistor(this.nodes[3], this.nodes[1], this.r1);
 
         if (this.doDcAnalysis()) {

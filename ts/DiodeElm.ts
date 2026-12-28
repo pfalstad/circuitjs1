@@ -33,6 +33,15 @@ import { WireRouter } from "./WireRouter";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+const ratings: readonly Rating<DiodeElm>[] = [
+    { key: "wi", label: "Diode current", field: "Forward Current Warning (A)", unit: "A", initial: .2,
+      read: e => Math.max(0, e.current), hint: "Limit the current with a larger series resistor." },
+    { key: "wr", label: "Diode reverse voltage", field: "Reverse Voltage Warning (V)", unit: "V",
+      initial: e => e.model.breakdownVoltage || 50, read: e => Math.max(0, -e.getVoltageDiff()),
+      hint: "Check polarity or use a diode rated for a higher reverse voltage." },
+];
 
 export class DiodeElm extends CircuitElm {
     diode: Diode;
@@ -159,25 +168,34 @@ export class DiodeElm extends CircuitElm {
     }
 
     stamp(): void {
-        if (this.hasResistance) {
-            // create diode from node 0 to internal node
-            this.diode.stamp(this.nodes[0], this.nodes[2]);
-            // create resistor from internal node to node 1
-            CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[2], this.model.seriesResistance);
+        // Keep the series resistor in circuit so the internal node never floats.
+        if (this.failure) {
+            this.diode.reset();
+            CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[this.diodeEndNode], CircuitElm.openResistance);
         } else
-            // don't need any internal nodes if no series resistance
-            this.diode.stamp(this.nodes[0], this.nodes[1]);
+            this.diode.stamp(this.nodes[0], this.nodes[this.diodeEndNode]);
+        if (this.hasResistance)
+            CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[2], this.model.seriesResistance);
     }
 
     doStep(): void {
-        this.diode.doStep(this.nodes[0].v - this.nodes[this.diodeEndNode].v);
+        if (!this.failure)
+            this.diode.doStep(this.nodes[0].v - this.nodes[this.diodeEndNode].v);
     }
 
     calculateCurrent(): void {
-        this.current = this.diode.calculateCurrent(this.nodes[0].v - this.nodes[this.diodeEndNode].v);
+        const v = this.nodes[0].v - this.nodes[this.diodeEndNode].v;
+        this.current = this.failure ? v / CircuitElm.openResistance : this.diode.calculateCurrent(v);
     }
 
     getElmType(): string { return "diode"; }
+
+    getRatings(): readonly Rating[] {
+        // A varactor's current includes capacitive current. Only rate the plain diode here.
+        return this.constructor === DiodeElm ? ratings : super.getRatings();
+    }
+
+    canFailOpen(): boolean { return this.getRatings().length > 0; }
 
     getInfo(arr: string[]): void {
         if (this.model.oldStyle)

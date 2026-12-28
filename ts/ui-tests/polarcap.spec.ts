@@ -99,3 +99,13 @@ test("releasing the mouse on the slider without moving it doesn't change the val
         expect(await value()).toBe(pressed);
     }
 });
+
+test("the reverse-voltage stop also explains how to correct the polarity", async ({ sim, page }) => {
+    await sim.menu("Options");
+    await page.locator(".menuDropdown:visible").getByText("Show Overload Warnings").click();
+    await flipSwitch(sim);
+    await run(sim, .1);
+    expect((await stopState(sim)).running).toBe(false);
+    await expect(page.locator(".overloadWarnings")).toContainText("Capacitor reverse voltage");
+    await expect(page.locator(".overloadWarnings")).toContainText("positive terminal");
+});

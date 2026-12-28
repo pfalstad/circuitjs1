@@ -41,8 +41,22 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { CirSim } from "./CirSim";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+import { coilVoltage, contactCurrent } from "./RelayRatings";
+
+const ratings: readonly Rating<RelayElm>[] = [
+    coilVoltage,
+    { ...contactCurrent, read: e => {
+        let max = 0;
+        for (const i of e.switchCurrent) max = Math.max(max, Math.abs(i));
+        return max;
+    } },
+];
 
 export class RelayElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(rating: Rating): boolean { return rating === coilVoltage; }
+
     readonly FLAG_SWAP_COIL      = 1;
     readonly FLAG_SHOW_BOX       = 2;
     readonly FLAG_BOTH_SIDES_COIL = 4;
@@ -412,7 +426,8 @@ export class RelayElm extends CircuitElm {
         // inductor from coil post 1 to internal node
         this.ind.stamp(this.nodes[this.nCoil1], this.nodes[this.nCoil3]);
         // resistor from internal node to coil post 2
-        CircuitElm.sim.stampResistor(this.nodes[this.nCoil3], this.nodes[this.nCoil2], this.coilR());
+        CircuitElm.sim.stampResistor(this.nodes[this.nCoil3], this.nodes[this.nCoil2],
+            this.failure ? CircuitElm.openResistance : this.coilR());
 
         for (let i = 0; i !== this.poleCount() * 3; i++)
             CircuitElm.sim.stampNonLinear(this.nodes[this.nSwitch0 + i]);

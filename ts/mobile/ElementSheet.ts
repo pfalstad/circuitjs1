@@ -19,6 +19,7 @@
 
 import type { CirSim } from "../CirSim";
 import type { CircuitElm } from "../CircuitElm";
+import type { Rating } from "../Rating";
 import type { EditInfo } from "../EditInfo";
 import { EditDialog } from "../EditDialog";
 import { Locale } from "../Locale";
@@ -169,6 +170,16 @@ export class ElementSheet {
                 parent.appendChild(this.textField(elm, i, ei));
             else
                 parent.appendChild(this.numberField(elm, i, ei));
+        }
+        if (!readOnly && !stateOnly) {
+            const ratings = elm.ratingFields();
+            if (ratings.length) {
+                const note = document.createElement("small");
+                note.textContent = Locale.LS("Example limits. Check the datasheet. Zero disables a check.");
+                parent.appendChild(note);
+                for (const rating of ratings)
+                    parent.appendChild(this.numberField(elm, -1, elm.ratingEditInfo(rating), rating));
+            }
         }
     }
 
@@ -370,7 +381,8 @@ export class ElementSheet {
         return v === 0 ? 0 : parseFloat(v.toPrecision(3));
     }
 
-    private numberField(elm: CircuitElm, i: number, ei: EditInfo): HTMLElement {
+    private numberField(elm: CircuitElm, i: number, ei: EditInfo, rating?: Rating): HTMLElement {
+        const getField = () => rating ? elm.ratingEditInfo(rating) : elm.getEditInfo(i);
         const box = document.createElement("div");
         box.className = "mField";
         const head = document.createElement("div");
@@ -425,7 +437,7 @@ export class ElementSheet {
 
         // apply v to the element; returns false (and shows why) if it isn't allowed
         const apply = (v: number, continuous: boolean): boolean => {
-            const fresh = elm.getEditInfo(i);
+            const fresh = getField();
             if (fresh == null)
                 return false;
             if (fresh.integer)
@@ -437,13 +449,14 @@ export class ElementSheet {
             fresh.value = v;
             fresh.continuous = continuous;
             fresh.error = null;
-            elm.setEditValue(i, fresh);
+            if (rating) elm.setRatingLimit(rating, v);
+            else elm.setEditValue(i, fresh);
             if (fresh.error != null) {
                 this.host.toast(Locale.LS(fresh.error));
                 return false;
             }
             value = v;
-            this.app.findAdjustable(elm, i)?.setSliderValue(v);
+            if (!rating) this.app.findAdjustable(elm, i)?.setSliderValue(v);
             this.afterEdit(elm, fresh);
             return true;
         };
@@ -502,7 +515,7 @@ export class ElementSheet {
         this.fieldRefreshers.push(() => {
             if (document.activeElement === text)
                 return;
-            const cur = elm.getEditInfo(i);
+            const cur = getField();
             if (cur == null || cur.value === value)
                 return;
             value = cur.value;

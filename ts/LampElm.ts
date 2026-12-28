@@ -27,8 +27,18 @@ import { Point } from "./Point";
 import { StringTokenizer } from "./StringTokenizer";
 import { VAL_R, UNITS_OHMS } from "./ScopeConstants";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+// Use the thermal model so normal cold filament inrush does not trigger an overload.
+const ratings: readonly Rating<LampElm>[] = [
+    { key: "wt", label: "Filament temperature", field: "Filament Temperature Warning (K)", unit: "K", initial: 3600,
+      read: e => e.temp, hint: "Reduce the supply voltage or choose a lamp rated for it." },
+];
 
 export class LampElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+    canFailOpen(): boolean { return true; }
+
     resistance: number = 0;
     readonly roomTemp = 300;
     temp: number;
@@ -187,7 +197,12 @@ export class LampElm extends CircuitElm {
     }
 
     startIteration(): void {
-        this.updateResistance();
+        if (this.failure) {
+            this.resistance = CircuitElm.openResistance;
+            this.calculateCurrent();
+        } else {
+            this.updateResistance();
+        }
         const cap  = 1.57e-4 * this.nom_pow;
         const capw = cap * this.warmTime / .4;
         const capc = cap * this.coolTime / .4;

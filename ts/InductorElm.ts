@@ -28,8 +28,21 @@ import { FindPathInfo } from "./FindPathInfo";
 import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+const ratings: readonly Rating<InductorElm>[] = [
+    { key: "wi", label: "Inductor current", field: "Winding Current Warning (A)", unit: "A", initial: 1,
+      read: e => Math.abs(e.current), hint: "Reduce the current or choose a winding with a higher current rating." },
+    { key: "wsat", label: "Inductor saturation", field: "Saturation Warning (A)", unit: "A",
+      initial: e => e.saturationCurrent, read: e => Math.abs(e.current),
+      hint: "Reduce the peak current or choose a core with a higher saturation current." },
+];
 
 export class InductorElm extends CircuitElm {
+    getRatings(): readonly Rating[] { return ratings; }
+    // Core saturation is reversible. Only the winding can burn out.
+    canFailOpen(rating: Rating): boolean { return rating.key === "wi"; }
+
     ind: Inductor;
     inductance: number;
     initialCurrent: number;
@@ -128,19 +141,26 @@ export class InductorElm extends CircuitElm {
     // is edited but before the circuit is re-stamped.
     getIndNode2(): number { return (this.seriesResistance > 0) ? 2 : 1; }
     stamp(): void {
-        this.ind.stamp(this.nodes[0], this.nodes[this.getIndNode2()]);
+        if (this.failure) {
+            this.ind.reset();
+            CircuitElm.sim.stampResistor(this.nodes[0], this.nodes[this.getIndNode2()], CircuitElm.openResistance);
+        } else {
+            this.ind.stamp(this.nodes[0], this.nodes[this.getIndNode2()]);
+        }
         if (this.seriesResistance > 0)
             CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[2], this.seriesResistance);
     }
     startIteration(): void {
+        if (this.failure) return;
         this.ind.startIteration(this.nodes[0].v-this.nodes[this.getIndNode2()].v);
     }
     nonLinear(): boolean { return this.ind.nonLinear(); }
     calculateCurrent(): void {
         const voltdiff = this.nodes[0].v-this.nodes[this.getIndNode2()].v;
-        this.current = this.ind.calculateCurrent(voltdiff);
+        this.current = this.failure ? voltdiff / CircuitElm.openResistance : this.ind.calculateCurrent(voltdiff);
     }
     doStep(): void {
+        if (this.failure) return;
         const voltdiff = this.nodes[0].v-this.nodes[this.getIndNode2()].v;
         this.ind.doStep(voltdiff);
     }

@@ -514,10 +514,19 @@ td.gwt-MenuItem.open > .menuDropdown {
 
 /* ---- Layout panels ---- */
 
+.ratingNote {
+    border-top: 1px solid var(--border);
+    padding-top: 6px;
+    margin-top: 8px;
+    max-width: 230px;
+    color: var(--text-muted);
+}
+
 .overloadWarnings {
     position: absolute;
+    width: fit-content;
     left: 8px;
-    max-width: calc(100% - 32px);
+    max-width: min(340px, calc(100% - 32px));
     font: 12px/1.45 var(--font-ui);
     font-variant-numeric: tabular-nums;
     color: var(--text);
@@ -544,6 +553,18 @@ td.gwt-MenuItem.open > .menuDropdown {
     padding-bottom: 6px;
     font-weight: 600;
 }
+
+.overloadWarnings b {
+    display: inline-block;
+    border-radius: 3px;
+    padding: 0 4px;
+    font-size: 11px;
+    color: #141414;
+    background: #ffbc42;
+}
+
+.overloadWarnings [data-level="1"] b { background: #ff6868; }
+.overloadWarnings [data-level="2"] b { background: #ddacff; }
 
 .overloadWarnings span {
     display: block;

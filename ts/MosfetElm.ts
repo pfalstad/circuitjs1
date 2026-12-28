@@ -37,6 +37,20 @@ import { Locale } from "./Locale";
 import { ScrollValuePopup } from "./ScrollValuePopup";
 import { TypeScrollPopup } from "./TypeScrollPopup";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+
+// The P-channel symbol swaps source and drain. Use the actual drain terminal current
+// (including body diode conduction) and reference gate voltage to the marked source.
+const ratings: readonly Rating<MosfetElm>[] = [
+    { key: "wi", label: "Drain current", field: "Drain Current Warning (A)", unit: "A", initial: .2,
+      read: e => Math.abs(e.getCurrentIntoNode(e.pnp === 1 ? 2 : 1)), hint: "Limit the drain current or use a higher current MOSFET." },
+    { key: "wv", label: "Drain-source voltage", field: "Drain-Source Voltage Warning (V)", unit: "V", initial: 60,
+      read: e => Math.abs(e.getVoltageDiff()), hint: "Limit the voltage across drain and source." },
+    { key: "wg", label: "Gate-source voltage", field: "Gate-Source Voltage Warning (V)", unit: "V", initial: 20,
+      read: e => Math.abs(e.nodes[0].v - e.nodes[e.pnp === 1 ? 1 : 2].v), hint: "Limit the gate voltage relative to the source." },
+    { key: "wp", label: "MOSFET power", field: "Power Warning (W)", unit: "W", initial: .625,
+      read: e => e.getPower(), hint: "Reduce the drain current or use a higher power MOSFET." },
+];
 
 export class MosfetElm extends CircuitElm {
     pnp: number;
@@ -541,7 +555,7 @@ export class MosfetElm extends CircuitElm {
     gm: number = 0;
 
     startIteration(): void {
-        if (CircuitElm.sim.timeStep <= 0)
+        if (this.failure || CircuitElm.sim.timeStep <= 0)
             return;
         if (this.model.capGS > 0) {
             this.geqGS = this.model.capGS / CircuitElm.sim.timeStep;
@@ -563,6 +577,19 @@ export class MosfetElm extends CircuitElm {
             this.bodyTerminal = 3;
         else
             this.bodyTerminal = (this.pnp === -1) ? 2 : 1;
+
+        if (this.failure) {
+            this.reset();
+            this.mode = this.gm = this.ids = this.diodeCurrent1 = this.diodeCurrent2 = 0;
+            // Keep a leakage path for each previously connected terminal, including
+            // the gate only when it was connected by the capacitance model.
+            CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[2], CircuitElm.openResistance);
+            if (this.hasGateCaps())
+                CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[0], CircuitElm.openResistance);
+            if (this.hasBodyTerminal())
+                CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[3], CircuitElm.openResistance);
+            return;
+        }
 
         if (this.doBodyDiode()) {
             if (this.pnp === -1) {
@@ -597,6 +624,10 @@ export class MosfetElm extends CircuitElm {
     }
 
     stepFinished(): void {
+        if (this.failure) {
+            this.ids = this.getVoltageDiff() / CircuitElm.openResistance;
+            return;
+        }
         this.calculate(true);
 
         // fix current if body is connected to source or drain
@@ -617,7 +648,8 @@ export class MosfetElm extends CircuitElm {
     }
 
     doStep(): void {
-        this.calculate(false);
+        if (!this.failure)
+            this.calculate(false);
     }
 
     lastv0: number = 0;
@@ -761,7 +793,7 @@ export class MosfetElm extends CircuitElm {
         arr[2] = ((this.pnp === 1) ? "Ids = " : "Isd = ") + CircuitElm.getCurrentText(this.ids);
         arr[3] = "Vgs = " + CircuitElm.getVoltageText(this.nodes[0].v - this.nodes[this.pnp === -1 ? 2 : 1].v);
         arr[4] = ((this.pnp === 1) ? "Vds = " : "Vsd = ") + CircuitElm.getVoltageText(this.nodes[2].v - this.nodes[1].v);
-        arr[5] = Locale.LS((this.mode === 0) ? "off" :
+        arr[5] = Locale.LS(this.failure ? "Component failure" : (this.mode === 0) ? "off" :
             (this.mode === 1) ? "linear" : "saturation");
         arr[6] = "gm = " + CircuitElm.getUnitText(this.gm, "A/V");
         arr[7] = "P = " + CircuitElm.getUnitText(this.getPower(), "W");
@@ -775,6 +807,8 @@ export class MosfetElm extends CircuitElm {
     }
 
     getElmType(): string { return "MOSFET"; }
+    getRatings(): readonly Rating[] { return this.isJfet() ? super.getRatings() : ratings; }
+    canFailOpen(): boolean { return !this.isJfet(); }
     getInfo(arr: string[]): void {
         this.getFetInfo(arr, "MOSFET");
     }
@@ -880,6 +914,14 @@ export class MosfetElm extends CircuitElm {
     }
 
     getCurrentIntoNode(n: number): number {
+        if (this.failure) {
+            const v = this.nodes[1].v;
+            const gate = this.hasGateCaps() ? (v - this.nodes[0].v) / CircuitElm.openResistance : 0;
+            const body = this.hasBodyTerminal() ? (v - this.nodes[3].v) / CircuitElm.openResistance : 0;
+            if (n === 0) return gate;
+            if (n === 3) return body;
+            return n === 1 ? this.ids - gate - body : -this.ids;
+        }
         if (n === 0) {
             // gate current from cap currents (cap current flows out of gate)
             let gateCur = 0;

@@ -25,8 +25,19 @@ import { EditInfo } from "./EditInfo";
 import { Graphics } from "./Graphics";
 import { StringTokenizer } from "./StringTokenizer";
 import { parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+import { contactCurrent } from "./RelayRatings";
+
+const ratings: readonly Rating<TimeDelayRelayElm>[] = [
+    { key: "wv", label: "Relay input voltage", field: "Input Voltage Warning (V)", unit: "V", initial: 30,
+      read: e => Math.abs(e.nodes[0].v - e.nodes[1].v), hint: "Check the supply across Vin and ground." },
+    // Pin currents are only set when drawing. Use the resistance from the last solved step.
+    { ...contactCurrent, read: e => Math.abs((e.nodes[2].v - e.nodes[3].v) / e.resistance) },
+];
 
 export class TimeDelayRelayElm extends ChipElm {
+    getRatings(): readonly Rating[] { return ratings; }
+
     lastTransition: number = 0;
     poweredState: boolean = false;
     onState: boolean = false;

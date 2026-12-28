@@ -33,8 +33,15 @@ import { ResistorElm } from "./ResistorElm";
 import { StringTokenizer } from "./StringTokenizer";
 import { TransistorElm } from "./TransistorElm";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
+import type { Rating } from "./Rating";
+import { supplyRatings } from "./SupplyRatings";
+
+const ratings = supplyRatings<OpAmpRealElm>(e => e.nodes[3].v - e.nodes[4].v,
+                                           e => e.modelType === OpAmpRealElm.MODEL_741 ? 36 : 30);
 
 export class OpAmpRealElm extends CompositeElm {
+    getRatings(): readonly Rating[] { return ratings; }
+
     private static model741String =
         "NTransistorElm 3 8 9\rNTransistorElm 2 8 10\rPTransistorElm 11 12 9\rPTransistorElm 11 13 10\rNTransistorElm 14 12 1\r" +
         "NTransistorElm 14 13 5\rNTransistorElm 12 7 14\rPTransistorElm 8 8 7\rPTransistorElm 8 11 7\rNTransistorElm 17 11 16\r" +

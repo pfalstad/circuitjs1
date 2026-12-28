@@ -22,6 +22,7 @@ import { CirSim } from "./CirSim";
 import { UIManager } from "./UIManager";
 import { CircuitElm } from "./CircuitElm";
 import { VoltageElm } from "./VoltageElm";
+import type { Rating } from "./Rating";
 import type { Editable } from "./Editable";
 import { EditInfo } from "./EditInfo";
 import type { Rectangle } from "./Rectangle";
@@ -45,6 +46,9 @@ export class EditDialog extends Dialog {
     cframe: CirSim;
     einfos: (EditInfo | null)[];
     einfocount: number = 0;
+    // Keep the mapping stable if Options changes while the editor is open.
+    private ratingStart = Infinity;
+    private ratings: Rating[] = [];
     // editing an element inside a subcircuit instance: only state fields (EditInfo.isState)
     // are shown, since only state is saved per instance; other edits would be lost on reload
     stateOnly: boolean;
@@ -201,7 +205,7 @@ export class EditDialog extends Dialog {
     // show the current state of the checkboxes and choices, which mirroring or rotating may have
     // changed (a chip's Flip X, say), leaving alone any text that hasn't been applied yet
     private refreshChoices(): void {
-        for (let i = 0; i !== this.einfocount; i++) {
+        for (let i = 0; i < Math.min(this.einfocount, this.ratingStart); i++) {
             const ei = this.einfos[i], now = this.elm.getEditInfo(i);
             if (ei === null || now === null || ei.name !== now.name)
                 continue;
@@ -257,9 +261,24 @@ export class EditDialog extends Dialog {
 
     buildDialog(): void {
         let i = 0;
+        this.ratingStart = Infinity;
+        this.ratings = this.elm instanceof CircuitElm && !this.stateOnly ? this.elm.ratingFields() : [];
         for (; ; i++) {
-            this.einfos[i] = this.elm.getEditInfo(i);
-            if (this.einfos[i] === null) break;
+            if (i < this.ratingStart) {
+                this.einfos[i] = this.elm.getEditInfo(i);
+                if (this.einfos[i] == null) this.ratingStart = i;
+            }
+            if (i >= this.ratingStart) {
+                const rating = this.ratings[i - this.ratingStart];
+                if (!rating) break;
+                if (i === this.ratingStart) {
+                    const note = document.createElement("small");
+                    note.textContent = Locale.LS("Example limits. Check the datasheet. Zero disables a check.");
+                    note.className = "ratingNote";
+                    this.activeCol.appendChild(note);
+                }
+                this.einfos[i] = (this.elm as CircuitElm).ratingEditInfo(rating);
+            }
             const ei = this.einfos[i]!;
             if (this.stateOnly && !ei.isState)
                 continue;
@@ -553,7 +572,9 @@ export class EditDialog extends Dialog {
             if (ei.textf !== null && ei.text === null) {
                 try {
                     ei.value = this.parseUnitsEi(ei);
-                } catch (ex) { /* ignored */ }
+                } catch (ex) {
+                    if (i >= this.ratingStart) ei.setError("Invalid value");
+                }
             }
             if (ei.positive && ei.value <= 0)
                 ei.setError("must be > 0");
@@ -566,7 +587,10 @@ export class EditDialog extends Dialog {
             // e.g. GateElm's checkboxes rebuild the dialog, which discarded later fields.)
             if (ei.button !== null || ei.choice !== null || ei.checkbox !== null)
                 continue;
-            if (ei.error === null)
+            if (ei.error === null && i >= this.ratingStart) {
+                if (!Number.isFinite(ei.value)) ei.setError("Invalid value");
+                else (this.elm as CircuitElm).setRatingLimit(this.ratings[i - this.ratingStart], ei.value);
+            } else if (ei.error === null)
                 this.elm.setEditValue(i, ei);
             if (ei.error !== null) {
                 // setError() takes untranslated text (or text already run through LSF())
@@ -578,7 +602,7 @@ export class EditDialog extends Dialog {
                 return false;
             }
             // update slider if any
-            if (this.elm instanceof CircuitElm) {
+            if (this.elm instanceof CircuitElm && i < this.ratingStart) {
                 const adj = this.cframe.findAdjustable(this.elm, i);
                 if (adj !== null)
                     adj.setSliderValue(ei.value);

@@ -1,7 +1,7 @@
 import { test, expect, type Sim } from "./fixtures";
 
 // 5 V through 10 ohms and a red LED. Both components are overloaded.
-test.use({ circuit: `$ 1 0.000005 10.2 50 5 50 5e-11
+test.use({ circuit: `$ 1 0.000005 100 50 5 50 5e-11
 v 96 256 96 96 0 0 40 5 0 0 0.5
 r 96 96 256 96 0 10
 162 256 96 256 256 2 default-led 1 0 0 0.01
@@ -67,5 +67,87 @@ test("switching warnings off with the LED editor open preserves the model", asyn
     await sim.dialog.getByRole("button", { name: "OK" }).click();
     await expect(sim.dialog).toBeHidden();
     expect(await sim.prop(2, "modelName")).toBe("default-led");
-    expect(await sim.prop(2, "warningCurrent")).toBeCloseTo(.025, 5);
+    expect(await sim.dump()).toContain('limit-wi="0.025"');
+});
+
+async function toggleFailures(sim: Sim) {
+    await sim.menu("Options");
+    await sim.page.locator(".menuDropdown:visible").getByText("Simulate Component Failures").click();
+}
+
+test("distinguishes approaching a limit from crossing it", async ({ sim, page }) => {
+    await run(sim);
+    await toggleWarnings(sim);
+    await edit(sim, 176, 96, "Resistance (ohms)", "170");
+    await expect(page.locator(".overloadWarnings b")).toHaveText("Warning");
+    await edit(sim, 176, 96, "Resistance (ohms)", "140");
+    await expect(page.locator(".overloadWarnings b")).toHaveText("Overload");
+    await expect(page.locator(".overloadWarnings")).toContainText(/\+\d+%/);
+});
+
+test("failures open the circuit until repaired and reset, and never persist to XML", async ({ sim, page }) => {
+    await run(sim);
+    const initial = await sim.dump();
+    await toggleFailures(sim);
+    const warnings = page.locator(".overloadWarnings");
+    await expect(warnings).toContainText("Component failure", { timeout: 12000 });
+    await expect.poll(() => sim.prop(2, "current")).toBeLessThan(1e-7);
+    expect(await sim.dump()).toBe(initial);
+    await edit(sim, 176, 96, "Resistance (ohms)", "330");
+    await expect(warnings).toContainText("Failed open");
+    await page.evaluate(() => (window as any).__app.ui.resetAction());
+    await expect.poll(() => sim.prop(2, "current")).toBeCloseTo(.00975, 4);
+    await expect(warnings).toBeHidden();
+    await sim.open(initial);
+    await run(sim);
+    await expect(warnings).toContainText("Overload");
+    expect(await page.evaluate(() => (window as any).__app.menus.componentFailuresCheckItem.getState())).toBe(false);
+});
+
+test("disabling warnings restores conduction and also switches off failure mode", async ({ sim, page }) => {
+    await toggleFailures(sim);
+    await page.evaluate(() => (window as any).__app.setSimRunning(true));
+    await expect(page.locator(".overloadWarnings")).toContainText("Component failure", { timeout: 12000 });
+    await toggleWarnings(sim);
+    await run(sim);
+    await expect(page.locator(".overloadWarnings")).toBeHidden();
+    expect(await page.evaluate(() => (window as any).__app.menus.componentFailuresCheckItem.getState())).toBe(false);
+});
+
+test("turning warnings on while paused checks the last solved circuit", async ({ sim, page }) => {
+    await run(sim);
+    await page.evaluate(() => (window as any).__app.setSimRunning(false));
+    await toggleWarnings(sim);
+    await expect(page.locator(".overloadWarnings")).toContainText("LED current");
+    expect(await page.evaluate(() => (window as any).__app.simIsRunning())).toBe(false);
+});
+
+test("shows both speaker ratings under one marker and saves the optional audio load", async ({ sim, page }) => {
+    await sim.open(`<cir ts="0.00005" ic="100">
+        <R x="96 96 96 32" maxv="5"/>
+        <aout x="96 96 224 96" speaker="8" du="1" sa="8000" la="1"/>
+    </cir>`);
+    await toggleWarnings(sim);
+    await page.evaluate(() => (window as any).__app.setSimRunning(true));
+    const rows = page.locator(".overloadWarnings li");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("Speaker mean power");
+    await expect(rows.first()).toContainText("3.125 W");
+    await expect(rows.last()).toContainText("Speaker DC offset");
+    await expect(rows.first()).toHaveAttribute("value", "1");
+    await expect(rows.last()).toHaveAttribute("value", "1");
+    expect(await sim.dump()).toContain('speaker="8"');
+    await edit(sim, 144, 96, "Speaker Load (ohms, 0 = probe)", "0");
+    await expect(page.locator(".overloadWarnings")).toBeHidden();
+    expect(await sim.dump()).not.toContain("speaker=");
+});
+
+test("older LED and resistor thresholds are preserved when reopening a circuit", async ({ sim }) => {
+    await sim.open(`<cir>
+        <r x="96 96 256 96" r="330" wp="0.125"/>
+        <LED x="256 96 256 256" mo="default-led" wi="0.012"/>
+    </cir>`);
+    const xml = await sim.dump();
+    expect(xml).toContain('limit-wp="0.125"');
+    expect(xml).toContain('limit-wi="0.012"');
 });

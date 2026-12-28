@@ -439,6 +439,7 @@ export class Menus {
     crossHairCheckItem       = new CheckItem();
     showValuesCheckItem      = new CheckItem(true);
     overloadWarningsCheckItem = new CheckItem();
+    componentFailuresCheckItem = new CheckItem();
     conductanceCheckItem     = new CheckItem();
     euroResistorCheckItem    = new CheckItem();
     showOhmCheckItem         = new CheckItem();
@@ -611,9 +612,19 @@ export class Menus {
         }});
         optMenu.addCheckItem(this.showValuesCheckItem, "Show Values");
         optMenu.addCheckItem(this.overloadWarningsCheckItem, "Show Overload Warnings");
+        optMenu.addCheckItem(this.componentFailuresCheckItem, "Simulate Component Failures");
         this.overloadWarningsCheckItem.setCommand({ execute: () => {
+            if (!this.overloadWarningsCheckItem.getState())
+                this.componentFailuresCheckItem.setState(false);
             this.app.setOptionInStorage("overloadWarnings", this.overloadWarningsCheckItem.getState());
+            this.app.sim.configureRatings(true);
             this.app.repaint();
+        }});
+        // Only the non-invasive display preference survives a reload.
+        this.componentFailuresCheckItem.setCommand({ execute: () => {
+            if (this.componentFailuresCheckItem.getState())
+                this.overloadWarningsCheckItem.setState(true);
+            this.overloadWarningsCheckItem.execute();
         }});
         //optMenu.addCheckItem(this.conductanceCheckItem, "Show Conductance");
         optMenu.addCheckItem(this.smallGridCheckItem, "Small Grid");
