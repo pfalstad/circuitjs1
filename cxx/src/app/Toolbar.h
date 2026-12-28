@@ -49,6 +49,12 @@ public:
     static QIcon svgIcon(const char *svg, int size, qreal dpr);
     // a glyph in the fontello icon font
     static QIcon fontIcon(int glyph, int size, qreal dpr);
+    // the same in other colors
+    struct IconColors {
+        QColor normal, active, disabled;
+    };
+    static QIcon svgIcon(const char *svg, int size, qreal dpr, const IconColors &c);
+    static QIcon fontIcon(int glyph, int size, qreal dpr, const IconColors &c);
     static constexpr int ICON_CCW = 0xe802;
     static constexpr int ICON_CW = 0xe805;
     static constexpr int ICON_FLIP_Y = 0xe815;

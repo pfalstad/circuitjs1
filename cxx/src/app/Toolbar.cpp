@@ -95,7 +95,15 @@ QPixmap Toolbar::svgPixmap(const char *svg, int size, const QColor &color, qreal
     return pm;
 }
 
-QIcon Toolbar::fontIcon(int glyph, int size, qreal dpr) {
+static Toolbar::IconColors toolbarIconColors() {
+    return {iconColor, activeColor, CirSim::isDarkTheme() ? QColor("#666") : QColor("#bbb")};
+}
+
+QIcon Toolbar::fontIcon(int glyph, int size, qreal dpr) { return fontIcon(glyph, size, dpr, toolbarIconColors()); }
+
+QIcon Toolbar::svgIcon(const char *svg, int size, qreal dpr) { return svgIcon(svg, size, dpr, toolbarIconColors()); }
+
+QIcon Toolbar::fontIcon(int glyph, int size, qreal dpr, const IconColors &colors) {
     static QString family;
     if (family.isEmpty()) {
         int id = QFontDatabase::addApplicationFont(CirSim::resourceDir() + "/font/fontello.ttf");
@@ -103,8 +111,8 @@ QIcon Toolbar::fontIcon(int glyph, int size, qreal dpr) {
             family = QFontDatabase::applicationFontFamilies(id).value(0);
     }
     QIcon icon;
-    QColor normal = iconColor;
-    for (const QColor &c : {normal, activeColor}) {
+    for (auto [mode, c] : {std::pair(QIcon::Normal, colors.normal), std::pair(QIcon::Active, colors.active),
+                           std::pair(QIcon::Disabled, colors.disabled)}) {
         QPixmap pm(QSize(size, size) * dpr);
         pm.fill(Qt::transparent);
         pm.setDevicePixelRatio(dpr);
@@ -114,18 +122,17 @@ QIcon Toolbar::fontIcon(int glyph, int size, qreal dpr) {
         p.setFont(f);
         p.setPen(c);
         p.drawText(QRectF(0, 0, size, size), Qt::AlignCenter, QString(QChar(glyph)));
-        icon.addPixmap(pm, c == normal ? QIcon::Normal : QIcon::Active);
+        icon.addPixmap(pm, mode);
     }
     return icon;
 }
 
-QIcon Toolbar::svgIcon(const char *svg, int size, qreal dpr) {
+QIcon Toolbar::svgIcon(const char *svg, int size, qreal dpr, const IconColors &c) {
     QIcon icon;
-    icon.addPixmap(svgPixmap(svg, size, iconColor, dpr), QIcon::Normal, QIcon::Off);
-    icon.addPixmap(svgPixmap(svg, size, activeColor, dpr), QIcon::Normal, QIcon::On);
-    icon.addPixmap(svgPixmap(svg, size, activeColor, dpr), QIcon::Active, QIcon::Off);
-    icon.addPixmap(svgPixmap(svg, size, CirSim::isDarkTheme() ? QColor("#666") : QColor("#bbb"), dpr), QIcon::Disabled,
-                   QIcon::Off);
+    icon.addPixmap(svgPixmap(svg, size, c.normal, dpr), QIcon::Normal, QIcon::Off);
+    icon.addPixmap(svgPixmap(svg, size, c.active, dpr), QIcon::Normal, QIcon::On);
+    icon.addPixmap(svgPixmap(svg, size, c.active, dpr), QIcon::Active, QIcon::Off);
+    icon.addPixmap(svgPixmap(svg, size, c.disabled, dpr), QIcon::Disabled, QIcon::Off);
     return icon;
 }
 

@@ -19,10 +19,10 @@
 
 #pragma once
 
-#include <QDialog>
 #include <optional>
 #include <vector>
 
+#include "Dialog.h"
 #include "core/EditInfo.h"
 
 class CirSim;
@@ -30,13 +30,14 @@ class CircuitElm;
 class QGridLayout;
 class QHBoxLayout;
 class QLabel;
+class QToolButton;
 class QVBoxLayout;
 class QWidget;
 
 // the property editor for an element or model (EditDialog.ts).  Element editors are
 // non-modal: they stay up while you work on the circuit, and clicking another element
 // retargets them.  Editors for models and Other Options are modal.
-class EditDialog : public QDialog {
+class EditDialog : public Dialog {
 public:
     EditDialog(Editable *ce, CirSim *f);
 
@@ -62,6 +63,7 @@ protected:
     void keyPressEvent(QKeyEvent *e) override;
     void closeEvent(QCloseEvent *e) override;
     bool eventFilter(QObject *obj, QEvent *e) override;
+    void themeChanged() override;
 
 private:
     struct Field {
@@ -86,8 +88,9 @@ private:
     // Ctrl-C and so on).
     bool shouldPassKeyThrough(QKeyEvent *e);
     void installKeyFilter();
-    // buttons to rotate, mirror or delete the element
+    // buttons to rotate, mirror or delete the element, beside the title
     QWidget *buildActions(CircuitElm *ce);
+    void updateActionIcons();
     // show the current state of the checkboxes and choices, which mirroring or rotating may have
     // changed (a MOSFET's Swap D/S, say), leaving alone any text that hasn't been applied yet
     void refreshChoices();
@@ -95,6 +98,7 @@ private:
     CirSim *cframe;
     std::vector<Field> fields;
     QLabel *errorLabel;
+    std::vector<std::pair<QToolButton *, int>> actionButtons;  // with their icon font glyphs (0 = trash)
     QHBoxLayout *colsRow;
     QWidget *colsHolder = nullptr;
     QVBoxLayout *activeCol = nullptr;
