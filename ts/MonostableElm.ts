@@ -28,6 +28,7 @@ import { parseFloatStrict } from "./NumberParse";
 
 export class MonostableElm extends ChipElm {
     static readonly FLAG_INVERT_TRIGGER = 2;
+    static readonly FLAG_RESET = 4;
 
     private prevInputValue: boolean = false;
     private retriggerable: boolean = false;
@@ -36,6 +37,7 @@ export class MonostableElm extends ChipElm {
     private delay: number = 0.01;
 
     invertTrigger(): boolean { return (this.flags & MonostableElm.FLAG_INVERT_TRIGGER) !== 0; }
+    hasReset(): boolean { return (this.flags & MonostableElm.FLAG_RESET) !== 0; }
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);
@@ -62,6 +64,10 @@ export class MonostableElm extends ChipElm {
         this.pins[2] = new Pin(this, 1, ChipElm.SIDE_E, "Q");
         this.pins[2].output = true;
         this.pins[2].lineOver = true;
+        if (this.hasReset()) {
+            this.pins[3] = new Pin(this, 1, ChipElm.SIDE_W, "R");
+            this.pins[3].bubble = true; // active low
+        }
     }
 
     reset(): void {
@@ -70,12 +76,18 @@ export class MonostableElm extends ChipElm {
         this.triggered = this.prevInputValue = false;
     }
 
-    getPostCount(): number { return 3; }
+    getPostCount(): number { return this.hasReset() ? 4 : 3; }
     getVoltageSourceCount(): number { return 2; }
 
     execute(): void {
         const trigValue = this.pins[0].value !== this.invertTrigger();
-        if (trigValue && this.prevInputValue !== trigValue && (this.retriggerable || !this.triggered)) {
+        if (this.hasReset() && !this.pins[3].value) {
+            // ends the pulse and ignores triggers. The trigger is still tracked below, so
+            // releasing reset while it's active doesn't start a pulse
+            this.pins[1].value = false;
+            this.pins[2].value = true;
+            this.triggered = false;
+        } else if (trigValue && this.prevInputValue !== trigValue && (this.retriggerable || !this.triggered)) {
             this.lastRisingEdge = CircuitElm.sim.t;
             this.pins[1].value = true;
             this.pins[2].value = false;
@@ -114,6 +126,8 @@ export class MonostableElm extends ChipElm {
             return new EditInfo("Period (s)", this.delay, 0.001, 0.1);
         if (n === 2)
             return EditInfo.createCheckbox("Invert Trigger", this.invertTrigger());
+        if (n === 3)
+            return EditInfo.createCheckbox("Reset Pin", this.hasReset()).setStructural();
         return super.getChipEditInfo(n);
     }
 
@@ -124,10 +138,22 @@ export class MonostableElm extends ChipElm {
             this.delay = ei.value;
         if (n === 2) {
             this.flags = ei.changeFlag(this.flags, MonostableElm.FLAG_INVERT_TRIGGER);
-            this.setupPins();
-            this.setPoints();
+            this.rebuildPins();
+        }
+        if (n === 3) {
+            this.flags = ei.changeFlag(this.flags, MonostableElm.FLAG_RESET);
+            this.rebuildPins();
         }
         super.setChipEditValue(n, ei);
+    }
+
+    private rebuildPins(): void {
+        this.setupPins();
+        // execute() only sets the outputs when they change, so the new pins need the current state
+        this.pins[1].value = this.triggered;
+        this.pins[2].value = !this.triggered;
+        this.allocNodes();
+        this.setPoints();
     }
 
     addJSMethods(): void {

@@ -35,6 +35,10 @@ export class AudioOutputElm extends CircuitElm {
     data: number[] = [];
     dataFull: boolean = false;
     button: HTMLButtonElement | null = null;
+    controls: HTMLElement | null = null;    // the button and volume slider, in the sidebar
+    volumeSlider: HTMLInputElement | null = null;
+    volume: number = 1;                 // slider position, 0 to 1
+    playing: HTMLAudioElement | null = null;    // last recording played
     samplingRate: number = 0;
     labelNum: number = 0;
     duration: number = 0;
@@ -68,6 +72,8 @@ export class AudioOutputElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "du", this.duration);
         CircuitXMLSerializer.dumpAttr(elem, "sa", this.samplingRate);
         CircuitXMLSerializer.dumpAttr(elem, "la", this.labelNum);
+        if (this.volume !== 1)
+            CircuitXMLSerializer.dumpAttr(elem, "vo", this.volume);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
@@ -75,6 +81,9 @@ export class AudioOutputElm extends CircuitElm {
         this.duration = xml.parseDoubleAttr("du", this.duration);
         this.samplingRate = xml.parseIntAttr("sa", this.samplingRate);
         this.labelNum = xml.parseIntAttr("la", this.labelNum);
+        this.volume = Math.max(0, Math.min(1, xml.parseDoubleAttr("vo", this.volume)));
+        if (this.volumeSlider)
+            this.volumeSlider.value = String(this.volume);
         this.setDataCount();
         this.setButtonLabel();
     }
@@ -254,13 +263,38 @@ export class AudioOutputElm extends CircuitElm {
     }
 
     createButton(): void {
+        const row = document.createElement("div");
+        row.className = "audioControls";
+
         const btn = document.createElement("button");
         btn.className = "topButton";
-        CircuitElm.app.addWidgetToVerticalPanel(btn);
-        this.button = btn;
-        this.setButtonLabel();
         btn.addEventListener("click", () => { this.play(); });
+        row.appendChild(btn);
+
+        const vol = document.createElement("input");
+        vol.type = "range";
+        vol.min = "0";
+        vol.max = "1";
+        vol.step = "0.01";
+        vol.value = String(this.volume);
+        vol.title = Locale.LS("Volume");
+        vol.setAttribute("aria-label", vol.title);
+        vol.addEventListener("input", () => {
+            this.volume = Number(vol.value);
+            if (this.playing)
+                this.playing.volume = this.getGain();
+        });
+        row.appendChild(vol);
+
+        CircuitElm.app.addWidgetToVerticalPanel(row);
+        this.controls = row;
+        this.button = btn;
+        this.volumeSlider = vol;
+        this.setButtonLabel();
     }
+
+    // loudness is roughly logarithmic, so squaring makes the slider feel more even
+    getGain(): number { return this.volume * this.volume; }
 
     setButtonLabel(): void {
         let label = "&#9654; " + Locale.LS("Play Audio");
@@ -271,12 +305,12 @@ export class AudioOutputElm extends CircuitElm {
     }
 
     delete(): void {
-        if (this.button)
-            CircuitElm.app.removeWidgetFromVerticalPanel(this.button);
+        if (this.controls)
+            CircuitElm.app.removeWidgetFromVerticalPanel(this.controls);
         super.delete();
     }
 
-    static playAudio(samples: number[], sampleRate: number): void {
+    static playAudio(samples: number[], sampleRate: number, volume: number): HTMLAudioElement {
         // build a WAV file from PCM int16 samples and play it
         const intSamples = new Int16Array(samples);
         const numSamples = intSamples.length;
@@ -310,8 +344,10 @@ export class AudioOutputElm extends CircuitElm {
         const audio = document.createElement("audio");
         d.audioObject = audio;
         audio.src = url;
+        audio.volume = volume;
         document.body.appendChild(audio);
         audio.play();
+        return audio;
     }
 
     static getLastBlob(): string | null {
@@ -352,6 +388,6 @@ export class AudioOutputElm extends CircuitElm {
             const s = Math.floor((this.data[(i + base) % this.dataCount] + adj) * fade);
             arr.push(s);
         }
-        AudioOutputElm.playAudio(arr, this.samplingRate);
+        this.playing = AudioOutputElm.playAudio(arr, this.samplingRate, this.getGain());
     }
 }
