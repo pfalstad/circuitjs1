@@ -45,6 +45,7 @@ import { CommandPaletteRegistry } from "./CommandPaletteRegistry";
 import { EditDialog } from "./EditDialog";
 import { ComponentSearch } from "./ComponentSearch";
 import { Scrollbar } from "./Scrollbar";
+import { OverloadWarnings } from "./OverloadWarnings";
 
 // GWT KeyCodes equivalents
 const KEY_BACKSPACE = 8;
@@ -285,6 +286,7 @@ export class UIManager {
     layoutPanel: HTMLElement;
     verticalPanel: HTMLElement;
     canvasWrapper: HTMLElement;
+    private overloadWarnings: OverloadWarnings;
     buttonPanel: HTMLElement;
     mainMenuItems: CheckboxMenuItem[] = [];
     mainMenuItemNames: string[] = [];
@@ -467,6 +469,7 @@ export class UIManager {
         this.app.showPropsOnCreate = this.getOptionFromStorage("showPropsOnCreate", false);
         this.app.showPropsOnClick = this.getOptionFromStorage("showPropsOnClick", true);
         this.menus.crossHairCheckItem.setState(this.getOptionFromStorage("crossHair", false));
+        this.menus.overloadWarningsCheckItem.setState(this.getOptionFromStorage("overloadWarnings", false));
         this.menus.euroResistorCheckItem.setState(euroSetting);
         this.menus.euroResistorCheckItem.setCommand({
             execute: () => {
@@ -585,6 +588,7 @@ export class UIManager {
         this.cv = document.createElement('canvas');
         this.cv.style.cssText = 'position:absolute;';
         this.canvasWrapper.appendChild(this.cv);
+        this.overloadWarnings = new OverloadWarnings(this);
 
         window.addEventListener('resize', () => {
             // a sidebar dragged wide may not fit a smaller window
@@ -1141,6 +1145,7 @@ export class UIManager {
 
         this.cvcontext.setTransform(scale, 0, 0, scale, 0, 0);
 
+        this.overloadWarnings.draw(g);
         perfmon.startContext("drawBottomArea()");
         this.drawBottomArea(g);
         this.mouse.scopeDragger.draw(g);

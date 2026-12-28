@@ -299,6 +299,8 @@ export class CommandPaletteRegistry {
         CommandPaletteRegistry.addToggle("options:showvalues", "Show Values", "Options", "values labels", {
             execute: () => { showValues.toggle(); app.repaint(); }
         });
+        CommandPaletteRegistry.addToggle("options:overloadwarnings", "Show Overload Warnings", "Options",
+            "LED current resistor power rating limit", { execute: () => m.overloadWarningsCheckItem.toggle() });
         const smallGrid = m.smallGridCheckItem;
         CommandPaletteRegistry.addToggle("options:smallgrid", "Small Grid", "Options", "grid snap", {
             execute: () => { smallGrid.toggle(); app.setGrid(); }

@@ -39,6 +39,14 @@ import { CircuitXMLSerializer } from "./CircuitXMLSerializer";
 import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseIntStrict } from "./NumberParse";
 
+export interface OverloadWarning {
+    label: string;
+    value: number;
+    limit: number;
+    unit: string;
+    hint: string;
+}
+
 // circuit element class
 export abstract class CircuitElm implements Editable {
     static voltageRange: number = 5;
@@ -1345,6 +1353,9 @@ export abstract class CircuitElm implements Editable {
 
     getPower(): number { return this.getVoltageDiff() * this.current; }
 
+    // Sampled for display only. Warning thresholds never change the circuit equations.
+    getOverloadWarning(): OverloadWarning | null { return null; }
+
     getScopeValue(x: number): number {
         return (x === Scope.VAL_CURRENT) ? this.getCurrent() :
             (x === Scope.VAL_POWER) ? this.getPower() : this.getVoltageDiff();
@@ -1440,6 +1451,7 @@ export abstract class CircuitElm implements Editable {
     needsShortcut(): boolean { return this.getShortcut() > 0; }
     getShortcut(): number { return 0; }
     showValues(): boolean { return CircuitElm.app.menus.showValuesCheckItem.getState(); }
+    showOverloadWarnings(): boolean { return CircuitElm.app.menus.overloadWarningsCheckItem.getState(); }
     showPower(): boolean { return CircuitElm.app.menus.powerCheckItem.getState(); }
     showEuroResistors(): boolean { return CircuitElm.app.menus.euroResistorCheckItem.getState(); }
     showOhmSymbol(): boolean { return CircuitElm.app.menus.showOhmCheckItem.getState(); }

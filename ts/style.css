@@ -514,6 +514,43 @@ td.gwt-MenuItem.open > .menuDropdown {
 
 /* ---- Layout panels ---- */
 
+.overloadWarnings {
+    position: absolute;
+    left: 8px;
+    max-width: calc(100% - 32px);
+    font: 12px/1.45 var(--font-ui);
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid #ffbc42;
+    border-radius: var(--radius);
+}
+
+.overloadWarnings summary {
+    cursor: pointer;
+    padding: 6px 10px;
+    font-weight: 600;
+}
+
+.overloadWarnings ol {
+    margin: 0;
+    padding: 0 10px 0 28px;
+    max-height: 30vh;
+    overflow-y: auto;
+}
+
+.overloadWarnings li {
+    padding-bottom: 6px;
+    font-weight: 600;
+}
+
+.overloadWarnings span {
+    display: block;
+    font-weight: normal;
+    color: var(--text-muted);
+}
+
 .verticalPanel {
     overflow-y: auto;
     flex-shrink: 0;

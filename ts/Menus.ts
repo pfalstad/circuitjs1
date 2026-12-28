@@ -438,6 +438,7 @@ export class Menus {
     smallGridCheckItem       = new CheckItem();
     crossHairCheckItem       = new CheckItem();
     showValuesCheckItem      = new CheckItem(true);
+    overloadWarningsCheckItem = new CheckItem();
     conductanceCheckItem     = new CheckItem();
     euroResistorCheckItem    = new CheckItem();
     showOhmCheckItem         = new CheckItem();
@@ -609,6 +610,11 @@ export class Menus {
             this.app.setPowerBarEnable();
         }});
         optMenu.addCheckItem(this.showValuesCheckItem, "Show Values");
+        optMenu.addCheckItem(this.overloadWarningsCheckItem, "Show Overload Warnings");
+        this.overloadWarningsCheckItem.setCommand({ execute: () => {
+            this.app.setOptionInStorage("overloadWarnings", this.overloadWarningsCheckItem.getState());
+            this.app.repaint();
+        }});
         //optMenu.addCheckItem(this.conductanceCheckItem, "Show Conductance");
         optMenu.addCheckItem(this.smallGridCheckItem, "Small Grid");
         this.smallGridCheckItem.setCommand({ execute: () => this.app.setGrid() });

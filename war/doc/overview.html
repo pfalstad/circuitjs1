@@ -1122,6 +1122,18 @@ then this won’t have any effect.<span style='mso-spacerun:yes'>  </span>The <
 Speed</b> slider lets you adjust the speed of the dots, in case the currents
 are so weak (or strong) that the dots are moving too slowly (or too quickly).<o:p></o:p></p>
 
+<p>Enable <b>Options &gt; Show Overload Warnings</b> to see which LEDs and
+resistors exceed their warning thresholds. Match the numbers on the circuit
+to the readings and suggested fixes. The simulation keeps running.
+The initial thresholds are 20 mA of LED forward current and 250 mW of
+resistor power. With warnings enabled, edit a part to set its threshold
+using its datasheet, or enter zero to disable that check. The LED's
+<b>Max Brightness Current</b> only controls its appearance.</p>
+
+<p>Your browser remembers the switch. Custom thresholds are saved with the
+circuit. The checks sample instantaneous values in the displayed circuit at
+each redraw. They can miss brief pulses and do not predict heating or damage.</p>
+
 <p>The <b>Circuits menu</b> can be used to view some interesting pre-defined
 circuits. Once a circuit is selected, you may modify it all you want.
 

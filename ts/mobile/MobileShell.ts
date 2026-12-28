@@ -439,6 +439,7 @@ export class MobileShell implements TouchHost, ElementSheetHost, PaletteHost {
             [Locale.LS("Show Current"), menus.dotsCheckItem],
             [Locale.LS("Show Voltage"), menus.voltsCheckItem],
             [Locale.LS("Show Values"), menus.showValuesCheckItem],
+            [Locale.LS("Show Overload Warnings"), menus.overloadWarningsCheckItem],
             [Locale.LS("European Resistors"), menus.euroResistorCheckItem],
             [Locale.LS("White Background"), menus.printableCheckItem],
         ];
