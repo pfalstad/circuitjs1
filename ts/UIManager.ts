@@ -275,6 +275,8 @@ export class UIManager {
     hideInfoBox: boolean = false;
     // where the time step is shown in the info box (in canvas coordinates), or null if it isn't
     timeStepRect: Rectangle | null = null;
+    // don't draw the lock icon when editing is disabled (hideLock=true in the URL)
+    hideLock: boolean = false;
     hideMenu: boolean = false;
     lastCursorStyle: string | null = null;
 
@@ -376,6 +378,7 @@ export class UIManager {
             currentColor  = qp.getValue("currentColor");
             mouseModeReq  = qp.getValue("mouseMode");
             this.hideInfoBox = qp.getBooleanValue("hideInfoBox", false);
+            this.hideLock    = qp.getBooleanValue("hideLock", false);
         } catch (e) {
             CirSim.console("Exception: " + e);
         }
@@ -1004,7 +1007,7 @@ export class UIManager {
 
         this.cvcontext.lineCap = 'round';
 
-        if (this.menus.noEditCheckItem.getState())
+        if (this.menus.noEditCheckItem.getState() && !this.hideLock)
             g.drawLock(20, 30);
 
         g.setColor(Color.white);
