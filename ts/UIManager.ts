@@ -2122,7 +2122,7 @@ export class UIManager {
                 const name: string = list[i].name;
                 const mi = this.getClassCheckItem(Locale.LS("Add ") + name, "SubcircuitElm:" + name);
                 mi.setState(this.mouseModeStr === "SubcircuitElm:" + name);
-                menu.addCheckboxItem(mi);
+                menu.addCheckboxItem(mi, true);
             }
         }
         MouseManager.lastSubcircuitMenuUpdate = SubcircuitModel.sequenceNumber;
