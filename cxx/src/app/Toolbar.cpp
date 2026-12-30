@@ -242,7 +242,8 @@ Toolbar::Toolbar(CirSim *a) : QToolBar(a), app(a) {
     createButtonSet({{capacitorIcon, "CapacitorElm"}, {polarCapacitorIcon, "PolarCapacitorElm"}});
     createButtonSet({{inductIcon, "InductorElm"}, {transformerIcon, "TransformerElm"},
                      {tappedTransformerIcon, "TappedTransformerElm"}});
-    createButtonSet({{diodeIcon, "DiodeElm"}, {ledIcon, "LEDElm"}, {zenerIcon, "ZenerElm"}});
+    createButtonSet({{diodeIcon, "DiodeElm"}, {ledIcon, "LEDElm"}, {zenerIcon, "ZenerElm"},
+                     {schottkyIcon, "SchottkyElm"}});
     createButtonSet({{voltage2Icon, "DCVoltageElm"}, {acSrcIcon, "ACVoltageElm"}, {currentIcon, "CurrentElm"}});
     createButtonSet({{railIcon, "RailElm"}, {acRailIcon, "ACRailElm"}, {squareRailIcon, "SquareRailElm"},
                      {clockIcon, "ClockElm"}});

@@ -6,6 +6,7 @@ import { WireElm } from "./WireElm";
 import { RailElm } from "./RailElm";
 import { ACRailElm } from "./ACRailElm";
 import { DiodeElm } from "./DiodeElm";
+import { SchottkyElm } from "./SchottkyElm";
 import { DCVoltageElm } from "./DCVoltageElm";
 import { LogicOutputElm } from "./LogicOutputElm";
 import { ProbeElm } from "./ProbeElm";
@@ -71,7 +72,7 @@ describe("SPICE export", () => {
         // the exporters only find element classes that are registered (see Loaded)
         for (const c of [
             CircuitElm, ResistorElm, GroundElm, WireElm, RailElm, ACRailElm,
-            DiodeElm, DCVoltageElm, LogicOutputElm, ProbeElm, SCRElm, TriacElm, RelayCoilElm,
+            DiodeElm, SchottkyElm, DCVoltageElm, LogicOutputElm, ProbeElm, SCRElm, TriacElm, RelayCoilElm,
             RelayContactElm, LampElm, LabeledNodeElm, NTransistorElm, SwitchElm, AnalogSwitchElm,
             AnalogSwitch2Elm, NandGateElm, AndGateElm, CapacitorElm, TimerElm, MonostableElm,
             SchmittElm, LogicInputElm, DFlipFlopElm, CounterElm, FullAdderElm, SevenSegDecoderElm,
@@ -143,6 +144,7 @@ describe("SPICE export", () => {
         const elms = [
             place(new DiodeElm(0, 0), 0, 0, 64, 0),
             place(new NTransistorElm(0, 0), 100, 0, 132, 0),
+            place(new SchottkyElm(0, 0), 200, 0, 264, 0),
         ];
         const text = exportSpiceNetlist(elms).text;
         const d = devices(text);
@@ -154,6 +156,8 @@ describe("SPICE export", () => {
         expect(text).toMatch(new RegExp("^\\.model " + d[1][4] + " NPN \\(IS=.* BF=100 ", "m"));
         expect(d[1][2]).not.toBe(d[1][1]);
         expect(q.getPostCount()).toBe(3);
+        expect(d[2][0]).toBe("D2");
+        expect(text).toMatch(new RegExp("^\\.model " + d[2][3] + " D \\(IS=2.076e-0?7 .*RS=2.326", "m"));
     });
 
     it("treats a closed ideal switch as a wire and leaves out an open one", () => {

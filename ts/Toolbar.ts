@@ -93,7 +93,8 @@ export class Toolbar {
         const inductorInfo = [this.inductIcon, "InductorElm", this.transformerIcon, "TransformerElm",
                               this.tappedTransformerIcon, "TappedTransformerElm"];
         this.element.appendChild(this.createButtonSet(inductorInfo));
-        const diodeInfo = [this.diodeIcon, "DiodeElm", this.ledIcon, "LEDElm", this.zenerIcon, "ZenerElm"];
+        const diodeInfo = [this.diodeIcon, "DiodeElm", this.ledIcon, "LEDElm", this.zenerIcon, "ZenerElm",
+                           this.schottkyIcon, "SchottkyElm"];
         this.element.appendChild(this.createButtonSet(diodeInfo));
         const srcInfo = [this.voltage2Icon, "DCVoltageElm", this.acSrcIcon, "ACVoltageElm", this.currentIcon, "CurrentElm"];
         this.element.appendChild(this.createButtonSet(srcInfo));
@@ -537,6 +538,7 @@ export class Toolbar {
     readonly ledIcon = lineIcon(iconPath('M1 15H7M14 15H23M14 10.5V19.5M12 7L15.5 3.5M16.5 9L20 5.5') +
         iconFill('M7 10.5V19.5L14 15Z') + iconFill('M17 2L16.4 4.6L14.4 2.6Z') + iconFill('M21.5 4L20.9 6.6L18.9 4.6Z'));
     readonly zenerIcon = lineIcon(iconPath('M1 12H8M16 12H23M13.8 6L16 7.5V16.5L18.2 18') + iconFill('M8 7.5V16.5L16 12Z'));
+    readonly schottkyIcon = lineIcon(iconPath('M1 12H8M16 12H23M12.4 9V7H16V17H19.6V15') + iconFill('M8 7.5V16.5L16 12Z'));
     readonly currentIcon = lineIcon(iconCircle(12, 12, 6.5) + iconPath('M12 1V5.5M12 18.5V23M12 16V12') + iconFill('M12 7.5L9.8 12H14.2Z'));
     readonly acRailIcon = lineIcon(iconCircle(8, 12, 6.5) + iconPath('M14.5 12H23') + iconPath('M4 12C5.3 7.8 6.7 7.8 8 12S10.7 16.2 12 12'));
     readonly squareRailIcon = lineIcon(iconCircle(8, 12, 6.5) + iconPath('M14.5 12H23') + iconPath('M4 14.5V9.5H8V14.5H12V9.5'));

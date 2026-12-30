@@ -45,6 +45,7 @@
 #include "../elements/PotElm.h"
 #include "../elements/Switch2Elm.h"
 #include "../elements/SweepElm.h"
+#include "../elements/SchottkyElm.h"
 #include "../elements/ZenerElm.h"
 #include "../elements/LEDElm.h"
 #include "../elements/TransformerElm.h"
@@ -209,6 +210,7 @@ void registerElements() {
     reg<Switch2Elm>("Switch2Elm");
     reg<SweepElm>("SweepElm");
     reg<ZenerElm>("ZenerElm");
+    reg<SchottkyElm>("SchottkyElm");
     reg<LEDElm>("LEDElm");
     reg<TransformerElm>("TransformerElm");
     reg<AnalogSwitchElm>("AnalogSwitchElm");

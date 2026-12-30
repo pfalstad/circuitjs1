@@ -15,6 +15,7 @@ import { SweepElm } from "./SweepElm";
 import { VoltageElm } from "./VoltageElm";
 import { DCVoltageElm } from "./DCVoltageElm";
 import { DiodeElm } from "./DiodeElm";
+import { SchottkyElm } from "./SchottkyElm";
 import { NandGateElm } from "./NandGateElm";
 import { XorGateElm } from "./XorGateElm";
 import { LogicInputElm } from "./LogicInputElm";
@@ -76,7 +77,7 @@ describe("KiCad export", () => {
         for (const c of [
             CircuitElm, ResistorElm, GroundElm, WireElm, BusLogicInputElm, BusSplitterElm,
             Counter2Elm, ChipElm, RailElm, ACRailElm, VarRailElm, SweepElm,
-            VoltageElm, DCVoltageElm, DiodeElm, NandGateElm, XorGateElm, LogicInputElm,
+            VoltageElm, DCVoltageElm, DiodeElm, SchottkyElm, NandGateElm, XorGateElm, LogicInputElm,
             AndGateElm, SevenSegElm, RelayElm, TextElm, AnalogSwitchElm, AnalogSwitch2Elm,
             NDarlingtonElm, CounterElm, LatchElm, VCVSElm, DFlipFlopElm, LabeledNodeElm,
             NoiseElm, OpAmpElm, RelayCoilElm, RelayContactElm, TriodeElm, TransistorElm,
@@ -132,6 +133,13 @@ describe("KiCad export", () => {
         const syms = symbols(exportKicadSchematic([d], "test").text);
         // Device:D has its cathode on the left at angle 0, so a diode drawn left to right is turned around
         expect(syms[0][3]).toBe(180);
+    });
+
+    it("exports a Schottky diode with its own symbol and its model", () => {
+        const text = exportKicadSchematic([place(new SchottkyElm(0, 0), 0, 0, 64, 0)], "test").text;
+        expect(symbols(text)[0].slice(0, 4)).toEqual(["Device:D_Schottky", ...symbols(exportKicadSchematic([place(new DiodeElm(0, 0), 0, 0, 64, 0)], "test").text)[0].slice(1, 4)]);
+        expect(text).toContain(KICAD_SYMBOLS.DS.def);
+        expect(text).toMatch(/"Value" "BAT85"/);
     });
 
     it("exports an AC rail as a source to ground", () => {

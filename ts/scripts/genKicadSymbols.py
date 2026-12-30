@@ -19,6 +19,7 @@ SYMBOLS = {
     "D":     "Device:D",
     "LED":   "Device:LED",
     "DZ":    "Device:D_Zener",
+    "DS":    "Device:D_Schottky",
     "NPN":   "Transistor_BJT:2N3904",
     "PNP":   "Transistor_BJT:2N3906",
     "NMOS":  "Transistor_FET:2N7000",

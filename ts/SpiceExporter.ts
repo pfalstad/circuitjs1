@@ -33,6 +33,7 @@ import { PolarCapacitorElm } from "./PolarCapacitorElm";
 import { InductorElm } from "./InductorElm";
 import { DiodeElm } from "./DiodeElm";
 import type { LEDElm } from "./LEDElm";
+import type { SchottkyElm } from "./SchottkyElm";
 import type { ZenerElm } from "./ZenerElm";
 import { TransistorElm } from "./TransistorElm";
 import { MosfetElm } from "./MosfetElm";
@@ -1582,7 +1583,7 @@ class NetlistWriter {
             return;
         }
         // posts: anode, cathode
-        if (C === DiodeElm || C === Loaded.LEDElm || C === Loaded.ZenerElm) {
+        if (C === DiodeElm || C === Loaded.LEDElm || C === Loaded.ZenerElm || C === Loaded.SchottkyElm) {
             L(this.ref("D"), n[0], n[1], this.diodeModel(e.model));
             return;
         }
