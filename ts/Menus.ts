@@ -290,12 +290,16 @@ export class Menu {
 
     // Add a CheckboxMenuItem from UIManager.getClassCheckItem (element-placement mode).
     // The item has getLabel(), getShortcut(), execute(), and a _li property.
-    addCheckboxItem(item: any): void {
+    // The label may have markup (some translations do), unless it's plainText: names from
+    // circuit files, which mustn't be taken as HTML.
+    addCheckboxItem(item: any, plainText: boolean = false): void {
         const li = this.makeLi('');
         const label = item.getLabel ? item.getLabel() : String(item);
         const sc = item.getShortcut ? item.getShortcut() : '';
-        li.innerHTML = `<span class="checkMark">&#10003;</span> <span class="itemLabel">${Locale.LS(label)}</span>` +
+        li.innerHTML = `<span class="checkMark">&#10003;</span> <span class="itemLabel">${plainText ? '' : Locale.LS(label)}</span>` +
             (sc ? `<span class="shortcutHint">${sc}</span>` : '');
+        if (plainText)
+            li.querySelector('.itemLabel')!.textContent = label;
         item._li = li;
         item.setState(item.getState());
         li.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
