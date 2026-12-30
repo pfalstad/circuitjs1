@@ -1408,6 +1408,9 @@ export class KicadExporter {
                 this.texts.push({ p: c, text: "?" + name });
                 continue;
             }
+            // (1 milliohm is what sources in a loop get to be able to simulate them)
+            if ((ce as any).internalResistance > .001)
+                this.warnings.push("source internal resistance");
             if (d.kind === "wire") {
                 const g = this.groupCount++;
                 for (let j = 1; j < d.pts.length; j++) {

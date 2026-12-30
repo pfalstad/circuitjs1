@@ -68,6 +68,9 @@ public:
     VoltageElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st);
 
     int getInternalNodeCount() override { return internalResistance > 0 ? 1 : 0; }
+    // whether someone set the internal resistance.  (Sources in a loop without any resistance get
+    // 1 milliohm to be able to simulate them, see validate())
+    bool hasInternalResistance() { return internalResistance > .001; }
     int getDumpType() override { return 'v'; }
     bool getDragVertical(bool) override { return true; }
     void dragPlace(int xa, int ya, bool vertical) override;
