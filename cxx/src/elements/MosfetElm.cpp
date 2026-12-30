@@ -275,8 +275,11 @@ void MosfetElm::draw(Graphics &g) {
         g.setFont(unitsFont);
         drawCenteredText(g, s, x2 + 2, y2, false);
     }
-    curcount_source = updateDotCount(-(ids + capCurGS), curcount_source);
-    curcount_drain = updateDotCount(-ids + capCurGD, curcount_drain);
+    // (src is post 1 and drn is post 2, even for p channel)
+    double capCur1 = (pnp == -1) ? capCurGD : capCurGS;
+    double capCur2 = (pnp == -1) ? capCurGS : capCurGD;
+    curcount_source = updateDotCount(-(ids + capCur1), curcount_source);
+    curcount_drain = updateDotCount(-ids + capCur2, curcount_drain);
     drawDots(g, src[0], src[1], curcount_source);
     drawDots(g, src[1], drn[1], curcount_source);
     drawDots(g, drn[1], drn[0], curcount_drain);
@@ -480,11 +483,11 @@ void MosfetElm::stepFinished() {
 
     // save gate cap state for next time step
     if (model->capGS > 0 && geqGS > 0) {
-        capVoltGS = nodes[0]->v - nodes[1]->v;
+        capVoltGS = nodes[0]->v - nodes[sourcePost()]->v;
         capCurGS = geqGS * capVoltGS + ceqGS;
     }
     if (model->capGD > 0 && geqGD > 0) {
-        capVoltGD = nodes[0]->v - nodes[2]->v;
+        capVoltGD = nodes[0]->v - nodes[drainPost()]->v;
         capCurGD = geqGD * capVoltGD + ceqGD;
     }
 }
@@ -597,23 +600,24 @@ void MosfetElm::calculate(bool finished) {
     // gate capacitance companion model stamps (backward euler; avoids the
     // oscillatory behavior trapezoidal integration can cause when RC is
     // small relative to the timestep)
-    // Cgs between gate (node 0) and node 1
+    const NodeRef &sourceNode = nodes[sourcePost()], &drainNode = nodes[drainPost()];
+    // Cgs between gate (node 0) and source
     if (model->capGS > 0 && geqGS > 0) {
         sim->stampMatrix(nodes[0], nodes[0], geqGS);
-        sim->stampMatrix(nodes[1], nodes[1], geqGS);
-        sim->stampMatrix(nodes[0], nodes[1], -geqGS);
-        sim->stampMatrix(nodes[1], nodes[0], -geqGS);
+        sim->stampMatrix(sourceNode, sourceNode, geqGS);
+        sim->stampMatrix(nodes[0], sourceNode, -geqGS);
+        sim->stampMatrix(sourceNode, nodes[0], -geqGS);
         sim->stampRightSide(nodes[0], -ceqGS);
-        sim->stampRightSide(nodes[1], ceqGS);
+        sim->stampRightSide(sourceNode, ceqGS);
     }
-    // Cgd between gate (node 0) and node 2
+    // Cgd between gate (node 0) and drain
     if (model->capGD > 0 && geqGD > 0) {
         sim->stampMatrix(nodes[0], nodes[0], geqGD);
-        sim->stampMatrix(nodes[2], nodes[2], geqGD);
-        sim->stampMatrix(nodes[0], nodes[2], -geqGD);
-        sim->stampMatrix(nodes[2], nodes[0], -geqGD);
+        sim->stampMatrix(drainNode, drainNode, geqGD);
+        sim->stampMatrix(nodes[0], drainNode, -geqGD);
+        sim->stampMatrix(drainNode, nodes[0], -geqGD);
         sim->stampRightSide(nodes[0], -ceqGD);
-        sim->stampRightSide(nodes[2], ceqGD);
+        sim->stampRightSide(drainNode, ceqGD);
     }
 }
 
@@ -722,22 +726,16 @@ void MosfetElm::setEditValue(int n, EditInfo &ei) {
 }
 
 double MosfetElm::getCurrentIntoNode(int n) {
-    if (n == 0) {
-        // gate current from cap currents (cap current flows out of gate)
-        double gateCur = 0;
-        if (model->capGS > 0 && geqGS > 0)
-            gateCur -= geqGS * (nodes[0]->v - nodes[1]->v) + ceqGS;
-        if (model->capGD > 0 && geqGD > 0)
-            gateCur -= geqGD * (nodes[0]->v - nodes[2]->v) + ceqGD;
-        return gateCur;
-    }
+    double curGS = (model->capGS > 0 && geqGS > 0) ? geqGS * (nodes[0]->v - nodes[sourcePost()]->v) + ceqGS : 0;
+    double curGD = (model->capGD > 0 && geqGD > 0) ? geqGD * (nodes[0]->v - nodes[drainPost()]->v) + ceqGD : 0;
+    // gate current from cap currents (cap current flows out of gate)
+    if (n == 0)
+        return 0 - curGS - curGD;
     if (n == 3)
         return -diodeCurrent1 - diodeCurrent2;
-    if (n == 1) {
-        double capCur = (model->capGS > 0 && geqGS > 0) ? geqGS * (nodes[0]->v - nodes[1]->v) + ceqGS : 0;
+    double capCur = (n == sourcePost()) ? curGS : curGD;
+    if (n == 1)
         return ids + diodeCurrent1 + capCur;
-    }
-    double capCur = (model->capGD > 0 && geqGD > 0) ? geqGD * (nodes[0]->v - nodes[2]->v) + ceqGD : 0;
     return -ids + diodeCurrent2 + capCur;
 }
 
