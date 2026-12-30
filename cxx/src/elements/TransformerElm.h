@@ -77,6 +77,7 @@ public:
     void setEditValue(int n, EditInfo &ei) override;
     int getShortcut() override { return 'T'; }
     void drag(int xx, int yy) override;
+    void dragPlace(int xa, int ya, bool vertical) override;
     void flipX(int c2, int count) override;
     void flipY(int c2, int count) override;
     void flipXY(int xmy, int count) override;

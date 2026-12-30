@@ -135,7 +135,7 @@ public:
     // the dump without the sidebar slider settings (simulation speed, current speed, power
     // brightness), so moving a slider doesn't count as a change to the circuit
     static std::string withoutSliders(const std::string &dump);
-    void pushUndo() { undoManager->pushUndo(); }
+    void pushUndo(bool largeChange = false) { undoManager->pushUndo(largeChange); }
     void enableUndoRedo(bool undo, bool redo);
     bool save();
     bool saveAs();
@@ -156,7 +156,8 @@ public:
     void addButton(PanelButton *b) override;
     void removeButton(PanelButton *b) override;
     void updateButton(PanelButton *b) override;
-    void playAudio(const std::vector<short> &samples, int sampleRate) override;
+    void playAudio(const std::vector<short> &samples, int sampleRate, double volume) override;
+    void setAudioVolume(double volume) override;
     void saveFile(const std::vector<unsigned char> &bytes, const std::string &suggestedName) override;
     bool loadAudioFile(std::string &name, std::vector<float> &data, int &sampleRate) override;
     bool loadTextFile(std::string &name, std::string &contents) override;

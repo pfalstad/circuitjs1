@@ -19,8 +19,11 @@
 
 #pragma once
 
+#include <memory>
+
 #include "../core/CircuitElm.h"
 #include "../core/JsMath.h"
+#include "NoiseFilter.h"
 
 class VoltageElm : public CircuitElm {
 public:
@@ -33,6 +36,8 @@ public:
     static constexpr int FLAG_TIME_SPEC = 32;
     // this is separate because old RailElms may have FLAG_SHOW_VOLTAGE set even though it didn't do anything
     static constexpr int FLAG_SHOW_VOLTAGE_RAIL = 64;
+    // noise is gaussian rather than uniform.  (bit 8 is used by DataInputElm)
+    static constexpr int FLAG_GAUSSIAN_NOISE = 128;
 
     static constexpr int WF_DC = 0;
     static constexpr int WF_AC = 1;
@@ -51,6 +56,9 @@ public:
     double phaseShift;
     double dutyCycle;
     double noiseValue;
+    // slope of the noise power spectrum in dB/octave (0 = white, -3 = pink, -6 = brown)
+    double noiseSlope = 0;
+    static constexpr double MAX_NOISE_SLOPE = 3 * NoiseFilter::MAX_SLOPE;
     double riseTime;
     double internalResistance = 0;
     static constexpr int circleSize = 17;
@@ -97,4 +105,16 @@ public:
     void setEditValue(int n, EditInfo &ei) override;
     virtual int getFrequencyOffset() { return 5; }
     void setFrequencyFromTimes(double highTime, double lowTime, bool continuous);
+    void setNoiseSlope(double slope);
+    // the noise power spectrum goes as f to this power.  3 dB/octave is nominal for a power of
+    // 1 (it's really 3.01), so -3 is exactly pink
+    double getNoiseExponent() const { return noiseSlope / 3; }
+    // next noise sample, from -1 to 1
+    double nextNoise();
+    bool isGaussian() const { return hasFlag(FLAG_GAUSSIAN_NOISE); }
+
+private:
+    std::unique_ptr<NoiseFilter> noiseFilter;
+    static double limitNoise(double x);
+    static double nextGaussian();
 };

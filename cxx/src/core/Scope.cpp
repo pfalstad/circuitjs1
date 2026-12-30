@@ -1356,12 +1356,20 @@ void Scope::onMouseWheel(double normalizedDelta, double wheelSensitivity, bool s
     wheelDeltaY += normalizedDelta * wheelSensitivity;
     if (wheelDeltaY > 5) {
         slowDown();
+        showScaleHint();
         wheelDeltaY = 0;
     }
     if (wheelDeltaY < -5) {
         speedUp();
+        showScaleHint();
         wheelDeltaY = 0;
     }
+}
+
+// show the scale for a moment, as if showScale was set
+void Scope::showScaleHint() {
+    const int ms = 1500;
+    scaleHintEnd = app->currentTimeMillis() + ms;
 }
 
 void Scope::onShiftMouseWheel(double normalizedDelta, double wheelSensitivity) {

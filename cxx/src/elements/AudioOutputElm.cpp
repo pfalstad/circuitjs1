@@ -19,6 +19,7 @@
 
 #include "AudioOutputElm.h"
 
+#include <algorithm>
 #include <cmath>
 #include <ctime>
 
@@ -34,6 +35,7 @@
 
 int AudioOutputElm::lastSamplingRate = 8000;
 bool AudioOutputElm::okToChangeTimeStep = false;
+AudioOutputElm *AudioOutputElm::playing = nullptr;
 std::vector<unsigned char> AudioOutputElm::lastWav;
 
 static const int samplingRateChoices[] = {8000, 11025, 16000, 22050, 44100, 48000};
@@ -56,6 +58,8 @@ AudioOutputElm::AudioOutputElm(int xa, int ya, int xb, int yb, int f, StringToke
 }
 
 AudioOutputElm::~AudioOutputElm() {
+    if (playing == this)
+        playing = nullptr;
     if (button && app != nullptr)
         app->removeButton(button.get());
 }
@@ -65,6 +69,8 @@ void AudioOutputElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitXMLSerializer::dumpAttr(elem, "du", duration);
     CircuitXMLSerializer::dumpAttr(elem, "sa", samplingRate);
     CircuitXMLSerializer::dumpAttr(elem, "la", labelNum);
+    if (volume != 1)
+        CircuitXMLSerializer::dumpAttr(elem, "vo", volume);
 }
 
 void AudioOutputElm::undumpXml(CircuitXMLDeserializer &xml) {
@@ -72,6 +78,7 @@ void AudioOutputElm::undumpXml(CircuitXMLDeserializer &xml) {
     duration = xml.parseDoubleAttr("du", duration);
     samplingRate = xml.parseIntAttr("sa", samplingRate);
     labelNum = xml.parseIntAttr("la", labelNum);
+    volume = std::max(0., std::min(1., xml.parseDoubleAttr("vo", volume)));
     setDataCount();
     setButtonLabel();
 }
@@ -217,6 +224,11 @@ void AudioOutputElm::setTimeStep() {
 void AudioOutputElm::createButton() {
     button = std::make_unique<PanelButton>();
     button->onClick = [this] { play(); };
+    button->onVolume = [this](double v) {
+        volume = v;
+        if (playing == this)
+            app->setAudioVolume(getGain());
+    };
     setButtonLabel();
     app->addButton(button.get());
 }
@@ -227,6 +239,7 @@ void AudioOutputElm::setButtonLabel() {
         label += " " + std::to_string(labelNum);
     if (button) {
         button->label = label;
+        button->volume = volume;
         app->updateButton(button.get());
     }
 }
@@ -280,12 +293,12 @@ std::vector<unsigned char> AudioOutputElm::makeWav(const std::vector<short> &sam
     return buf;
 }
 
-void AudioOutputElm::playAudio(const std::vector<double> &samples, int sampleRate) {
+void AudioOutputElm::playAudio(const std::vector<double> &samples, int sampleRate, double volume) {
     std::vector<short> intSamples(samples.size());
     for (size_t i = 0; i != samples.size(); i++)
         intSamples[i] = jsToInt16(samples[i]);
     lastWav = makeWav(intSamples, sampleRate);
-    app->playAudio(intSamples, sampleRate);
+    app->playAudio(intSamples, sampleRate, volume);
 }
 
 void AudioOutputElm::play() {
@@ -323,5 +336,6 @@ void AudioOutputElm::play() {
         double s = std::floor((data[(i + base) % dataCount] + adj) * fade);
         arr.push_back(s);
     }
-    playAudio(arr, samplingRate);
+    playing = this;
+    playAudio(arr, samplingRate, getGain());
 }

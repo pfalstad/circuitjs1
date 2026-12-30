@@ -27,7 +27,8 @@ struct UndoItem {
     std::string dump;
     // the circuit without what the simulation changes by itself, to compare with
     std::string key;
-    double scale, transform4, transform5;
+    // the change between this state and the next one replaced the whole circuit
+    bool largeChange = false;
     UndoItem(CirSim *sim, std::string dump);
 
 private:
@@ -41,7 +42,9 @@ public:
     std::vector<UndoItem> undoStack;
     std::vector<UndoItem> redoStack;
 
-    void pushUndo();
+    // save the current state before (or after) a change.  largeChange = the change is about to
+    // replace the whole circuit, so undoing or redoing it should center the circuit
+    void pushUndo(bool largeChange = false);
     void doUndo();
     void doRedo();
     void loadUndoItem(const UndoItem &ui);

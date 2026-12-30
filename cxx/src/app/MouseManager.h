@@ -99,6 +99,7 @@ public:
     // (positions are global screen coordinates)
     bool isToolbarDragPending() const { return !toolbarDragClass.isEmpty(); }
     bool isToolbarDragActive() const { return toolbarDragActive; }
+    bool isDragging() const { return dragging || isToolbarDragPending(); }
     void beginToolbarDrag(const QString &className, QPoint pos);
     void cancelToolbarDrag();
     void toolbarDragMove(QPoint pos, bool vertical);
@@ -122,6 +123,7 @@ private:
     // Split any wire or element lead whose interior contains (px, py),
     // skipping elements in exclude.
     bool splitAt(int px, int py, const std::unordered_set<CircuitElm *> *exclude = nullptr);
+    bool canGrabInDrawMode(int gx, int gy);
     void mouseSelect(double sx, double sy, bool shift);
     void mouseDragged(QMouseEvent *e);
     bool doSwitch(int x, int y);

@@ -219,6 +219,8 @@ public:
     virtual void drag(int xx, int yy);
     virtual int getDragLength() { return 64; }
     virtual bool getDragVertical(bool requestedVertical) { return requestedVertical; }
+    // can Shift rotate this while it's being dragged off the toolbar?
+    virtual bool canRotateDrag() { return !getDragVertical(false); }
     virtual void dragPlace(int xa, int ya, bool vertical);
     void swapDragEndpoints();
 

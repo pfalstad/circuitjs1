@@ -219,6 +219,10 @@ public:
 
     void runCircuit(bool didAnalyze);
     void applySolvedRightSide(CircuitMatrix &m);
+    // op-amps that want checkStability() called if this iteration has converged
+    std::vector<class OpAmpElm *> stabilityChecks;
+    void requestStabilityCheck(class OpAmpElm *ce) { stabilityChecks.push_back(ce); }
+    bool leaveUnstablePoint();
     void setNodeVoltages(CircuitMatrix &m, const std::vector<double> &nv);
     void calcWireCurrents();
 

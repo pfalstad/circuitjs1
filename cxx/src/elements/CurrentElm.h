@@ -43,6 +43,9 @@ public:
     int getDumpType() override { return 'i'; }
     bool isCurrentElm() override { return true; }
     void setPoints() override;
+    // vertical with the arrow pointing up, like the toolbar icon
+    bool getDragVertical(bool) override { return true; }
+    void dragPlace(int xa, int ya, bool vertical) override;
     // analyzeCircuit determines if current source has a path or if it's broken
     void setBroken(bool b) { broken = b && !isVoltageLimited(); }
     void stamp() override;

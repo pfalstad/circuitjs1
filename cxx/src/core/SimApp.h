@@ -112,7 +112,10 @@ public:
     virtual void removeButton(struct PanelButton *) {}
     virtual void updateButton(struct PanelButton *) {}
     // play 16-bit mono samples (TS: an <audio> element playing a WAV blob)
-    virtual void playAudio(const std::vector<short> &, int) {}
+    // at a volume from 0 to 1
+    virtual void playAudio(const std::vector<short> &, int, double) {}
+    // change the volume of whatever is playing
+    virtual void setAudioVolume(double) {}
     // let the user save a file (the audio output's last played WAV)
     virtual void saveFile(const std::vector<unsigned char> &, const std::string &) {}
     // ask the user for an audio file and decode its first channel; false if there's none

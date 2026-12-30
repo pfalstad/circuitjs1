@@ -169,3 +169,11 @@ void BoxElm::selectRect(const Rectangle &r, bool add) {
     else if (!add)
         selected = false;
 }
+
+// a box needs both dimensions
+void BoxElm::dragPlace(int xa, int ya, bool vertical) {
+    ShapeElm::dragPlace(xa, ya, vertical);
+    x2 = xa + (vertical ? 64 : 96);
+    y2 = ya + (vertical ? 96 : 64);
+    setPoints();
+}

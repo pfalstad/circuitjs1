@@ -71,6 +71,7 @@ public:
     void sliderChanged();
     void deleteElm() override;
     void setPoints() override;
+    void dragPlace(int xa, int ya, bool vertical) override;
     void draw(Graphics &g) override;
     void reset() override;
     void calculateCurrent() override;

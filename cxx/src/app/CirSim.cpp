@@ -723,7 +723,7 @@ void CirSim::readSetupFile(const QString &file, const QString &title) {
     QString path = resourceDir() + "/circuits/" + file;
     if (!maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     if (!loadFile(path))
         return;
     filePath.clear();  // don't save over the examples
@@ -813,14 +813,14 @@ void CirSim::openFile() {
                                                 tr("Circuits (*.txt *.circuitjs);;All Files (*)"));
     if (path.isEmpty())
         return;
-    pushUndo();
+    pushUndo(true);
     loadFile(path);
 }
 
 void CirSim::newBlankCircuit() {
     if (!maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     resetEditingContext();
     readCircuit("");
     filePath.clear();
@@ -964,7 +964,7 @@ void CirSim::followLink(const std::string &url, int opens, const std::string &ti
     }
     if (!maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     if (!loadFile(local))
         return;
     filePath.clear();  // don't save over the examples
@@ -1637,8 +1637,9 @@ void CirSim::handleKey(QKeyEvent *e) {
             mouse.shiftChanged(true);
             qint64 now = QDateTime::currentMSecsSinceEpoch();
             // Second Shift tap within 400 ms of the first, with nothing else pressed in
-            // between, opens the palette.
-            if (lastShiftKeyUpMs > 0 && now - lastShiftKeyUpMs < 400 && !keyPressedSinceShiftUp) {
+            // between, opens the palette (but not while dragging, when Shift does other things).
+            if (lastShiftKeyUpMs > 0 && now - lastShiftKeyUpMs < 400 && !keyPressedSinceShiftUp &&
+                !mouse.isDragging()) {
                 openCommandPalette();
                 lastShiftKeyUpMs = 0;
             }
@@ -1695,7 +1696,7 @@ void CirSim::handleKey(QKeyEvent *e) {
                 SwitchElm *se = dynamic_cast<SwitchElm *>(ce);
                 if (se != nullptr && se->keyShortcut && *se->keyShortcut == ks) {
                     se->toggle();
-                    if (!se->isLogicInputElm())
+                    if (se->toggleNeedsAnalyze())
                         needAnalyze();
                     toggled = true;
                 }
@@ -1760,8 +1761,8 @@ void CirSim::passKeyToCircuit(QKeyEvent *e) {
 void CirSim::handleKeyRelease(QKeyEvent *e) {
     if (e->key() == Qt::Key_Shift && !e->isAutoRepeat()) {
         mouse.shiftChanged(false);
-        // (if Shift was used with something else, this wasn't a tap)
-        lastShiftKeyUpMs = shiftUsedWithOther ? 0 : QDateTime::currentMSecsSinceEpoch();
+        // (if Shift was used with something else, or while dragging, this wasn't a tap)
+        lastShiftKeyUpMs = shiftUsedWithOther || mouse.isDragging() ? 0 : QDateTime::currentMSecsSinceEpoch();
         keyPressedSinceShiftUp = false;
     }
     if (e->isAutoRepeat() || isReadOnly())
@@ -2000,11 +2001,17 @@ void CirSim::updateButton(PanelButton *b) {
         sidebar->updateButton(b);
 }
 
-void CirSim::playAudio(const std::vector<short> &samples, int sampleRate) {
+void CirSim::playAudio(const std::vector<short> &samples, int sampleRate, double volume) {
     if (!audioPlayer)
         audioPlayer = std::make_unique<AudioPlayer>();
+    audioPlayer->setVolume(volume);
     if (!audioPlayer->play(samples, sampleRate))
         alert(Locale::LS("Can't play audio"));
+}
+
+void CirSim::setAudioVolume(double volume) {
+    if (audioPlayer)
+        audioPlayer->setVolume(volume);
 }
 
 void CirSim::saveFile(const std::vector<unsigned char> &bytes, const std::string &suggestedName) {

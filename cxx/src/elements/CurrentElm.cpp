@@ -181,3 +181,9 @@ void CurrentElm::setEditValue(int n, EditInfo &ei) {
     if (n == 1 && ei.value >= 0)
         maxVoltage = ei.value;
 }
+
+void CurrentElm::dragPlace(int xa, int ya, bool vertical) {
+    CircuitElm::dragPlace(xa, ya, vertical);
+    if (getDragVertical(vertical))
+        swapDragEndpoints();
+}

@@ -356,3 +356,14 @@ void TransformerElm::flipXY(int xmy, int count) {
     width *= -1;
     CircuitElm::flipXY(xmy, count);
 }
+
+void TransformerElm::dragPlace(int xa, int ya, bool vertical) {
+    if (vertical) {
+        flags |= FLAG_VERTICAL;
+        width = -32;
+    } else {
+        flags &= ~FLAG_VERTICAL;
+        width = 32;
+    }
+    CircuitElm::dragPlace(xa, ya, vertical);
+}

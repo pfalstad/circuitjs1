@@ -41,9 +41,30 @@ public:
     std::vector<Point> in1p, in2p, textp;
     Polygon triangle;
     Font plusFont;
+
+    // The output is an ideal voltage source up to this current (A).  Past it, the output voltage
+    // sags by overloadResistance ohms.  Without that, an output driving a PN junction into another
+    // ideal source has no finite solution, and ends in a singular matrix (sharpie7#1014).
+    // Iterations that haven't converged yet can have big currents even if the real ones are small
+    // (250A in delta-pwm.txt).  A limit below that is harmless, but changes which random numbers
+    // are used, and so the exact waveforms that test expects
+    static constexpr double overloadCurrent = 1000;
+    static constexpr double overloadResistance = 1e-3;
+
     double lastvd = 0;
+    int lastOverload = 0;  // 1 or -1 (the sign of the current) if overloaded, else 0
     double savedVd = 0;
     bool justLoaded = false;
+
+    // In the linear region, a circuit with net positive feedback has an equilibrium that a real
+    // op-amp would move away from, but we have no dynamics to do that, so we'd stay there forever
+    // (sharpie7#1009).  So when we converge in the linear region, check for that, and go to one of
+    // the limits instead.  There's no need to check again until we leave the linear region, or the
+    // circuit is stamped again (when a switch changes, for example)
+    bool stabilityChecked = false;
+    int forceLimit = 0;    // 1 or -1 to go to that limit in the next iteration, else 0
+    int limitsTried = 0;   // in this time step
+    double lastVout = 0;   // at the end of the last time step
 
     OpAmpElm(int xx, int yy);
     OpAmpElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st);
@@ -60,6 +81,10 @@ public:
     int getPostCount() override { return 3; }
     Point getPost(int n) override;
     int getVoltageSourceCount() override { return 1; }
+    void startIteration() override;
+    // response is the change in output voltage per volt added to it, 1/(1-loop gain).  If it's
+    // negative, the loop gain is more than 1.  Returns true if we need to keep iterating
+    bool checkStability(double response);
     void stamp() override;
     void doStep() override;
     // there is no current path through the op-amp inputs, but there

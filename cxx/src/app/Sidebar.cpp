@@ -307,23 +307,63 @@ void Sidebar::updateSlider(Scrollbar *sb) {
     w->slider->setEnabled(sb->isEnabled());
 }
 
+// the widgets for one button, and its volume slider if it has one
+struct ButtonWidget {
+    QWidget *row;
+    QBoxLayout *layout;
+    QPushButton *button;
+    QSlider *volume = nullptr;
+};
+
 void Sidebar::addButton(PanelButton *b) {
-    QPushButton *w = new QPushButton(QString::fromStdString(b->label));
+    ButtonWidget *w = new ButtonWidget;
+    w->row = new QWidget();
+    w->layout = new QBoxLayout(QBoxLayout::LeftToRight, w->row);
+    w->layout->setContentsMargins(0, 0, 0, 0);
+    w->button = new QPushButton();
+    w->layout->addWidget(w->button, 1);
+    if (b->onVolume) {
+        w->volume = new QSlider(Qt::Horizontal);
+        w->volume->setRange(0, 100);
+        w->volume->setMinimumWidth(40);
+        w->volume->setToolTip(QString::fromStdString(Locale::LS("Volume")));
+        w->volume->setAccessibleName(w->volume->toolTip());
+        w->layout->addWidget(w->volume, 1);
+        connect(w->volume, &QSlider::valueChanged, this, [b](int val) {
+            b->volume = val / 100.;
+            b->onVolume(b->volume);
+        });
+    }
     // before the stretch at the end
-    layout->insertWidget(layout->count() - 1, w);
+    layout->insertWidget(layout->count() - 1, w->row);
     b->widget = w;
-    connect(w, &QPushButton::clicked, this, [b] {
+    connect(w->button, &QPushButton::clicked, this, [b] {
         if (b->onClick)
             b->onClick();
     });
+    updateButton(b);
 }
 
 void Sidebar::removeButton(PanelButton *b) {
-    delete static_cast<QPushButton *>(b->widget);
+    ButtonWidget *w = static_cast<ButtonWidget *>(b->widget);
+    if (w == nullptr)
+        return;
+    delete w->row;
+    delete w;
     b->widget = nullptr;
 }
 
 void Sidebar::updateButton(PanelButton *b) {
-    if (QPushButton *w = static_cast<QPushButton *>(b->widget))
-        w->setText(QString::fromStdString(b->label));
+    ButtonWidget *w = static_cast<ButtonWidget *>(b->widget);
+    if (w == nullptr)
+        return;
+    w->button->setText(QString::fromStdString(b->label));
+    if (w->volume == nullptr)
+        return;
+    QSignalBlocker block(w->volume);
+    w->volume->setValue((int) std::lround(b->volume * 100));
+    // the slider goes below the button if there isn't room beside it
+    int content = WIDTH - layout->contentsMargins().left() - layout->contentsMargins().right();
+    bool fits = w->button->sizeHint().width() + w->layout->spacing() + w->volume->minimumWidth() <= content;
+    w->layout->setDirection(fits ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
 }

@@ -27,8 +27,7 @@
 #include "core/XmlDoc.h"
 
 UndoItem::UndoItem(CirSim *sim, std::string d)
-    : dump(std::move(d)), key(makeKey(sim, dump)), scale(sim->transform[0]), transform4(sim->transform[4]),
-      transform5(sim->transform[5]) {}
+    : dump(std::move(d)), key(makeKey(sim, dump)) {}
 
 // Like the dump, but with only the state the user can edit, and without the scopes' auto
 // scale.  Unlike the dump used to check for unsaved changes, it has switch and slider
@@ -60,13 +59,17 @@ std::string UndoItem::makeKey(CirSim *sim, const std::string &dump) {
         std::to_string(sim->hintItem2) + "\n" + CircuitXMLSerializer::prettyPrint(&root);
 }
 
-void UndoManager::pushUndo() {
+void UndoManager::pushUndo(bool largeChange) {
     redoStack.clear();
     std::string s = sim->dumpCircuit();
     // (moving a sidebar slider isn't an undoable change)
-    if (!undoStack.empty() && CirSim::withoutSliders(s) == CirSim::withoutSliders(undoStack.back().dump))
+    if (!undoStack.empty() && CirSim::withoutSliders(s) == CirSim::withoutSliders(undoStack.back().dump)) {
+        // (it's the next change that counts)
+        undoStack.back().largeChange = largeChange;
         return;
+    }
     undoStack.emplace_back(sim, std::move(s));
+    undoStack.back().largeChange = largeChange;
     enableUndoRedo();
     sim->unsavedChanges = true;
 }
@@ -88,28 +91,29 @@ void UndoManager::undoOrRedo(std::vector<UndoItem> &from, std::vector<UndoItem> 
     while (!from.empty() && from.back().key == cur.key)
         from.pop_back();
     if (!from.empty()) {
-        to.push_back(std::move(cur));
         UndoItem ui = std::move(from.back());
         from.pop_back();
+        // it's the same change in the other direction
+        cur.largeChange = ui.largeChange;
+        to.push_back(std::move(cur));
         loadUndoItem(ui);
     }
     enableUndoRedo();
 }
 
+// (this leaves the zoom and pan alone, since changing them isn't an undoable change, unless
+// the whole circuit was replaced; then it centers the circuit, like loading it does)
 void UndoManager::loadUndoItem(const UndoItem &ui) {
     // undo restores local models' definitions but leaves global models alone (see
     // ModelRegistryBase::loadingUndoState())
     ModelRegistryBase::loadingUndoState() = true;
     try {
-        sim->readCircuit(ui.dump, CircuitLoader::RC_NO_CENTER | CircuitLoader::RC_KEEP_MODELS);
+        sim->readCircuit(ui.dump, CircuitLoader::RC_KEEP_MODELS | (ui.largeChange ? 0 : CircuitLoader::RC_NO_CENTER));
     } catch (...) {
         ModelRegistryBase::loadingUndoState() = false;
         throw;
     }
     ModelRegistryBase::loadingUndoState() = false;
-    sim->transform[0] = sim->transform[3] = ui.scale;
-    sim->transform[4] = ui.transform4;
-    sim->transform[5] = ui.transform5;
 }
 
 void UndoManager::enableUndoRedo() {

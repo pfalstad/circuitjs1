@@ -30,6 +30,7 @@ public:
 
     int getDumpType() override { return 216; }
     void setPoints() override;
+    bool getDragVertical(bool requestedVertical) override { return requestedVertical; }
     void draw(Graphics &g) override;
     double getScopeValue(int x) override;
     int getScopeUnits(int x) override;

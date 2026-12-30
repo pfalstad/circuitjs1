@@ -65,13 +65,11 @@ void ScopeFFT::draw(Graphics &g) {
     std::vector<double> real(n, 0.0);
     std::vector<double> imag(n, 0.0);
     ScopePlot &plot = scope->visiblePlots.empty() ? *scope->plots[0] : *scope->visiblePlots[0];
-    const std::vector<double> &maxV = plot.maxValues();
-    const std::vector<double> &minV = plot.minValues();
+    const std::vector<double> &mean = plot.meanValues();
     int ptr = plot.ptr;
     for (int i = 0; i < n; i++) {
         int ii = (ptr - i + n) & (n - 1);
-        // average max and min to prevent DC spike from masking rest of spectrum
-        real[i] = 0.5 * (maxV[ii] + minV[ii]);
+        real[i] = mean[ii];
         imag[i] = 0;
     }
     fft->fft(real, imag, true);

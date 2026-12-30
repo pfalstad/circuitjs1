@@ -28,5 +28,8 @@
 struct PanelButton {
     std::string label;
     std::function<void()> onClick;
+    // if set, there's a volume slider beside the button, from 0 to 1
+    std::function<void(double)> onVolume;
+    double volume = 1;
     void *widget = nullptr;  // the UI's widget for this button
 };

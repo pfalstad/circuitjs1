@@ -56,6 +56,9 @@ public:
     bool showI = false;
     bool showV = false;
     bool showScale = false;
+    // show the scale until this time (in ms), after the time scale is changed with the mouse wheel
+    double scaleHintEnd = 0;
+    void showScaleHint();
     bool showMax = true;
     bool showMin = false;
     bool showP2P = false;

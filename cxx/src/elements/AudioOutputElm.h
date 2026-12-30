@@ -36,6 +36,9 @@ public:
     int samplingRate = 0;
     int labelNum = 0;
     double duration = 0;
+    double volume = 1;  // slider position, 0 to 1
+    // whose recording was played last
+    static AudioOutputElm *playing;
     double sampleStep = 0;
     double dataStart = 0;
     static int lastSamplingRate;
@@ -76,6 +79,8 @@ public:
     void deleteElm() override;
     // build a WAV file from PCM int16 samples
     static std::vector<unsigned char> makeWav(const std::vector<short> &samples, int sampleRate);
-    static void playAudio(const std::vector<double> &samples, int sampleRate);
+    static void playAudio(const std::vector<double> &samples, int sampleRate, double volume);
+    // loudness is roughly logarithmic, so squaring makes the slider feel more even
+    double getGain() const { return volume * volume; }
     void play();
 };

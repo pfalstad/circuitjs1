@@ -319,7 +319,7 @@ bool TestManager::fireSwitchEvents(const std::vector<SwitchEvent> &events) {
         if (ce != nullptr && ce->isSwitchElm()) {
             static_cast<SwitchElm *>(ce)->toggle();
             // as the mouse and keyboard handlers do
-            if (!ce->isLogicInputElm())
+            if (static_cast<SwitchElm *>(ce)->toggleNeedsAnalyze())
                 analyze = true;
             fired = true;
         } else

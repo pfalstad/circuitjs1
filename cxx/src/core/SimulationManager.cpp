@@ -29,6 +29,7 @@
 #include "SimApp.h"
 #include "../elements/GroundElm.h"
 #include "../elements/LabeledNodeElm.h"
+#include "../elements/OpAmpElm.h"
 #include "../elements/RoutedWireElm.h"
 #include "../elements/SubcircuitElm.h"
 #include "../elements/WireElm.h"
@@ -1557,6 +1558,7 @@ void SimulationManager::runCircuit(bool didAnalyze) {
         for (subiter = 0; subiter != subiterCount; subiter++) {
             converged = true;
             subIterations = subiter;
+            stabilityChecks.clear();
             for (auto &mp : matrices) {
                 CircuitMatrix &m = *mp;
                 for (int i = 0; i != m.size; i++)
@@ -1618,7 +1620,7 @@ void SimulationManager::runCircuit(bool didAnalyze) {
                 console("done");
             if (!circuitNonLinear)
                 break;
-            if (converged && subiter > 0)
+            if (converged && subiter > 0 && !leaveUnstablePoint())
                 break;
         }
         if (subiter == subiterCount) {
@@ -1691,6 +1693,30 @@ void SimulationManager::runCircuit(bool didAnalyze) {
     lastIterTime = lit;
     if (delayWireProcessing)
         calcWireCurrents();
+}
+
+// we've converged; see if that was to an equilibrium that a real circuit would move away from.
+// If so, get one op-amp to leave it and return true, to keep iterating
+bool SimulationManager::leaveUnstablePoint() {
+    std::vector<CircuitMatrix *> factored;
+    for (OpAmpElm *ce : stabilityChecks) {
+        VoltageSource *vs = ce->voltSource;
+        CircuitMatrix *m = vs->matrix;
+        // the last iteration stamped the matrix but didn't factor it, since it had converged.
+        // (the next one starts again from origMatrix, so it's ok to overwrite it)
+        if (std::find(factored.begin(), factored.end(), m) == factored.end()) {
+            if (!lu_factor(m->matrix, m->size, m->permute, *m))
+                return false;
+            factored.push_back(m);
+        }
+        // how much does the output move if we add a small voltage to it?
+        std::vector<double> b(m->size, 0.0);
+        b[vs->row - 1] = 1;
+        lu_solve(m->matrix, m->size, m->permute, b, *m);
+        if (ce->checkStability(b[ce->nodes[2]->row - 1]))
+            return true;
+    }
+    return false;
 }
 
 // set node voltages given right side found by solving one matrix

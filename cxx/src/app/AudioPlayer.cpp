@@ -29,6 +29,7 @@ struct AudioPlayer::Impl {
     bool deviceOpen = false;
     std::vector<short> samples;
     std::atomic<size_t> pos{0};
+    std::atomic<float> volume{1};
 };
 
 // called on miniaudio's audio thread
@@ -39,7 +40,9 @@ static void dataCallback(ma_device *device, void *output, const void *, ma_uint3
     size_t n = 0;
     if (pos < impl->samples.size()) {
         n = std::min<size_t>(frameCount, impl->samples.size() - pos);
-        std::memcpy(out, impl->samples.data() + pos, n * sizeof(short));
+        float volume = impl->volume.load();
+        for (size_t i = 0; i != n; i++)
+            out[i] = (short) (impl->samples[pos + i] * volume);
         impl->pos.store(pos + n);
     }
     // silence after the end
@@ -50,6 +53,10 @@ AudioPlayer::AudioPlayer() : impl(std::make_unique<Impl>()) {}
 
 AudioPlayer::~AudioPlayer() {
     stop();
+}
+
+void AudioPlayer::setVolume(double volume) {
+    impl->volume = (float) volume;
 }
 
 void AudioPlayer::stop() {

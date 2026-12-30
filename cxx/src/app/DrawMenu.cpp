@@ -23,6 +23,7 @@
 #include <QKeySequence>
 #include <QMenu>
 #include <QMenuBar>
+#include <algorithm>
 
 #include "CirSim.h"
 #include "CommandPaletteRegistry.h"
@@ -81,6 +82,7 @@ static const MenuItemDef inputItems[] = {
     {"Add A/C Voltage Source (1-terminal)", "ACRailElm"},
     {"Add Square Wave Source (1-terminal)", "SquareRailElm"},
     {"Add Clock", "ClockElm"},
+    {"Add Logic Input", "LogicInputElm"},  // also in the gate menu
     {"Add A/C Sweep", "SweepElm"},
     {"Add Variable Voltage", "VarRailElm"},
     {"Add Antenna", "AntennaElm"},
@@ -95,6 +97,7 @@ static const MenuItemDef inputItems[] = {
 
 static const MenuItemDef outputItems[] = {
     {"Add Analog Output", "OutputElm"},
+    {"Add Logic Output", "LogicOutputElm"},  // also in the gate menu
     {"Add LED", "LEDElm"},
     {"Add Lamp", "LampElm"},
     {"Add Text", "TextElm"},
@@ -271,7 +274,15 @@ void CirSim::createDrawMenu() {
             // for the component search field (see CommandPaletteRegistry::buildStatic())
             elementCategories[items[i].cls] = LS(category);
             elementLabels[items[i].cls] = items[i].label;
-            mainMenuItems.push_back(getClassCheckItem(m, LS(items[i].label), items[i].cls));
+            // some elements are in more than one submenu.  Use the same action in both, since
+            // two actions with the same shortcut would be ambiguous
+            QString cls = items[i].cls;
+            auto it = std::find_if(mainMenuItems.begin(), mainMenuItems.end(),
+                                   [&](QAction *a) { return a->data().toString() == cls; });
+            if (it != mainMenuItems.end())
+                m->addAction(*it);
+            else
+                mainMenuItems.push_back(getClassCheckItem(m, LS(items[i].label), cls));
         }
     };
     auto addSub = [&](const char *title, const MenuItemDef *items, size_t n) {
@@ -454,7 +465,8 @@ void CirSim::updateToolbar() {
     setSplitterCursor(mouse.mouseWasOverSplitter);
     if (toolbar) {
         if (dragElm != nullptr)
-            toolbar->setModeLabel(QString::fromStdString(Locale::LS("Drag Mouse")));
+            toolbar->setModeLabel(QString::fromStdString(Locale::LS(
+                mouse.isToolbarDragPending() && dragElm->canRotateDrag() ? "Drag Mouse (Shift = Rotate)" : "Drag Mouse")));
         else
             toolbar->setModeLabel(QString::fromStdString(Locale::LS("Mode: ")) + classToLabelMap.value(mouseModeStr));
         toolbar->highlightButton(mouseModeStr);

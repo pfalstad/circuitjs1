@@ -73,20 +73,29 @@ public:
     // What the display shows: the frozen trigger snapshot if there is one, else live data.
     const std::vector<double> &minValues() const { return frozen ? frozenMin : liveMin; }
     const std::vector<double> &maxValues() const { return frozen ? frozenMax : liveMax; }
+    const std::vector<double> &meanValues() const { return frozen ? frozenMean : liveMean; }
     void freeze() {
         frozenMin = liveMin;
         frozenMax = liveMax;
+        frozenMean = liveMean;
         frozen = true;
     }
     void thaw() { frozen = false; }
 
 private:
+    // average value over each point's time steps, for the FFT.  The midpoint of min and max
+    // won't do: it lets frequencies above what the scope can show alias at full strength.
+    std::vector<double> liveMean;
+    double meanSum = 0;   // integral of the value over the current point so far
+    double meanTime = 0;  // time it covers
+    double lastSampleTime = 0;
     // Snapshot of liveMin/liveMax taken by ScopeTrigger once a triggered sweep has been fully
     // captured. The live buffer has to keep recording (the next trigger needs pre-trigger
     // history), so without this the displayed sweep gets overwritten as soon as the write pointer
     // laps it - long before a rare trigger event comes around again.
     std::vector<double> frozenMin;
     std::vector<double> frozenMax;
+    std::vector<double> frozenMean;
     bool frozen = false;  // false means show live data
 };
 
