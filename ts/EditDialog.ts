@@ -511,6 +511,12 @@ export class EditDialog extends Dialog {
         return EditDialog.parseUnits(s);
     }
 
+    // text after a number that can't be just a unit: it starts with punctuation ("1:10", "1,5k"), a
+    // prefix or a multiplication sign ("5x10^3"), is an unfinished exponent ("5e") or an unsupported
+    // prefix ("10T"), has another number in it ("5V1", "5V 1k"), or is peak-to-peak
+    private static readonly NOT_A_UNIT =
+        /^(?:[^a-z%\u0080-\uffff]|[fpnuµμmkgx×·−]|[et]$|[a-z]\d)|\s[\d.]|p-?p$/i;
+
     static parseUnits(s: string): number {
         s = s.trim();
         let rmsMult = 1;
@@ -541,7 +547,7 @@ export class EditDialog extends Dialog {
                 case 'G': case 'g': mult = 1e9;   break;
                 default:            mult = 1e6;   break;  // "M" or "meg"
             }
-        } else if (/^[\d.,+\-*\/fpnuµμmkg]|p-?p$/i.test(suffix) && !/^(?:kg|nm|farad)/i.test(suffix)) {
+        } else if (EditDialog.NOT_A_UNIT.test(suffix) && !/^(?:kg|nm|farad)/i.test(suffix)) {
             // anything else is a unit without a prefix ("60 Hz", "0.5 V/ns"), unless it looks like more
             // than that.  Don't use just the number then: it would be 1 for "1,5k" and 5 for "5Vpp"
             throw new Error("invalid value: " + JSON.stringify(s));
@@ -558,14 +564,20 @@ export class EditDialog extends Dialog {
             if (ei.textf !== null && ei.text === null) {
                 try {
                     ei.value = this.parseUnitsEi(ei);
-                } catch (ex) { /* ignored */ }
+                } catch (ex) {
+                    // (unless it's what we showed for the current value, e.g. NaN)
+                    if ((ei.textf as HTMLInputElement).value !== this.unitString(ei))
+                        ei.setError("Invalid value");
+                }
             }
-            if (ei.positive && ei.value <= 0)
-                ei.setError("must be > 0");
-            if (ei.nonNegative && ei.value < 0)
-                ei.setError("must be >= 0");
-            if (ei.integer && !Number.isInteger(ei.value))
-                ei.setError("must be an integer");
+            if (ei.error === null) {
+                if (ei.positive && ei.value <= 0)
+                    ei.setError("must be > 0");
+                if (ei.nonNegative && ei.value < 0)
+                    ei.setError("must be >= 0");
+                if (ei.integer && !Number.isInteger(ei.value))
+                    ei.setError("must be an integer");
+            }
             // choices, checkboxes and buttons are handled via itemStateChanged, not apply.
             // (Re-running their setEditValue here is redundant and can have side effects,
             // e.g. GateElm's checkboxes rebuild the dialog, which discarded later fields.)
