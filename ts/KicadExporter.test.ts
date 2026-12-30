@@ -292,6 +292,8 @@ describe("KiCad export", () => {
         // its parts can't be made here, but only its type matters
         const q = Object.assign(Object.create(NDarlingtonElm.prototype), { pnp: 1 });
         expect(describePart(q)).toMatchObject({ sym: "DARL_NPN", pins: ["1", "2", "3"], value: "TIP120" });
+        const p = Object.assign(Object.create(NDarlingtonElm.prototype), { pnp: -1 });
+        expect(describePart(p)).toMatchObject({ sym: "DARL_PNP", pins: ["1", "2", "3"] });
     });
 
     it("exports a counter as a 74HC161, or as a box when no part fits", () => {
@@ -478,6 +480,18 @@ describe("KiCad export", () => {
         // with its body on its source
         expect(prop(m, "Sim.Pins")).toBe("1=S 2=G 3=D 1=B");
         expect(prop(m, "Sim.Params")).toMatch(/^vto=\S+ kp=/);
+        // the same for the opposite polarity, but with the threshold negative, and the source at the other post
+        const qp = exportKicadSchematic(grounded(place(new TransistorElm(0, 0, true), 0, 0, 64, 0)), "test").text;
+        expect(prop(qp, "Sim.Device")).toBe("PNP");
+        expect(prop(qp, "Sim.Type")).toBe("GUMMELPOON");
+        expect(prop(qp, "Sim.Params")).toBe(prop(q, "Sim.Params"));
+        const mp = exportKicadSchematic(grounded(place(new MosfetElm(0, 0, true), 0, 0, 64, 0), 1), "test").text;
+        expect(prop(m, "Sim.Device")).toBe("NMOS");
+        expect(prop(mp, "Sim.Device")).toBe("PMOS");
+        expect(prop(mp, "Sim.Type")).toBe("MOS1");
+        // (KiCad's PMOS symbol has its drain at pin 1)
+        expect(prop(mp, "Sim.Pins")).toBe("1=D 2=G 3=S 3=B");
+        expect(prop(mp, "Sim.Params")).toBe(prop(m, "Sim.Params")!.replace("vto=", "vto=-"));
     });
 
     it("gives a capacitor its initial voltage, and a series resistance a model", () => {

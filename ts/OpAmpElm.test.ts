@@ -27,12 +27,20 @@ describe("OpAmpElm output", () => {
     });
 
     // this was a singular matrix (sharpie7#1014)
-    it("can drive a transistor whose collector is held at a low voltage", () => {
+    it("can drive an npn transistor whose collector is held at a low voltage", () => {
         const [v, i] = run(app, "t 300 200 350 200 0 1 0 0 1000 default\n" +
                                 "R 350 184 350 134 0 0 40 0.5 0 0 0.5\nr 350 216 350 266 0 0.01\ng 350 266 350 300 0 0\n");
         expect(i).toBeLessThan(-1000);
         expect(v).toBeGreaterThan(0.5);
         expect(v).toBeLessThan(5);
+    });
+
+    it("can drive a pnp transistor whose collector is held at a low voltage", () => {
+        const [v, i] = run(app, "t 300 200 350 200 1 -1 0 0 1000 default\n" +
+                                "R 350 184 350 134 0 0 40 -0.5 0 0 0.5\nr 350 216 350 266 0 0.01\ng 350 266 350 300 0 0\n", true);
+        expect(i).toBeGreaterThan(1000);
+        expect(v).toBeLessThan(-0.5);
+        expect(v).toBeGreaterThan(-5);
     });
 
     // these stopped with "max current exceeded"

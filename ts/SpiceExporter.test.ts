@@ -16,6 +16,7 @@ import { RelayContactElm } from "./RelayContactElm";
 import { LampElm } from "./LampElm";
 import { LabeledNodeElm } from "./LabeledNodeElm";
 import { NTransistorElm } from "./NTransistorElm";
+import { PTransistorElm } from "./PTransistorElm";
 import { SwitchElm } from "./SwitchElm";
 import { AnalogSwitchElm } from "./AnalogSwitchElm";
 import { AnalogSwitch2Elm } from "./AnalogSwitch2Elm";
@@ -72,7 +73,7 @@ describe("SPICE export", () => {
         for (const c of [
             CircuitElm, ResistorElm, GroundElm, WireElm, RailElm, ACRailElm,
             DiodeElm, DCVoltageElm, LogicOutputElm, ProbeElm, SCRElm, TriacElm, RelayCoilElm,
-            RelayContactElm, LampElm, LabeledNodeElm, NTransistorElm, SwitchElm, AnalogSwitchElm,
+            RelayContactElm, LampElm, LabeledNodeElm, NTransistorElm, PTransistorElm, SwitchElm, AnalogSwitchElm,
             AnalogSwitch2Elm, NandGateElm, AndGateElm, CapacitorElm, TimerElm, MonostableElm,
             SchmittElm, LogicInputElm, DFlipFlopElm, CounterElm, FullAdderElm, SevenSegDecoderElm,
             DACElm, ChipElm, BusLogicInputElm, BusSplitterElm, CustomLogicElm, SubcircuitElm,
@@ -154,6 +155,11 @@ describe("SPICE export", () => {
         expect(text).toMatch(new RegExp("^\\.model " + d[1][4] + " NPN \\(IS=.* BF=100 ", "m"));
         expect(d[1][2]).not.toBe(d[1][1]);
         expect(q.getPostCount()).toBe(3);
+        // the same model for PNP
+        const ptext = exportSpiceNetlist([place(new PTransistorElm(0, 0), 100, 0, 132, 0)]).text;
+        const params = (t: string, type: string) => t.match(new RegExp("^\\.model \\S+ " + type + " (.*)$", "m"))?.[1];
+        expect(params(ptext, "PNP")).toContain("BF=100 ");
+        expect(params(ptext, "PNP")).toBe(params(text, "NPN"));
     });
 
     it("treats a closed ideal switch as a wire and leaves out an open one", () => {
