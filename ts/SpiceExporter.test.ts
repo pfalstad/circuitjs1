@@ -157,7 +157,7 @@ describe("SPICE export", () => {
         expect(d[1][2]).not.toBe(d[1][1]);
         expect(q.getPostCount()).toBe(3);
         expect(d[2][0]).toBe("D2");
-        expect(text).toMatch(new RegExp("^\\.model " + d[2][3] + " D \\(IS=2.076e-0?7 .*RS=2.326", "m"));
+        expect(text).toMatch(new RegExp("^\\.model " + d[2][3] + " D \\(IS=(1e-0?6|0\\.000001) N=1\\b", "m"));
     });
 
     it("treats a closed ideal switch as a wire and leaves out an open one", () => {

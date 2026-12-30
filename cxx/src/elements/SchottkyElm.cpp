@@ -23,7 +23,7 @@
 #include "../core/Locale.h"
 #include "../core/StringTokenizer.h"
 
-std::string SchottkyElm::lastSchottkyModelName = "BAT85";
+std::string SchottkyElm::lastSchottkyModelName = "default-schottky";
 
 SchottkyElm::SchottkyElm(int xx, int yy) : DiodeElm(xx, yy) {
     modelName = lastSchottkyModelName;

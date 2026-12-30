@@ -65,6 +65,7 @@ cursorCross
 cursorPointer
 cursorSplitter
 default-led
+default-schottky
 default-zener
 height=500,width=500,status=yes,location=no
 image.png

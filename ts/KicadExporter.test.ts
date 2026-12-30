@@ -139,7 +139,7 @@ describe("KiCad export", () => {
         const text = exportKicadSchematic([place(new SchottkyElm(0, 0), 0, 0, 64, 0)], "test").text;
         expect(symbols(text)[0].slice(0, 4)).toEqual(["Device:D_Schottky", ...symbols(exportKicadSchematic([place(new DiodeElm(0, 0), 0, 0, 64, 0)], "test").text)[0].slice(1, 4)]);
         expect(text).toContain(KICAD_SYMBOLS.DS.def);
-        expect(text).toMatch(/"Value" "BAT85"/);
+        expect(text).toMatch(/"Value" "D_Schottky"/);
     });
 
     it("exports an AC rail as a source to ground", () => {

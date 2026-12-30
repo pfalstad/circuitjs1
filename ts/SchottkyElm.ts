@@ -25,7 +25,7 @@ import { StringTokenizer } from "./StringTokenizer";
 
 // a diode with a Schottky model, and its own symbol
 export class SchottkyElm extends DiodeElm {
-    static lastSchottkyModelName: string = "BAT85";
+    static lastSchottkyModelName: string = "default-schottky";
 
     constructor(xx: number, yy: number);
     constructor(xa: number, ya: number, xb: number, yb: number, f: number, st: StringTokenizer);

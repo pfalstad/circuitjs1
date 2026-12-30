@@ -7,7 +7,7 @@ test("a Schottky diode is placed from the menu, edited, and undone", async ({ si
     await page.waitForFunction(() => (window as any).__app.ui.mouseModeStr === "SchottkyElm");
     await sim.drag(96, 96, 192, 96);
     expect((await sim.elements()).map(e => e.type)).toEqual(["SchottkyElm"]);
-    expect(await sim.prop(0, "modelName")).toBe("BAT85");
+    expect(await sim.prop(0, "modelName")).toBe("default-schottky");
     await page.keyboard.press("Escape");
 
     await sim.dblclick(144, 96);
@@ -18,5 +18,5 @@ test("a Schottky diode is placed from the menu, edited, and undone", async ({ si
     expect(await sim.prop(0, "modelName")).toBe("1N5711");
 
     await sim.menu("Edit", "Undo");
-    expect(await sim.prop(0, "modelName")).toBe("BAT85");
+    expect(await sim.prop(0, "modelName")).toBe("default-schottky");
 });
