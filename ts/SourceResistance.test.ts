@@ -15,6 +15,7 @@ async function run(text: string) {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const app = await makeApp();
     CircuitElm.setDecimalDigits(3, false, false);
+    CircuitElm.setDecimalDigits(1, true, false);
     app.gridSize = 16;
     vi.useFakeTimers();
     loadCircuit(text, app);
@@ -37,6 +38,26 @@ describe("sources that aren't ideal", () => {
             expect(i).toBeCloseTo(12 / (load + .1), 3);
             expect(v).toBeCloseTo(12 - .1 * i, 3);
             expect(info.join()).toMatch(/Rint = 100 mΩ/);
+        }
+    });
+
+    it("show the resistance they get in a loop without any, but not that they have none", async () => {
+        const short = `<w x="0 0 96 0" f="0"/><w x="96 0 96 96" f="0"/><w x="96 96 0 96" f="0"/><g x="0 96 0 128" f="0"/>`;
+        for (const source of [`<v ${at} wf="0" maxv="5"/>`, `<R x="0 0 0 -32" f="0" wf="0" maxv="5"/><w ${at}/>`]) {
+            const { i, info } = await run(circuit(source + short));
+            expect(Math.abs(i)).toBeCloseTo(5000, 3);
+            expect(info.join()).toMatch(/Rint = 1 mΩ/);
+        }
+        const { info } = await run(loaded(`<v ${at} wf="0" maxv="5"/>`, 100));
+        expect(info.join()).not.toMatch(/Rint/);
+    });
+
+    it("one terminal sources have it in their label", async () => {
+        for (const [ir, label] of [["", "+5V"], [` ir="0.1"`, "+5V 100mΩ"]]) {
+            const { e } = await run(loaded(`<R x="0 0 0 -32" f="0" wf="0" maxv="5"${ir}/>`, 100));
+            const draw = vi.spyOn(e, "drawLabeledNode").mockImplementation(() => {});
+            e.drawRail({ setColor() {} });
+            expect(draw.mock.calls[0][1]).toBe(label);
         }
     });
 

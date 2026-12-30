@@ -392,7 +392,7 @@ void VoltageElm::draw(Graphics &g) {
             s = getShortVoltageText();
         else if (showF)
             s = getShortUnitText(frequency, "Hz");
-        if (showV && hasInternalResistance())
+        if (showV && internalResistance > 0)
             s += " " + getShortUnitText(internalResistance, Locale::ohmString);
         if (!s.empty()) {
             int hs = (waveform == WF_DC && (flags & FLAG_CIRCLE_SYMBOL) == 0) ? 16 : circleSize;
@@ -484,7 +484,7 @@ void VoltageElm::drawWaveform(Graphics &g, const Point &center) {
             s = getShortVoltageText();
         else if (showF)
             s = getShortUnitText(frequency, "Hz");
-        if (showV && hasInternalResistance())
+        if (showV && internalResistance > 0)
             s += " " + getShortUnitText(internalResistance, Locale::ohmString);
         if (!s.empty())
             drawValues(g, s, circleSize);
@@ -531,7 +531,7 @@ void VoltageElm::getInfo(std::vector<std::string> &arr) {
     }
     if (waveform == WF_DC && current != 0 && app->showResistanceInVoltageSources)
         arr[i++] = "(R = " + getUnitText(maxVoltage / current - internalResistance, Locale::ohmString) + ")";
-    if (hasInternalResistance())
+    if (internalResistance > 0)
         arr[i++] = "Rint = " + getUnitText(internalResistance, Locale::ohmString);
     arr[i++] = "P = " + getUnitText(getPower(), "W");
 }

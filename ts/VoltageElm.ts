@@ -71,9 +71,6 @@ export class VoltageElm extends CircuitElm {
     riseTime: number;
     internalResistance: number = 0;
     getInternalNodeCount(): number { return this.internalResistance > 0 ? 1 : 0; }
-    // whether someone set the internal resistance.  (Sources in a loop without any resistance get
-    // 1 milliohm to be able to simulate them, see validate())
-    hasInternalResistance(): boolean { return this.internalResistance > .001; }
 
     static readonly defaultPulseDuty = 1/(2*Math.PI);
 
@@ -409,7 +406,7 @@ export class VoltageElm extends CircuitElm {
 		s = this.getShortVoltageText();
 	    else if (showF)
 		s = VoltageElm.getShortUnitText(this.frequency, "Hz");
-	    if (showV && this.hasInternalResistance())
+	    if (showV && this.internalResistance > 0)
 		s += " " + VoltageElm.getShortUnitText(this.internalResistance, Locale.ohmString);
 	    if (s != null) {
 		const hs = (this.waveform == VoltageElm.WF_DC && (this.flags & VoltageElm.FLAG_CIRCLE_SYMBOL) == 0) ? 16 : this.circleSize;
@@ -510,7 +507,7 @@ export class VoltageElm extends CircuitElm {
 		s = this.getShortVoltageText();
 	    else if (showF)
 		s = VoltageElm.getShortUnitText(this.frequency, "Hz");
-	    if (showV && this.hasInternalResistance())
+	    if (showV && this.internalResistance > 0)
 		s += " " + VoltageElm.getShortUnitText(this.internalResistance, Locale.ohmString);
 	    if (s != null)
 		this.drawValues(g, s, this.circleSize);
@@ -589,7 +586,7 @@ export class VoltageElm extends CircuitElm {
 	}
 	if (this.waveform == VoltageElm.WF_DC && this.current != 0 && CircuitElm.app.showResistanceInVoltageSources)
 	    arr[i++] = "(R = " + VoltageElm.getUnitText(this.maxVoltage/this.current - this.internalResistance, Locale.ohmString) + ")";
-	if (this.hasInternalResistance())
+	if (this.internalResistance > 0)
 	    arr[i++] = "Rint = " + VoltageElm.getUnitText(this.internalResistance, Locale.ohmString);
 	arr[i++] = "P = " + VoltageElm.getUnitText(this.getPower(), "W");
     }
