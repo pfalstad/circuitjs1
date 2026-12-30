@@ -312,6 +312,7 @@ export class MouseManager {
 	this.toolbarDragActive = false;
 	this.tempMouseMode = this.mouseMode;
 	this.dragging = false;
+	this.sim.updateToolbar();
     }
 
     toolbarDragMove(clientX: number, clientY: number, vertical: boolean): void {
@@ -346,6 +347,7 @@ export class MouseManager {
 	    }
 	    this.tempMouseMode = MouseManager.MODE_ADD_ELM;
 	    this.dragging = true;
+	    this.sim.updateToolbar();
 	}
 	// (re)place the element at the anchor point; gives it a fixed default length/
 	// orientation since there's no drag-to-size gesture on the circuit area here

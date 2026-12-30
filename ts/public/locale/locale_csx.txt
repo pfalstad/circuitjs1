@@ -1430,6 +1430,7 @@
 "Done"="Hotovo"
 "Download last played audio"="Stáhnout poslední přehrávaný zvuk"
 "Drag Mouse"="Táhnout myší"
+"Drag Mouse (Shift = Rotate)"="Táhnout myší (Shift = Otočit)"
 "Draw Circle"="Nakreslit kruh"
 "Dropbox links must start https://www.dropbox.com/"="Odkazy Dropbox musí začínat https://www.dropbox.com/"
 "Dump Matrix"="Vypsat matici"

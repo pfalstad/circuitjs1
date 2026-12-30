@@ -112,6 +112,13 @@ export class LogicInputElm extends SwitchElm {
 
     getPostCount(): number { return 1; }
 
+    // the label, not the post, should track the mouse during toolbar drag-and-drop, so the
+    // post is on the right (or the bottom)
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        super.dragPlace(xa, ya, vertical);
+        this.swapDragEndpoints();
+    }
+
     setPoints(): void {
         super.setPoints();
         this.lead1 = this.interpPoint(this.point1, this.point2, 1 - 12/this.dn);

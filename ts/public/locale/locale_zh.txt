@@ -1541,6 +1541,7 @@
 "Done"="完成"
 "Download last played audio"="下载上次播放的音频"
 "Drag Mouse"="拖动鼠标"
+"Drag Mouse (Shift = Rotate)"="拖动鼠标 (Shift = 旋转)"
 "Draw Circle"="画圆"
 "Dropbox links must start https://www.dropbox.com/"="Dropbox链接必须以https://www.dropbox.com/开头"
 "Dump Matrix"="转储矩阵"

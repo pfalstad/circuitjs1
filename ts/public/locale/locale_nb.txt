@@ -1445,6 +1445,7 @@
 "Done"="Ferdig"
 "Download last played audio"="Last ned sist avspilte lyd"
 "Drag Mouse"="Dra med mus"
+"Drag Mouse (Shift = Rotate)"="Dra med mus (Shift = Roter)"
 "Draw Circle"="Tegn sirkel"
 "Dropbox links must start https://www.dropbox.com/"="Dropbox-lenker må starte med https://www.dropbox.com/"
 "Dump Matrix"="Dump matrise"

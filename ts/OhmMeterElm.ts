@@ -33,6 +33,8 @@ export class OhmMeterElm extends CurrentElm {
 
     showPropertiesOnCreate(): boolean { return false; }
     getDumpType(): number { return 216; }
+    // unlike a current source, this can be placed either way via toolbar drag-and-drop
+    getDragVertical(requestedVertical: boolean): boolean { return requestedVertical; }
 
     setPoints(): void {
         super.setPoints();

@@ -407,6 +407,18 @@ export class TransformerElm extends CircuitElm {
 
     getShortcut(): number { return 'T'.charCodeAt(0); }
 
+    // toolbar drag-and-drop
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        if (vertical) {
+            this.flags |= TransformerElm.FLAG_VERTICAL;
+            this.width = -32;
+        } else {
+            this.flags &= ~TransformerElm.FLAG_VERTICAL;
+            this.width = 32;
+        }
+        super.dragPlace(xa, ya, vertical);
+    }
+
     drag(xx: number, yy: number): void {
         xx = this.snapGrid(xx);
         yy = this.snapGrid(yy);

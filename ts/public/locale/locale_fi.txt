@@ -1492,6 +1492,7 @@
 "Display Mode"="Näyttötila"
 "Dock Scope"="Telakoi oskilloskooppi"
 "Drag Mouse"="Vedä hiirtä"
+"Drag Mouse (Shift = Rotate)"="Vedä hiirtä (Shift = Kierrä)"
 "Drag the pins to the desired position"="Vedä pinnit haluttuun paikkaan"
 "Dropbox links must start https://www.dropbox.com/"="Dropbox-linkkien tulee alkaa https://www.dropbox.com/"
 "Dump Matrix"="Tulosta matriisi"

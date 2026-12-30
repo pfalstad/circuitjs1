@@ -1663,6 +1663,7 @@
 "Display Mode"="表示モード"
 "Done"="完了"
 "Drag Mouse"="マウスでドラッグ"
+"Drag Mouse (Shift = Rotate)"="マウスでドラッグ (Shift = 回転)"
 "Edge"="エッジ"
 "Edge Triggered"="エッジトリガ"
 "Editing: "="編集中："

@@ -1681,6 +1681,7 @@
 "Decimal"="Decimal"
 "Display Mode"="Modo de visualización"
 "Drag Mouse"="Arrastrar mouse"
+"Drag Mouse (Shift = Rotate)"="Arrastrar mouse (Shift = Rotar)"
 "Edge"="Borde"
 "Editing: "="Editando: "
 "Export CSV..."="Exportar CSV..."

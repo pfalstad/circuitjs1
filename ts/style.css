@@ -1354,6 +1354,8 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
     flex-wrap: nowrap;
     overflow: hidden;
     box-sizing: border-box;
+    -webkit-user-select: none;  /* Safari */
+    user-select: none;          /* dragging off a button would select the mode label */
 }
 
 .toolbarButton {

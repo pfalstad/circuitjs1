@@ -83,6 +83,14 @@ export class CurrentElm extends CircuitElm {
     getDumpType(): number { return 'i'.charCodeAt(0); }
     isCurrentElm(): boolean { return true; }
 
+    // like voltage sources, these are placed vertically via toolbar drag-and-drop, pointing up
+    getDragVertical(requestedVertical: boolean): boolean { return true; }
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        super.dragPlace(xa, ya, vertical);
+        if (this.getDragVertical(vertical))
+            this.swapDragEndpoints();
+    }
+
     setPoints(): void {
         super.setPoints();
         this.calcLeads(26);

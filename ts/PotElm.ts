@@ -189,6 +189,17 @@ export class PotElm extends CircuitElm {
         super.delete();
     }
 
+    // put the wiper below the pot (or to the right, if vertical), with some room for its lead
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        super.dragPlace(xa, ya, vertical);
+        const wiperLength = 32;
+        if (vertical)
+            this.x2 += wiperLength;
+        else
+            this.y2 += wiperLength;
+        this.setPoints();
+    }
+
     setPoints(): void {
         super.setPoints();
         const app = CircuitElm.app;

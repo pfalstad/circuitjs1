@@ -337,6 +337,8 @@ export abstract class ChipElm extends CircuitElm {
 
     drawLabel(g: Graphics, x: number, y: number): void {}
 
+    canRotateDrag(): boolean { return false; }
+
     drag(xx: number, yy: number): void {
         yy = this.snapGrid(yy);
         if (xx < this.x) {

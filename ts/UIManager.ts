@@ -1536,7 +1536,9 @@ export class UIManager {
 
     updateToolbar(): void {
         if (this.mouse.dragElm != null)
-            this.toolbar.setModeLabel(Locale.LS("Drag Mouse"));
+            // (shift only rotates an element being dragged off the toolbar)
+            this.toolbar.setModeLabel(this.mouse.isToolbarDragPending() && this.mouse.dragElm.canRotateDrag() ?
+                Locale.LS("Drag Mouse (Shift = Rotate)") : Locale.LS("Drag Mouse"));
         else
             this.toolbar.setModeLabel(Locale.LS("Mode: ") + (this.app as any).classToLabelMap?.get(this.mouseModeStr));
         this.toolbar.highlightButton(this.mouseModeStr);
@@ -1730,9 +1732,9 @@ export class UIManager {
 
                 const now = Date.now();
                 // Second Shift tap within 400 ms of the first, with nothing else pressed in
-                // between, opens the palette.
+                // between, opens the palette (but not while dragging, when Shift does other things).
                 if (this.lastShiftKeyUpMs > 0 && now - this.lastShiftKeyUpMs < 400 &&
-                        !this.keyPressedSinceShiftUp && !this.dialogIsShowing()) {
+                        !this.keyPressedSinceShiftUp && !this.isDragging() && !this.dialogIsShowing()) {
                     this.app.commands.menuPerformed("key", "commandpalette");
                     e.preventDefault();
                     this.lastShiftKeyUpMs = 0;
@@ -1886,6 +1888,10 @@ export class UIManager {
         }
     }
 
+    private isDragging(): boolean {
+        return this.mouse.dragging || this.mouse.isToolbarDragPending();
+    }
+
     private onKeyUp(e: KeyboardEvent): void {
         const code = e.keyCode;
 
@@ -1897,8 +1903,8 @@ export class UIManager {
             this.app.repaint();
             this.mouse.toolbarDragOrientationChanged(false);
 
-            // (if Shift was used with something else, this wasn't a tap)
-            this.lastShiftKeyUpMs = this.shiftUsedWithOther ? 0 : Date.now();
+            // (if Shift was used with something else, or while dragging, this wasn't a tap)
+            this.lastShiftKeyUpMs = this.shiftUsedWithOther || this.isDragging() ? 0 : Date.now();
             this.keyPressedSinceShiftUp = false;
         }
 

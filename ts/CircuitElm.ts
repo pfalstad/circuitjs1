@@ -596,6 +596,11 @@ export abstract class CircuitElm implements Editable {
         return requestedVertical;
     }
 
+    // does holding shift rotate this element during toolbar drag-and-drop?
+    canRotateDrag(): boolean {
+        return !this.getDragVertical(false);
+    }
+
     // Positions this element for toolbar drag-and-drop placement: (xa,ya) is the
     // anchor point that tracks the mouse, in circuit coordinates, already snapped to
     // the grid.  Called repeatedly as the mouse moves and whenever the requested

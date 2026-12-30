@@ -66,6 +66,14 @@ export class BoxElm extends ShapeElm {
         return Math.abs(this.x2 - this.x) < 32 || Math.abs(this.y2 - this.y) < 32;
     }
 
+    // toolbar drag-and-drop: the default is a line, which would be too small for a box
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        super.dragPlace(xa, ya, vertical);
+        this.x2 = xa + (vertical ? 64 : 96);
+        this.y2 = ya + (vertical ? 96 : 64);
+        this.setPoints();
+    }
+
     // Shift: square, using the longer side
     constrain(): void {
         const dx = this.x2 - this.x, dy = this.y2 - this.y;

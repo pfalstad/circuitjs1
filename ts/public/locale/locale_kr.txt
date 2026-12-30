@@ -1525,6 +1525,7 @@
 "Display Mode"="표시 모드"
 "Done"="완료"
 "Drag Mouse"="마우스 드래그"
+"Drag Mouse (Shift = Rotate)"="마우스 드래그 (Shift = 회전)"
 "Edge"="엣지"
 "Edge Triggered"="엣지 트리거"
 "Editing disabled. Re-enable from the Options menu."="편집 비활성화됨. 옵션 메뉴에서 다시 활성화하세요."

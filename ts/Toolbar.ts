@@ -538,8 +538,8 @@ export class Toolbar {
         iconFill('M7 10.5V19.5L14 15Z') + iconFill('M17 2L16.4 4.6L14.4 2.6Z') + iconFill('M21.5 4L20.9 6.6L18.9 4.6Z'));
     readonly zenerIcon = lineIcon(iconPath('M1 12H8M16 12H23M13.8 6L16 7.5V16.5L18.2 18') + iconFill('M8 7.5V16.5L16 12Z'));
     readonly currentIcon = lineIcon(iconCircle(12, 12, 6.5) + iconPath('M12 1V5.5M12 18.5V23M12 16V12') + iconFill('M12 7.5L9.8 12H14.2Z'));
-    readonly acRailIcon = lineIcon(iconCircle(12, 8, 6.5) + iconPath('M12 14.5V22') + iconPath('M8 8C9.3 3.8 10.7 3.8 12 8S14.7 12.2 16 8'));
-    readonly squareRailIcon = lineIcon(iconCircle(12, 8, 6.5) + iconPath('M12 14.5V22') + iconPath('M8 10.5V5.5H12V10.5H16V5.5'));
+    readonly acRailIcon = lineIcon(iconCircle(8, 12, 6.5) + iconPath('M14.5 12H23') + iconPath('M4 12C5.3 7.8 6.7 7.8 8 12S10.7 16.2 12 12'));
+    readonly squareRailIcon = lineIcon(iconCircle(8, 12, 6.5) + iconPath('M14.5 12H23') + iconPath('M4 14.5V9.5H8V14.5H12V9.5'));
     readonly clockIcon = lineIcon(iconText('CLK', 12, 11, 10));
     readonly pushSwitchIcon = lineIcon(iconPath('M1 16H5M19 16H23M5 11H19M12 11V5M9 5H15') + iconCircle(6.5, 16, 1.5) + iconCircle(17.5, 16, 1.5));
     readonly njfetIcon = lineIcon(iconPath('M2 12H8M12 5V19M12 8H18V2M12 16H18V22') + iconFill('M12 12L7.5 9.5V14.5Z'));
@@ -566,11 +566,11 @@ export class Toolbar {
     readonly adderIcon = lineIcon(iconPath('M3 4H21V20H3ZM1 8H3M1 16H3M21 12H23M12 8V16M8 12H16'));
     readonly relayIcon = lineIcon(iconPath('M1 19H5C5 14.5 9.7 14.5 9.7 19C9.7 14.5 14.3 14.5 14.3 19C14.3 14.5 19 14.5 19 19H23M1 7H6L17 2.5M18 7H23') +
         "<path stroke-dasharray='1.5 2' d='M12 5.5V14'/>");
-    readonly relayCoilIcon = lineIcon(iconPath('M12 1V7M12 17V23M4 7H20V17H4Z'));
-    readonly relayContactIcon = lineIcon(iconPath('M12 1V7M12 23V17L6.5 7.5'));
-    readonly scrIcon = lineIcon(iconPath('M1 10H8M16 10H23M16 5V15M16 10L20 15V21') + iconFill('M8 5V15L16 10Z'));
-    readonly triacIcon = lineIcon(iconPath('M12 1V8M12 16V23M3 8H21M3 16H21M12 16L17 20H22') + iconFill('M3.5 8H11.5L7.5 16Z') + iconFill('M12.5 16H20.5L16.5 8Z'));
-    readonly diacIcon = lineIcon(iconPath('M12 1V8M12 16V23M3 8H21M3 16H21') + iconFill('M3.5 8H11.5L7.5 16Z') + iconFill('M12.5 16H20.5L16.5 8Z'));
+    readonly relayCoilIcon = lineIcon(iconPath('M1 12H7M17 12H23M7 4H17V20H7Z'));
+    readonly relayContactIcon = lineIcon(iconPath('M1 14H7L16.5 8.5M17 14H23'));
+    readonly scrIcon = lineIcon(iconPath('M1 14H8M16 14H23M16 9V19M16 14L20 9V3') + iconFill('M8 9V19L16 14Z'));
+    readonly triacIcon = lineIcon(iconPath('M1 12H8M16 12H23M8 3V21M16 3V21M16 12L20 7V2') + iconFill('M8 3.5V11.5L16 7.5Z') + iconFill('M16 12.5V20.5L8 16.5Z'));
+    readonly diacIcon = lineIcon(iconPath('M1 12H8M16 12H23M8 3V21M16 3V21') + iconFill('M8 3.5V11.5L16 7.5Z') + iconFill('M16 12.5V20.5L8 16.5Z'));
     readonly lampIcon = lineIcon(iconCircle(12, 9, 7) + iconPath('M5 22V17L9.5 9H14.5L19 17V22'));
     readonly sevenSegIcon = lineIcon(iconPath('M4 2H20V22H4Z') + "<g stroke-width='2'>" + iconPath('M9 6H15V18H9ZM9 12H15') + "</g>");
     readonly boxIcon = lineIcon("<rect x='3' y='5' width='18' height='14' stroke-dasharray='3 2.5'/>");

@@ -1642,6 +1642,7 @@
 "Display Mode"="Modo de exibição"
 "Done"="Concluído"
 "Drag Mouse"="Arraste o mouse"
+"Drag Mouse (Shift = Rotate)"="Arraste o mouse (Shift = Rotacionar)"
 "Edge"="Borda"
 "Edge Triggered"="Disparado na borda"
 "Editing: "="Editando: "

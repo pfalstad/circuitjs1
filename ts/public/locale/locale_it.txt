@@ -1438,6 +1438,7 @@
 "Done"="Fatto"
 "Download last played audio"="Scarica ultimo audio riprodotto"
 "Drag Mouse"="Trascina mouse"
+"Drag Mouse (Shift = Rotate)"="Trascina mouse (Shift = Ruota)"
 "Draw Circle"="Disegna cerchio"
 "Dropbox links must start https://www.dropbox.com/"="I link Dropbox devono iniziare con https://www.dropbox.com/"
 "Dump Matrix"="Dump matrice"

@@ -1183,6 +1183,7 @@
 "Done"="Fertig"
 "Download last played audio"="Letztes abgespieltes Audio herunterladen"
 "Drag Mouse"="Maus ziehen"
+"Drag Mouse (Shift = Rotate)"="Maus ziehen (Shift = Drehen)"
 "Drag the pins to the desired position"="Pins in gewünschte Position ziehen"
 "Draw Circle"="Kreis zeichnen"
 "Dropbox links must start https://www.dropbox.com/"="Dropbox-Links müssen mit https://www.dropbox.com/ beginnen"

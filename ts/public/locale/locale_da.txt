@@ -1035,6 +1035,7 @@
 "Done"="Færdig"
 "Download last played audio"="Hent sidst afspillede audio"
 "Drag Mouse"="Træk mus"
+"Drag Mouse (Shift = Rotate)"="Træk mus (Shift = Rotér)"
 "Drag the pins to the desired position"="Træk pinnene til ønsket position"
 "Draw Circle"="Tegn cirkel"
 "Dropbox links must start https://www.dropbox.com/"="Dropbox links skal starte med https://www.dropbox.com/"

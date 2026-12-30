@@ -576,6 +576,7 @@
 "Drag All"
 "Drag Column"
 "Drag Mouse"
+"Drag Mouse (Shift = Rotate)"
 "Drag Post"
 "Drag Row"
 "Drag Selected"
