@@ -178,3 +178,44 @@ describe("CircuitMatrix.toSparse", () => {
         expect(m.toSparse()).not.toBe(a);
     });
 });
+
+describe("SparseLU, when only some of the values change", () => {
+    // it skips the columns that can't be different, so it has to find all those that can
+    it("gives exactly the same answer as calculating every column", () => {
+        let seed = 5;
+        const rand = () => (seed = seed * 48271 % 2147483647) / 2147483647;
+        const n = 25;
+        const a = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) =>
+            i === j ? 10 + rand() : rand() < .12 ? rand() - .5 : 0));
+        const at: [number, number][] = [];
+        const A = new DMatrixSparseCSC(n, n, n * n);
+        for (let j = 0; j < n; j++) {
+            A.col_idx[j] = at.length;
+            for (let i = 0; i < n; i++)
+                if (a[i][j] !== 0) {
+                    A.nz_rows[at.length] = i;
+                    A.nz_values[at.length] = a[i][j];
+                    at.push([i, j]);
+                }
+        }
+        A.nz_length = A.col_idx[n] = at.length;
+        const b = Array.from({ length: n }, rand);
+        const some = new SparseLU(), all = new SparseLU();
+        const solve = (lu: SparseLU) => { const x = new Array(n).fill(0); lu.solve(b, x); return x; };
+        expect(some.setA(A) && all.setA(A)).toBe(true);
+        for (let k = 0; k < 200; k++) {
+            // change up to 3 entries (sometimes none)
+            for (let c = Math.floor(rand() * 4); c > 0; c--)
+                A.nz_values[Math.floor(rand() * at.length)] *= .9 + rand() * .2;
+            expect(some.setA(A)).toBe(true);
+            // make this one think everything has changed
+            (all as any).lastValues.fill(NaN);
+            expect(all.setA(A)).toBe(true);
+            const x = solve(some);
+            expect(x).toEqual(solve(all));
+            const residual = [...b];
+            at.forEach(([i, j], p) => { residual[i] -= A.nz_values[p] * x[j]; });
+            expect(Math.max(...residual.map(Math.abs))).toBeLessThan(1e-12);
+        }
+    });
+});

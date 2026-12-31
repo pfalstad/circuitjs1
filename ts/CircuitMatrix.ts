@@ -27,6 +27,9 @@ import { minimumDegreeOrder } from "./matrix/ColumnOrdering";
 export class FrozenMatrixError extends Error {}
 
 export class CircuitMatrix {
+    private static readonly NOT_IN_STEP = 1;
+    private static readonly IN_STEP = 2;
+
     matrix: number[][] = [];
     rightSide: number[] = [];
     origRightSide: number[] = [];
@@ -54,13 +57,21 @@ export class CircuitMatrix {
     // instead of all size*size entries
     stamped: number[] = [];
     stampedSorted: boolean = true;
+    // for each entry: 0 if not stamped, NOT_IN_STEP, or IN_STEP if stamped since saveOriginal()
     private stampedFlags: Uint8Array = new Uint8Array(0);
+    private stampFlag: number = CircuitMatrix.NOT_IN_STEP;
 
     // for the sparse solver: the row of each entry in stamped (when sorted), where each column starts
     // in it, and the matrix we convert it to.  Kept until more entries are stamped
     private entryRows: Int32Array | null = null;
     private columnStarts: Int32Array = new Int32Array(0);
     private sparse: DMatrixSparseCSC | null = null;
+
+    // for the sparse solver: the entries stamped by doStep(), as indexes in stamped (when sorted).  The
+    // rest always have the same values as in origMatrix, and in sparse once we've converted them, so
+    // we don't need to copy them each time.  Kept until doStep() stamps an entry it hasn't before
+    private stepEntries: Int32Array | null = null;
+    private stepCols: Int32Array = new Int32Array(0);
 
     // order for the sparse solver to eliminate columns in, and how many entries were stamped
     // when we found it
@@ -74,8 +85,31 @@ export class CircuitMatrix {
         this.stampedFlags = new Uint8Array(sz * sz);
         this.stamped = [];
         this.stampedSorted = true;
-        this.entryRows = null;
+        this.entryRows = this.stepEntries = null;
+        this.stampFlag = CircuitMatrix.NOT_IN_STEP;
         this.useSparse = this.solverChosen = this.frozen = false;
+    }
+
+    // save the matrix and right side as stamped by stamp(), to restore for each iteration
+    saveOriginal(): void {
+        const n = this.size;
+        for (let i = 0; i !== n; i++) {
+            this.origRightSide[i] = this.rightSide[i];
+            for (let j = 0; j !== n; j++)
+                this.origMatrix[i][j] = this.matrix[i][j];
+        }
+        this.stampFlag = CircuitMatrix.IN_STEP;
+    }
+
+    // list the entries stamped by doStep()
+    private indexStepEntries(): void {
+        const st = this.stamped, n = this.size;
+        const list: number[] = [];
+        for (let k = 0; k !== st.length; k++)
+            if (this.stampedFlags[st[k]] === CircuitMatrix.IN_STEP)
+                list.push(k);
+        this.stepEntries = Int32Array.from(list);
+        this.stepCols = Int32Array.from(list, k => Math.trunc(st[k] / n));
     }
 
     private indexEntries(): void {
@@ -107,9 +141,19 @@ export class CircuitMatrix {
             this.indexEntries();
         const rows = this.entryRows!, starts = this.columnStarts, a = this.matrix, dst = this.sparse!;
         const values = dst.nz_values;
+        const step = this.stepEntries, stepCols = this.stepCols;
+        if (step !== null) {
+            for (let i = 0; i !== step.length; i++) {
+                const k = step[i];
+                values[k] = a[rows[k]][stepCols[i]];
+            }
+            return dst;
+        }
         for (let col = 0; col !== this.size; col++)
             for (let k = starts[col]; k !== starts[col + 1]; k++)
                 values[k] = a[rows[k]][col];
+        if (this.stampFlag === CircuitMatrix.IN_STEP)
+            this.indexStepEntries();
         return dst;
     }
 
@@ -123,11 +167,12 @@ export class CircuitMatrix {
             return;
         }
         // the sparse lu_factor leaves matrix alone, so only stamped entries can differ
-        const rows = this.entryRows, starts = this.columnStarts;
-        if (rows !== null) {
-            for (let col = 0; col !== n; col++)
-                for (let k = starts[col]; k !== starts[col + 1]; k++)
-                    a[rows[k]][col] = orig[rows[k]][col];
+        const rows = this.entryRows, step = this.stepEntries, stepCols = this.stepCols;
+        if (rows !== null && step !== null) {
+            for (let i = 0; i !== step.length; i++) {
+                const row = rows[step[i]], col = stepCols[i];
+                a[row][col] = orig[row][col];
+            }
             return;
         }
         for (const e of this.stamped) {
@@ -153,11 +198,15 @@ export class CircuitMatrix {
             throw new FrozenMatrixError();
         this.matrix[row][col] += x;
         const k = col * this.size + row;
-        if (!this.stampedFlags[k]) {
-            this.stampedFlags[k] = 1;
-            this.stamped.push(k);
-            this.stampedSorted = false;
-            this.entryRows = null;
+        const flag = this.stampedFlags[k];
+        if (flag < this.stampFlag) {
+            this.stampedFlags[k] = this.stampFlag;
+            this.stepEntries = null;
+            if (flag === 0) {
+                this.stamped.push(k);
+                this.stampedSorted = false;
+                this.entryRows = null;
+            }
         }
     }
 }

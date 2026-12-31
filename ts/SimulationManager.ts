@@ -1374,16 +1374,8 @@ export class SimulationManager {
 	}
 
 	// save original matrices for restoring during nonlinear iterations
-	for (let mi = 0; mi !== this.matrices.length; mi++) {
-	    const m = this.matrices[mi];
-	    const sz = m.size;
-	    for (i = 0; i !== sz; i++)
-		m.origRightSide[i] = m.rightSide[i];
-	    for (i = 0; i !== sz; i++)
-		for (let j2 = 0; j2 !== sz; j2++)
-		    m.origMatrix[i][j2] = m.matrix[i][j2];
-	    //SimulationManager.console("matrix " + mi + " size: " + sz);
-	}
+	for (let mi = 0; mi !== this.matrices.length; mi++)
+	    this.matrices[mi].saveOriginal();
 	// if a matrix is linear, we can do the lu_factor here instead of
 	// needing to do it every frame
 	for (let mi = 0; mi !== this.matrices.length; mi++) {
@@ -1819,7 +1811,7 @@ export class SimulationManager {
 		this.stampCircuit();
 		continue;
 	    }
-	    if (subiter > 5 || this.timeStep < this.maxTimeStep)
+	    if (this.timeStep < this.maxTimeStep)
 		SimulationManager.console("converged after " + subiter + " iterations, timeStep = " + this.timeStep);
 	    if (subiter < 3)
 		goodIterations++;
