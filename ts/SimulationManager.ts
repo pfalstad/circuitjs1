@@ -29,6 +29,7 @@ import { Locale } from "./Locale";
 import { SparseLU } from "./matrix/SparseLU";
 import { HookRegistry } from "./HookRegistry";
 import { parseIntStrict } from "./NumberParse";
+import type { CircuitElm } from "./CircuitElm";
 
 // declared before SimulationManager so they can be referenced in static members
 export class WireSegment {
@@ -181,7 +182,10 @@ export class SimulationManager {
 
     // mapping from elements to connected routed wires
     routedWireMap: Map<any, RoutedWireConnection[]> = new Map();
-    elmArr: any[] = [];  // CircuitElm[]
+    // elements that do something at each point in a time step.  Many, like wires and resistors, don't
+    startIterationElms: CircuitElm[] = [];
+    doStepElms: CircuitElm[] = [];
+    stepFinishedElms: CircuitElm[] = [];
     t: number = 0;
 
     // Solver type: 0=Auto, 1=Dense, 2=Sparse
@@ -1389,23 +1393,11 @@ export class SimulationManager {
 	    }
 	}
 
-	// copy elmList to an array to avoid a bunch of calls to canCast() when doing simulation
-	this.elmArr = new Array(this.elmList.length);
-	let scopeElmCount = 0;
-	for (i = 0; i !== this.elmList.length; i++) {
-	    this.elmArr[i] = this.elmList[i];
-	    if (this.elmArr[i].isScopeElm())
-		scopeElmCount++;
-	}
-
-	// copy ScopeElms to an array to avoid a second pass over entire list of elms during simulation
-	const scopeElmArr: any[] = new Array(scopeElmCount);
-	let j2 = 0;
-	for (i = 0; i !== this.elmList.length; i++) {
-	    if (this.elmArr[i].isScopeElm())
-		scopeElmArr[j2++] = this.elmArr[i];
-	}
-	this.app.scopeElmArr = scopeElmArr;
+	// make lists of the elements we need to call while running, so we can skip the rest
+	this.startIterationElms = this.elmList.filter(ce => ce.hasStartIteration());
+	this.doStepElms = this.elmList.filter(ce => ce.hasDoStep());
+	this.stepFinishedElms = this.elmList.filter(ce => ce.hasStepFinished());
+	this.app.scopeElmArr = this.elmList.filter(ce => ce.isScopeElm());
 
 	this.needsStamp = false;
     }
@@ -1716,8 +1708,8 @@ export class SimulationManager {
 	    }
 
 	    let i: number, j: number, subiter: number;
-	    for (i = 0; i !== this.elmArr.length; i++)
-		this.elmArr[i].startIteration();
+	    for (i = 0; i !== this.startIterationElms.length; i++)
+		this.startIterationElms[i].startIteration();
 	    this.app.ui.steps++;
 	    const subiterCount = (this.adjustTimeStep && this.timeStep / 2 > this.minTimeStep) ? 100 : 5000;
 	    for (subiter = 0; subiter !== subiterCount; subiter++) {
@@ -1734,12 +1726,12 @@ export class SimulationManager {
 		}
 		i = 0;
 		try {
-		    for (; i !== this.elmArr.length; i++)
-			this.elmArr[i].doStep();
+		    for (; i !== this.doStepElms.length; i++)
+			this.doStepElms[i].doStep();
 		} catch (e) {
 		    // an element that does this needs to return true from nonLinear()
 		    if (e instanceof FrozenMatrixError)
-			this.stop("Linear element changed the matrix in doStep()", this.elmArr[i]);
+			this.stop("Linear element changed the matrix in doStep()", this.doStepElms[i]);
 		    throw e;
 		}
 		const printit = debugprint;
@@ -1812,8 +1804,8 @@ export class SimulationManager {
 		this.timeStepAccum -= this.maxTimeStep;
 		this.timeStepCount++;
 	    }
-	    for (i = 0; i !== this.elmArr.length; i++)
-		this.elmArr[i].stepFinished();
+	    for (i = 0; i !== this.stepFinishedElms.length; i++)
+		this.stepFinishedElms[i].stepFinished();
 	    this.calcWireCurrentsForList(plottedWires);
 	    this.app.onTimeStep();
 	    this.stepsSinceReset++;

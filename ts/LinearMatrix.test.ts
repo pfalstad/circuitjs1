@@ -75,6 +75,7 @@ describe("nonlinear flag for each matrix", () => {
             const { app, sim, elms } = makeSim(() => [...linear(), ...others()]);
             const r = elms[1];
             r.doStep = () => sim.stampResistor(r.nodes[0], r.nodes[1], 100);
+            sim.stampCircuit();
             expect(() => sim.runCircuit(true)).toThrow();
             expect(app.stopMessage).toMatch(/changed the matrix/);
             expect(app.stopElm).toBe(r);

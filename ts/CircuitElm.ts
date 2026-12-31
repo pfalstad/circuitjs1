@@ -334,7 +334,11 @@ export abstract class CircuitElm implements Editable {
     // calculate current in response to node voltages changing
     calculateCurrent(): void {}
 
+    // does this element do anything in these methods?  (if not, we don't bother to call them)
     hasCalculateCurrent(): boolean { return this.calculateCurrent !== CircuitElm.prototype.calculateCurrent; }
+    hasStartIteration(): boolean { return this.startIteration !== CircuitElm.prototype.startIteration; }
+    hasDoStep(): boolean { return this.doStep !== CircuitElm.prototype.doStep; }
+    hasStepFinished(): boolean { return this.stepFinished !== CircuitElm.prototype.stepFinished; }
 
     // calculate post locations and other convenience values used for drawing.  Called when element is moved
     setPoints(): void {
