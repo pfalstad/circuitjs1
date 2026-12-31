@@ -86,8 +86,34 @@ export class CCCSElm extends VCCSElm {
                 sim.stampVoltageSource(this.nodes[i], this.nodes[i + 1], vn1, 0);
             }
         }
+        this.linear = this.getLinear();
+        if (this.linear !== null) {
+            const op = this.nodes[this.inputCount], om = this.nodes[this.inputCount + 1];
+            if (this.broken) {
+                sim.stampResistor(op, om, 1e8);
+                return;
+            }
+            for (let i = 0; i !== this.inputPairCount; i++)
+                if (this.linear[i] !== 0)
+                    sim.stampCCCS(om, op, this.pins[i * 2 + 1].voltSource!, this.linear[i]);
+            sim.stampCurrentSource(om, op, this.linear[this.inputPairCount]);
+            return;
+        }
         sim.stampNonLinear(this.nodes[this.inputCount]);
         sim.stampNonLinear(this.nodes[this.inputCount + 1]);
+    }
+
+    protected getLinear(): number[] | null {
+        const c = this.expr?.getLinearCoefficients() ?? null;
+        if (c === null)
+            return null;
+        const n = this.inputPairCount;
+        // i is the same as a
+        if (n > 0 && n < 9) {
+            c[0] += c[8];
+            c[8] = 0;
+        }
+        return c.slice(n, 9).some(x => x !== 0) ? null : [...c.slice(0, n), c[9]];
     }
 
     // true if the output current needs to be recalculated from the final input currents
@@ -115,6 +141,8 @@ export class CCCSElm extends VCCSElm {
     }
 
     doStep(): void {
+        if (this.linear !== null)
+            return;
         const sim = SimulationManager.theSim;
         this.outputStale = false;
 
@@ -192,6 +220,19 @@ export class CCCSElm extends VCCSElm {
     }
 
     stepFinished(): void {
+        if (this.linear !== null) {
+            let v = this.broken ? 0 : this.linear[this.inputPairCount];
+            for (let i = 0; i !== this.inputPairCount; i++) {
+                if (this.isSpiceStyle())
+                    this.pins[i * 2 + 1].current = this.voltageSources[i].getCurrent();
+                const x = this.pins[i * 2 + 1].current;
+                this.setCurrentExprValue(i, x);
+                if (!this.broken)
+                    v += this.linear[i] * x;
+            }
+            this.pins[this.inputCount].current     = v;
+            this.pins[this.inputCount + 1].current = -v;
+        }
         if (this.outputStale && this.expr != null) {
             for (let i = 0; i !== this.inputPairCount; i++)
                 this.setCurrentExprValue(i, this.pins[i * 2 + 1].current);

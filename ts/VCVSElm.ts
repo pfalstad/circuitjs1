@@ -51,6 +51,9 @@ export class VCVSElm extends VCCSElm {
 
     getChipName(): string { return "VCVS"; }
 
+    // (not supported for voltage sources)
+    protected getLinear(): number[] | null { return null; }
+
     stamp(): void {
         const sim = SimulationManager.theSim;
         const vs = this.pins[this.inputCount].voltSource!;

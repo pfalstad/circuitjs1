@@ -119,11 +119,37 @@ export class VCCSElm extends ChipElm {
     protected getPinExprInputCount(): number { return this.inputCount ? this.inputCount : 0; }
 
     getChipName(): string { return "VCCS~"; }
-    nonLinear(): boolean { return true; }
+    // if the output is a linear function of the inputs, stamp() can do everything, so we don't need
+    // doStep().  This has the coefficient of each input, and then the constant, or it's null if not linear
+    protected linear: number[] | null = null;
+
+    // get that for the current expression
+    protected getLinear(): number[] | null {
+        const c = this.expr?.getLinearCoefficients() ?? null;
+        // letters past our inputs aren't inputs (e is 2.718... for example)
+        return c === null || c.slice(this.inputCount, 9).some(x => x !== 0) ? null : [...c.slice(0, this.inputCount), c[9]];
+    }
+
+    nonLinear(): boolean { return this.getLinear() === null; }
+    hasDoStep(): boolean { return this.linear === null; }
     isDigitalChip(): boolean { return false; }
 
     stamp(): void {
         const sim = SimulationManager.theSim;
+        this.linear = this.getLinear();
+        if (this.linear !== null) {
+            const cp = this.nodes[this.inputCount], cm = this.nodes[this.inputCount + 1];
+            if (this.broken) {
+                sim.stampResistor(cp, cm, 1e8);
+                return;
+            }
+            // (a positive output comes out of C+)
+            for (let i = 0; i !== this.inputCount; i++)
+                if (this.linear[i] !== 0)
+                    sim.stampVCCurrentSource(cp, cm, this.nodes[i], CircuitNode.ground, -this.linear[i]);
+            sim.stampCurrentSource(cp, cm, -this.linear[this.inputCount]);
+            return;
+        }
         sim.stampNonLinear(this.nodes[this.inputCount]);
         sim.stampNonLinear(this.nodes[this.inputCount + 1]);
     }
@@ -146,6 +172,8 @@ export class VCCSElm extends ChipElm {
     }
 
     doStep(): void {
+        if (this.linear !== null)
+            return;
         const sim = SimulationManager.theSim;
 
         if (this.broken) {
@@ -182,6 +210,16 @@ export class VCCSElm extends ChipElm {
     }
 
     stepFinished(): void {
+        if (this.linear !== null) {
+            let v = this.broken ? 0 : this.linear[this.inputCount];
+            for (let i = 0; i !== this.inputCount; i++) {
+                const x = this.exprState.values[i] = this.nodes[i].v;
+                if (!this.broken)
+                    v += this.linear[i] * x;
+            }
+            this.pins[this.inputCount].current     = v;
+            this.pins[this.inputCount + 1].current = -v;
+        }
         this.exprState.updateLastValues(this.pins[this.inputCount].current);
     }
 
