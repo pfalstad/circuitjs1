@@ -1729,12 +1729,12 @@ export class Scope {
         return false;
     }
 
-    viewingWire(): boolean {
-        let i;
-        for (i = 0; i !== this.plots.length; i++)
-            if (this.plots[i].elm !== null && this.plots[i].elm!.isWireEquivalent())
-                return true;
-        return false;
+    // add the elements with a plot that needs their current (anything but voltage).  This includes
+    // plots that aren't visible, so there's no gap in the data if they're shown later
+    addCurrentPlotElms(elms: Set<CircuitElm>): void {
+        for (const p of this.plots)
+            if (p.elm !== null && p.value !== VAL_VOLTAGE)
+                elms.add(p.elm);
     }
 
     // Populate roles map with all elements involved in this scope's display.

@@ -18,7 +18,7 @@ function makeApp(elmList: any[]): any {
             showOhmCheckItem: off, smallGridCheckItem: off,
         },
         ui: { elmList, steps: 0, lastFrameTime: 0 },
-        scopeManager: { canDelayWireProcessing: () => false },
+        scopeManager: { getCurrentPlotElms: () => new Set() },
         setStopElm: () => {}, getIterCount: () => 1, isPrintable: () => false,
         onTimeStep: () => {},
         stop: (s: string) => { app.stopMessage = s; },

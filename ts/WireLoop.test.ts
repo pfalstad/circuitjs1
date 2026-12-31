@@ -22,7 +22,7 @@ function makeApp(elmList: any[]): any {
             showOhmCheckItem: off, smallGridCheckItem: off,
         },
         ui: { elmList, steps: 0, lastFrameTime: 0 },
-        scopeManager: { canDelayWireProcessing: () => false },
+        scopeManager: { getCurrentPlotElms: () => new Set() },
         setStopElm: () => {}, getIterCount: () => 1, isPrintable: () => false,
         onTimeStep: () => {},
         stop: (s: string) => { app.stopMessage = s; },
@@ -113,5 +113,37 @@ describe("wire loops", () => {
         // the loop goes through ground; it's the wire that gets cut
         expect(bc.current).toBeCloseTo(0, 9);
         expect(Math.abs((g1 as any).current)).toBeCloseTo(0.01, 9);
+    });
+});
+
+describe("findWireSegmentsFor", () => {
+    it("finds the wires a wire's current depends on, and no others", () => {
+        // two separate branches, each a rail, two wires in series, and a resistor to ground
+        const branch = (x: number, r: number) => {
+            const w1 = wire(x, 0, x, 64), w2 = wire(x, 64, x, 128);
+            return { w1, w2, elms: [rail(x, 0, 10), w1, w2, resistor(x, 128, x, 192, r),
+                                    place(new GroundElm(0, 0), x, 192, x, 224)] };
+        };
+        const a = branch(0, 1000), b = branch(400, 2000);
+        const { sim } = solve([...a.elms, ...b.elms]);
+        const all = [a.w1, a.w2, b.w1, b.w2];
+
+        for (const w of all) {
+            const want = w.getCurrent();
+            expect(Math.abs(want)).toBeGreaterThan(1e-3);
+            // calculate just this one, with the rest unknown
+            for (const x of all)
+                x.setWireCurrent(0, NaN);
+            const segs = sim.findWireSegmentsFor(new Set([w]));
+            sim.calcWireCurrentsForList(segs);
+            expect(w.getCurrent()).toBe(want);
+            const other = a.elms.includes(w) ? b.elms : a.elms;
+            expect(segs.some(s => other.includes(s.wire))).toBe(false);
+            sim.calcWireCurrents();
+        }
+
+        // elements that aren't wires don't need any
+        expect(sim.findWireSegmentsFor(new Set([a.elms[3]]))).toEqual([]);
+        expect(sim.findWireSegmentsFor(new Set())).toEqual([]);
     });
 });

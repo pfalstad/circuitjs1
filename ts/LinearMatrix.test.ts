@@ -36,7 +36,7 @@ function makeSim(makeElms: () => any[]) {
             showOhmCheckItem: off, smallGridCheckItem: off,
         },
         ui: { elmList, steps: 0, lastFrameTime: 0 },
-        scopeManager: { canDelayWireProcessing: () => false },
+        scopeManager: { getCurrentPlotElms: () => new Set() },
         setStopElm: (ce: any, s: string) => { app.stopElm = ce; app.stopMessage = s; },
         setSimRunning: (r: boolean) => { app.simRunning = r; },
         getIterCount: () => 1, isPrintable: () => false, onTimeStep: () => {},

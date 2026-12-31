@@ -1678,7 +1678,8 @@ export class SimulationManager {
 	if (fixedSteps === 0 && 1000 >= steprate * (tm - this.lastIterTime) && !didAnalyze)
 	    return;
 
-	const delayWireProcessing = this.app.scopeManager.canDelayWireProcessing();
+	// wire currents are only needed once per frame, to draw them, except for those plotted in a scope
+	const plottedWires = this.findWireSegmentsFor(this.app.scopeManager.getCurrentPlotElms());
 
 	const timeStepCountAtFrameStart = this.timeStepCount;
 
@@ -1817,8 +1818,7 @@ export class SimulationManager {
 	    }
 	    for (i = 0; i !== this.elmArr.length; i++)
 		this.elmArr[i].stepFinished();
-	    if (!delayWireProcessing)
-		this.calcWireCurrents();
+	    this.calcWireCurrentsForList(plottedWires);
 	    this.app.onTimeStep();
 	    this.stepsSinceReset++;
 	    const testBreak = testHooks != null && testHooks.checkTime();
@@ -1846,8 +1846,7 @@ export class SimulationManager {
 		break;
 	} // for (iter = 1; ; iter++)
 	this.lastIterTime = lit;
-	if (delayWireProcessing)
-	    this.calcWireCurrents();
+	this.calcWireCurrents();
 //	System.out.println((System.currentTimeMillis()-lastFrameTime)/(double) iter);
     }
 
@@ -1924,6 +1923,43 @@ export class SimulationManager {
     calcWireCurrents(): void {
 	this.calcWireCurrentsForList(this.outerWireInfoList);
 	this.calcWireCurrentsForList(this.wireInfoList);
+    }
+
+    // find the wire segments needed to calculate the currents of some elements: their own (if they're
+    // wires, or have wires inside), and all those that they depend on.  They're returned in
+    // the order they need to be calculated in
+    findWireSegmentsFor(elms: Set<any>): WireSegment[] {
+	if (elms.size === 0)
+	    return [];
+	const all = this.outerWireInfoList.concat(this.wireInfoList);
+	const byElm: Map<any, WireSegment[]> = new Map();
+	for (const ws of all) {
+	    const l = byElm.get(ws.wire);
+	    if (l === undefined)
+		byElm.set(ws.wire, [ws]);
+	    else
+		l.push(ws);
+	}
+	const needed = new Set<WireSegment>();
+	const todo: WireSegment[] = [];
+	const need = (ws: WireSegment): void => {
+	    if (!needed.has(ws)) {
+		needed.add(ws);
+		todo.push(ws);
+	    }
+	};
+	for (const ce of elms)
+	    byElm.get(ce)?.forEach(need);
+	while (todo.length > 0) {
+	    const ws = todo.pop()!;
+	    for (const ce of ws.neighbors ?? [])
+		byElm.get(ce)?.forEach(need);
+	    if (ws.post !== 0) {
+		ws.labelNeighbors?.forEach(need);
+		byElm.get(ws.pinElm)?.forEach(need);
+	    }
+	}
+	return needed.size === 0 ? [] : all.filter(ws => needed.has(ws));
     }
 
     calcWireCurrentsForList(list: WireSegment[]): void {
