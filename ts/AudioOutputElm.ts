@@ -270,23 +270,15 @@ export class AudioOutputElm extends CircuitElm {
         }
     }
 
+    // time steps per sample.  Accuracy depends on the time step, not on how many there are per sample,
+    // so higher sampling rates need fewer.  (moog-envelope's spectrum is off by about 4% with 64000
+    // steps per second, and 10% with half that)
+    getStepsPerSample(): number {
+        return [2, 4].find(n => n * this.samplingRate >= 64000) ?? 8;
+    }
+
     setTimeStep(): void {
-        /*
-        // timestep must be smaller than 1/sampleRate
-        if (sim.timeStep > sampleStep)
-            sim.timeStep = sampleStep;
-        else {
-            // make sure sampleStep/timeStep is an integer.  otherwise we get distortion
-//          int frac = (int)Math.round(sampleStep/sim.timeStep);
-//          sim.timeStep = sampleStep / frac;
-
-            // actually, just make timestep = 1/sampleRate
-            sim.timeStep = sampleStep;
-        }
-        */
-
-//      int frac = (int)Math.round(Math.max(sampleStep*33000, 1));
-        const target = this.sampleStep / 8;
+        const target = this.sampleStep / this.getStepsPerSample();
         if (CircuitElm.sim.maxTimeStep !== target) {
             if (AudioOutputElm.okToChangeTimeStep || window.confirm(Locale.LS("Adjust timestep for best audio quality and performance?"))) {
                 CircuitElm.sim.maxTimeStep = target;

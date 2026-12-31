@@ -46,4 +46,10 @@ describe("audio output", () => {
         expect(e.data[0]).toBeCloseTo(2, 9);
         expect(e.data[1]).toBeCloseTo(4, 9);
     });
+
+    it("uses enough time steps per sample", () => {
+        const e = make(false);
+        const rates = [8000, 11025, 16000, 22050, 44100, 48000];
+        expect(rates.map((r: number) => { e.samplingRate = r; return e.getStepsPerSample(); })).toEqual([8, 8, 4, 4, 2, 2]);
+    });
 });
