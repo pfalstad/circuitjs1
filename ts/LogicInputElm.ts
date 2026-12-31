@@ -165,6 +165,9 @@ export class LogicInputElm extends SwitchElm {
     isWireEquivalent(): boolean { return false; }
     isRemovableWire(): boolean { return false; }
 
+    // doStep() doesn't use the node voltages
+    isConverged(): boolean { return true; }
+
     doStep(): void {
         if (!this.driving)
             return;

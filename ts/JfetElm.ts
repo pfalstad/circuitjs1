@@ -149,6 +149,11 @@ export class JfetElm extends MosfetElm {
             this.diode.stamp(this.nodes[0], this.nodes[this.sourcePost()]);
     }
 
+    isConverged(): boolean {
+        return super.isConverged() &&
+            this.diode.isConverged(this.pnp * (this.nodes[0].v - this.nodes[this.sourcePost()].v));
+    }
+
     doStep(): void {
         super.doStep();
         this.diode.doStep(this.pnp * (this.nodes[0].v - this.nodes[this.sourcePost()].v));

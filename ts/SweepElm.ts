@@ -193,6 +193,9 @@ export class SweepElm extends CircuitElm {
         }
     }
 
+    // doStep() doesn't use the node voltages
+    isConverged(): boolean { return true; }
+
     doStep(): void {
         CircuitElm.sim.updateVoltageSource(CircuitNode.ground, this.nodes[0], this.voltSource, this.v);
     }

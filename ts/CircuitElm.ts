@@ -320,6 +320,12 @@ export abstract class CircuitElm implements Editable {
     // stamp matrix values for non-linear elements
     doStep(): void {}
 
+    // Called after each iteration, with the new node voltages.  Return true if they're close enough to
+    // the ones doStep() used, so there's no need to call it again in this time step.  If that's true of
+    // all elements, we're done.  It has to agree with the check in doStep().  If there's anything else
+    // doStep() needs to do with the final voltages, return false.
+    isConverged(): boolean { return false; }
+
     delete(): void {
         if (CircuitElm.mouseElmRef === this)
             CircuitElm.mouseElmRef = null;

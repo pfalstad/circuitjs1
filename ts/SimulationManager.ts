@@ -186,6 +186,8 @@ export class SimulationManager {
     startIterationElms: CircuitElm[] = [];
     doStepElms: CircuitElm[] = [];
     stepFinishedElms: CircuitElm[] = [];
+    // the last one that returned false from isConverged()
+    private unconvergedElm: CircuitElm | null = null;
     t: number = 0;
 
     // Solver type: 0=Auto, 1=Dense, 2=Sparse
@@ -1396,6 +1398,7 @@ export class SimulationManager {
 	// make lists of the elements we need to call while running, so we can skip the rest
 	this.startIterationElms = this.elmList.filter(ce => ce.hasStartIteration());
 	this.doStepElms = this.elmList.filter(ce => ce.hasDoStep());
+	this.unconvergedElm = null;
 	this.stepFinishedElms = this.elmList.filter(ce => ce.hasStepFinished());
 	this.app.scopeElmArr = this.elmList.filter(ce => ce.isScopeElm());
 
@@ -1772,8 +1775,15 @@ export class SimulationManager {
 		    SimulationManager.console("done");
 		if (!this.circuitNonLinear)
 		    break;
-		if (this.converged && subiter > 0 && !this.leaveUnstablePoint())
+		if (this.converged && subiter > 0) {
+		    // we didn't solve anything this time
+		    if (!this.leaveUnstablePoint())
+			break;
+		} else if (this.allConverged(subiter)) {
+		    // count the iteration we didn't need to do
+		    subiter++;
 		    break;
+		}
 	    }
 	    if (subiter === subiterCount) {
 		// convergence failed
@@ -1867,6 +1877,24 @@ export class SimulationManager {
 		return true;
 	}
 	return false;
+    }
+
+    // check if all elements have converged after an iteration, so we don't need another one just to find
+    // that out
+    private allConverged(subiter: number): boolean {
+	// what this would be in the next iteration's doStep()
+	this.subIterations = subiter+1;
+	// start with the one that wasn't converged last time, since it may never be
+	if (this.unconvergedElm != null && !this.unconvergedElm.isConverged())
+	    return false;
+	this.unconvergedElm = null;
+	for (let i = 0; i !== this.doStepElms.length; i++) {
+	    if (!this.doStepElms[i].isConverged()) {
+		this.unconvergedElm = this.doStepElms[i];
+		return false;
+	    }
+	}
+	return true;
     }
 
     // set node voltages given right side found by solving one matrix

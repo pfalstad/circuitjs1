@@ -260,6 +260,29 @@ export class OpAmpElm extends CircuitElm {
         CircuitElm.sim.stampMatrixVN(this.nodes[2], this.voltSource!, 1);
     }
 
+    isConverged(): boolean {
+        const vd = this.nodes[1].v - this.nodes[0].v;
+        const vo = this.nodes[2].v;
+        if (!(Math.abs(this.lastvd - vd) <= .1 && vo <= this.maxOut + .1 && vo >= this.minOut - .1) ||
+            this.getOverload() !== this.lastOverload)
+            return false;
+        const maxVd = (this.maxOut - this.minOut) * .5 / this.gain;
+        if (Math.abs(vd) < maxVd) {
+            // in the linear region, so we need another iteration if we haven't checked the stability
+            if (!this.stabilityChecked)
+                return false;
+        } else if (vd * this.lastvd < 0)
+            return false;       // doStep() may not go to the limit
+        this.lastvd = vd;
+        return true;
+    }
+
+    // 1 or -1 (the sign of the current) if overloaded, else 0.
+    // current is from the last iteration, and is positive flowing into the output
+    getOverload(): number {
+        return Math.abs(this.current) > OpAmpElm.overloadCurrent ? Math.sign(this.current) : 0;
+    }
+
     doStep(): void {
         let vd = this.justLoaded ? this.savedVd : this.nodes[1].v - this.nodes[0].v;
         this.justLoaded = false;
@@ -300,8 +323,7 @@ export class OpAmpElm extends CircuitElm {
         CircuitElm.sim.stampMatrixNV(this.voltSource!, this.nodes[2], 1);
         CircuitElm.sim.stampRightSideVS(this.voltSource!, x);
 
-        // current is from the last iteration, and is positive flowing into the output
-        const overload = Math.abs(this.current) > OpAmpElm.overloadCurrent ? Math.sign(this.current) : 0;
+        const overload = this.getOverload();
         if (overload !== this.lastOverload)
             CircuitElm.sim.converged = false;
         this.lastOverload = overload;

@@ -298,6 +298,9 @@ export class TransformerElm extends CircuitElm {
         }
     }
 
+    // doStep() doesn't use the node voltages
+    isConverged(): boolean { return true; }
+
     doStep(): void {
         if (this.saturationCurrent > 0) {
             // stamp conductances and VCCSes (matrix was restored to origMatrix)

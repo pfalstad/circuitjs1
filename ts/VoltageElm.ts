@@ -210,6 +210,9 @@ export class VoltageElm extends CircuitElm {
 	if (this.internalResistance > 0)
 	    CircuitElm.sim.stampResistor(this.nodes[2], this.nodes[1], this.internalResistance);
     }
+    // doStep() doesn't use the node voltages
+    isConverged(): boolean { return true; }
+
     doStep(): void {
 	const vsNode2 = this.internalResistance > 0 ? this.nodes[2] : this.nodes[1];
 	if (this.waveform != VoltageElm.WF_DC)

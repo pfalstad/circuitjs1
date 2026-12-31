@@ -169,6 +169,10 @@ export class DiodeElm extends CircuitElm {
             this.diode.stamp(this.nodes[0], this.nodes[1]);
     }
 
+    isConverged(): boolean {
+        return this.diode.isConverged(this.nodes[0].v - this.nodes[this.diodeEndNode].v);
+    }
+
     doStep(): void {
         this.diode.doStep(this.nodes[0].v - this.nodes[this.diodeEndNode].v);
     }

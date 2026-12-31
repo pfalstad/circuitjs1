@@ -622,6 +622,18 @@ export class MosfetElm extends CircuitElm {
         }
     }
 
+    // (stepFinished() calculates the current)
+    isConverged(): boolean {
+        if (this.nonConvergence(this.lastv0, this.nodes[0].v) || this.nonConvergence(this.lastv1, this.nodes[1].v) ||
+            this.nonConvergence(this.lastv2, this.nodes[2].v))
+            return false;
+        if (!this.doBodyDiode())
+            return true;
+        const vb = this.nodes[this.bodyTerminal].v;
+        return this.diodeB1.isConverged(this.pnp * (vb - this.nodes[1].v)) &&
+            this.diodeB2.isConverged(this.pnp * (vb - this.nodes[2].v));
+    }
+
     doStep(): void {
         this.calculate(false);
     }
