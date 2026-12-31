@@ -581,7 +581,9 @@ export class VoltageElm extends CircuitElm {
 		    VoltageElm.getUnitText(2.9979e8/this.frequency, "m");
 	}
 	if (this.waveform == VoltageElm.WF_DC && this.current != 0 && CircuitElm.app.showResistanceInVoltageSources)
-	    arr[i++] = "(R = " + VoltageElm.getUnitText(this.maxVoltage/this.current, Locale.ohmString) + ")";
+	    arr[i++] = "(R = " + VoltageElm.getUnitText(this.maxVoltage/this.current - this.internalResistance, Locale.ohmString) + ")";
+	if (this.internalResistance > 0)
+	    arr[i++] = "Rint = " + VoltageElm.getUnitText(this.internalResistance, Locale.ohmString);
 	arr[i++] = "P = " + VoltageElm.getUnitText(this.getPower(), "W");
     }
     getFrequencyOffset(): number { return 5; }
