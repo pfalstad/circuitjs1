@@ -22,8 +22,13 @@
 // seconds of samples. It plays them at the speed they are arriving: normally real time (while
 // audio is live, SimulationManager.runCircuit() runs the simulation at that speed), but if the
 // simulation can't keep up, playback slows down with it, lowering the pitch, instead of breaking up.
+//
+// The audio context runs at the samples' own rate, so the browser converts them to the audio device's
+// rate, which it does better than we would. Normally we pass the samples on unchanged. We only
+// interpolate between them while changing the speed.
 
-const workletSource = `
+// (exported for testing)
+export const workletSource = `
 const TARGET = .12;                             // seconds of samples to keep buffered
 registerProcessor("circuit-audio", class extends AudioWorkletProcessor {
     constructor(options) {
@@ -40,6 +45,7 @@ registerProcessor("circuit-audio", class extends AudioWorkletProcessor {
         this.recent = 1;                        // ...and a quicker but less steady estimate
         this.fill = TARGET;                     // smoothed seconds buffered
         this.playing = false;
+        this.correcting = false;                // changing the speed to get the buffer back to TARGET
         this.gain = 0;                          // for fading in and out
         this.last = 0;
         this.done = false;
@@ -75,12 +81,16 @@ registerProcessor("circuit-audio", class extends AudioWorkletProcessor {
             this.fill = TARGET;
         }
         this.fill += (ahead - this.fill) * dt / .2;
-        // keep real time exact, for a steady pitch, apart from what it takes to keep the
-        // buffer near its target
+        // how far the buffer is from its target, -1 to 1
+        const error = Math.max(-1, Math.min(1, (this.fill - TARGET) / TARGET));
         // (the simulation never runs faster than real time, though samples can arrive in a lump)
-        const speed = this.speed > .97 ? 1 : this.speed;
-        const adjust = Math.max(-1, Math.min(1, (this.fill - TARGET) / TARGET)) * .05;
-        const step = speed * (1 + adjust) * this.rate / sampleRate;
+        let step = (this.speed > .97 ? 1 : this.speed) * this.rate / sampleRate;
+        const exact = step === 1;               // can we play the samples unchanged?
+        this.correcting = !exact || Math.abs(error) > (this.correcting ? .05 : .3);
+        if (this.correcting)
+            step *= 1 + error * .05;
+        else if (!Number.isInteger(this.pos))
+            step = 1.001;                       // until we're back on a sample
         const fade = 1 / (.005 * sampleRate);
         for (let i = 0; i < out.length; i++) {
             const k = Math.floor(this.pos);
@@ -94,6 +104,10 @@ registerProcessor("circuit-audio", class extends AudioWorkletProcessor {
                 const a = this.at(k - 1), b = this.at(k), c = this.at(k + 1), d = this.at(k + 2);
                 this.last = b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)));
                 this.pos += step;
+                if (!this.correcting && step !== 1 && Math.floor(this.pos) !== k + 1) {
+                    this.pos = Math.floor(this.pos);
+                    step = 1;
+                }
             }
             this.gain = this.playing && !this.done ? Math.min(1, this.gain + fade) : Math.max(0, this.gain - fade);
             out[i] = this.last * this.gain;
@@ -103,8 +117,22 @@ registerProcessor("circuit-audio", class extends AudioWorkletProcessor {
 });
 `;
 
-let context: AudioContext | null = null;
-let moduleLoaded: Promise<void> | null = null;
+// an audio context for each sampling rate, with the worklet loaded
+const contexts = new Map<number, { ctx: AudioContext, moduleLoaded: Promise<void> | null }>();
+
+function getContext(rate: number) {
+    let c = contexts.get(rate);
+    if (!c) {
+        let ctx: AudioContext;
+        try {
+            ctx = new AudioContext({ sampleRate: rate });
+        } catch (e) {
+            ctx = new AudioContext();           // rate not supported, so the worklet will convert it
+        }
+        contexts.set(rate, c = { ctx, moduleLoaded: null });
+    }
+    return c;
+}
 
 export class LiveAudio {
     private node: AudioWorkletNode | null = null;
@@ -125,14 +153,15 @@ export class LiveAudio {
     }
 
     private async start(): Promise<void> {
-        const ctx = context ??= new AudioContext();
+        const c = getContext(this.rate);
+        const ctx = c.ctx;
         if (!ctx.audioWorklet) throw new Error("no AudioWorklet");      // (needs https)
-        if (!moduleLoaded) {
+        if (!c.moduleLoaded) {
             const url = URL.createObjectURL(new Blob([workletSource], { type: "text/javascript" }));
-            moduleLoaded = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
-            moduleLoaded.catch(() => { moduleLoaded = null; });
+            c.moduleLoaded = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+            c.moduleLoaded.catch(() => { c.moduleLoaded = null; });
         }
-        await Promise.all([ctx.resume(), moduleLoaded]);
+        await Promise.all([ctx.resume(), c.moduleLoaded]);
         if (this.stopped) return;
         this.node = new AudioWorkletNode(ctx, "circuit-audio",
             { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { rate: this.rate } });
@@ -143,7 +172,7 @@ export class LiveAudio {
     setVolume(volume: number): void {
         this.volume = volume;
         // (gradually, to avoid clicks)
-        this.volumeNode?.gain.setTargetAtTime(volume, context!.currentTime, .02);
+        this.volumeNode?.gain.setTargetAtTime(volume, this.volumeNode.context.currentTime, .02);
     }
 
     /** Plays the next sample, a voltage. */
