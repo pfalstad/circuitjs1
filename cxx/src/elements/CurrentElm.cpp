@@ -122,7 +122,7 @@ void CurrentElm::doStep() {
     double tanhArg = jsmath::tanh(arg);
     double i = currentValue * 0.5 * (1.0 - tanhArg);
     double sech2 = 1.0 - tanhArg * tanhArg;
-    double g = -currentValue * 0.5 * sech2 / vt * vd;
+    double g = -currentValue * 0.5 * sech2 / vt;
     // Norton companion: parallel resistor (1/|g|) + adjusted current source.
     // Gmin floor keeps the Norton resistance finite when sech^2 is
     // vanishing (well inside or well outside compliance) so the matrix

@@ -1747,7 +1747,7 @@ class NetlistWriter {
             const ref = this.ref("V");
             this.vsources.set(ce, `(-I(${ref}))`);
             const [plus, minus] = C === VoltageElm ? [n[1], n[0]] : [n[0], "0"];
-            if (C === VoltageElm && e.internalResistance > 0) {
+            if (e.internalResistance > 0) {
                 const mid = this.internalNet(ref + "_int");
                 L(ref, mid, minus, spec);
                 L("R" + ref, plus, mid, spiceValue(e.internalResistance));

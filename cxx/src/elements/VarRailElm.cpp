@@ -99,6 +99,9 @@ std::optional<EditInfo> VarRailElm::getEditInfo(int n) {
         ei.text = sliderText;
         return ei;
     }
+    // the internal resistance
+    if (n == 3)
+        return RailElm::getEditInfo(n);
     return std::nullopt;
 }
 
@@ -114,6 +117,8 @@ void VarRailElm::setEditValue(int n, EditInfo &ei) {
             slider->draw();
         }
     }
+    if (n == 3)
+        internalResistance = ei.value;
 }
 
 void VarRailElm::setMouseElm(bool v) {

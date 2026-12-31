@@ -526,7 +526,9 @@ void VoltageElm::getInfo(std::vector<std::string> &arr) {
             arr[i++] = "wavelength = " + getUnitText(2.9979e8 / frequency, "m");
     }
     if (waveform == WF_DC && current != 0 && app->showResistanceInVoltageSources)
-        arr[i++] = "(R = " + getUnitText(maxVoltage / current, Locale::ohmString) + ")";
+        arr[i++] = "(R = " + getUnitText(maxVoltage / current - internalResistance, Locale::ohmString) + ")";
+    if (internalResistance > 0)
+        arr[i++] = "Rint = " + getUnitText(internalResistance, Locale::ohmString);
     arr[i++] = "P = " + getUnitText(getPower(), "W");
 }
 

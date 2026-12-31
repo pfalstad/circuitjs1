@@ -110,12 +110,15 @@ export class VarRailElm extends RailElm {
             ei.text = this.sliderText;
             return ei;
         }
-        return null;
+        // the internal resistance
+        return n === 3 ? super.getEditInfo(n) : null;
     }
 
     setEditValue(n: number, ei: EditInfo): void {
         if (n === 0)
             this.bias = ei.value;
+        if (n === 3)
+            this.internalResistance = ei.value;
         if (n === 1)
             this.maxVoltage = ei.value;
         if (n === 2) {

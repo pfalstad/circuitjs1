@@ -185,7 +185,7 @@ export class CurrentElm extends CircuitElm {
 
         const i     = this.currentValue * 0.5 * (1.0 - tanhArg);
         const sech2 = 1.0 - tanhArg * tanhArg;
-        const g     = -this.currentValue * 0.5 * sech2 / vt * vd;
+        const g     = -this.currentValue * 0.5 * sech2 / vt;
 
         // Norton companion: parallel resistor (1/|g|) + adjusted current source.
         // Gmin floor keeps the Norton resistance finite when sech^2 is
