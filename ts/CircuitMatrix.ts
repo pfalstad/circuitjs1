@@ -20,6 +20,7 @@
 import { CircuitNode } from "./CircuitNode";
 import { VoltageSource } from "./VoltageSource";
 import { SparseLU } from "./matrix/SparseLU";
+import { minimumDegreeOrder } from "./matrix/ColumnOrdering";
 
 export class CircuitMatrix {
     matrix: number[][] = [];
@@ -46,6 +47,11 @@ export class CircuitMatrix {
     stampedSorted: boolean = true;
     private stampedFlags: Uint8Array = new Uint8Array(0);
 
+    // order for the sparse solver to eliminate columns in, and how many entries were stamped
+    // when we found it
+    private columnOrder: Int32Array | null = null;
+    private columnOrderEntries: number = 0;
+
     clear(): void {
         const sz = this.size;
         this.matrix = Array.from({length: sz}, () => new Array(sz).fill(0));
@@ -54,6 +60,18 @@ export class CircuitMatrix {
         this.stamped = [];
         this.stampedSorted = true;
         this.useSparse = this.solverChosen = false;
+    }
+
+    // get the order for the sparse solver to eliminate columns in.  Any order gives the right answer,
+    // so keep using the same one, even after clear() (which is called whenever the time step
+    // changes), unless enough entries have been added since that there may be a much better one
+    getColumnOrder(): Int32Array {
+        if (this.columnOrder === null || this.columnOrder.length !== this.size ||
+                this.stamped.length > this.columnOrderEntries * 1.1) {
+            this.columnOrder = minimumDegreeOrder(this.size, this.stamped);
+            this.columnOrderEntries = this.stamped.length;
+        }
+        return this.columnOrder;
     }
 
     stamp(row: number, col: number, x: number): void {

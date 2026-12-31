@@ -189,10 +189,11 @@ export class SimulationManager {
     static readonly SOLVER_AUTO   = 0;
     static readonly SOLVER_DENSE  = 1;
     static readonly SOLVER_SPARSE = 2;
-    // SOLVER_AUTO uses the sparse solver for a nonlinear matrix if it has more than this many
-    // entries for each one that's stamped.  (Found by timing both solvers on the matrices of
-    // the example circuits.  This picks the faster one much more often than size alone does.)
-    static readonly SPARSE_MIN_RATIO = 6.5;
+    // SOLVER_AUTO uses the sparse solver for a nonlinear matrix if size^3 is more than this many
+    // times the number of entries stamped.  (The time for the dense solver goes up with size^3, and
+    // for the sparse one with the number of entries, if there isn't much fill-in.  Found by
+    // timing both on the matrices of the example circuits.)
+    static readonly SPARSE_MIN_RATIO = 80;
     // a linear matrix is only factored once, so just the time to solve it matters, and
     // the sparse solver is faster at that for all but the smallest ones
     static readonly SPARSE_MIN_LINEAR_SIZE = 9;
@@ -1982,7 +1983,7 @@ export class SimulationManager {
 	else if (type === SimulationManager.SOLVER_DENSE)
 	    cm.useSparse = false;
 	else if (cm.nonLinear)
-	    cm.useSparse = cm.size * cm.size > SimulationManager.SPARSE_MIN_RATIO * cm.stamped.length;
+	    cm.useSparse = Math.pow(cm.size, 3) > SimulationManager.SPARSE_MIN_RATIO * cm.stamped.length;
 	else
 	    cm.useSparse = cm.size >= SimulationManager.SPARSE_MIN_LINEAR_SIZE;
 	cm.solverChosen = true;
@@ -1999,7 +2000,7 @@ export class SimulationManager {
 	    }
 	    const sparse = DMatrixSparseCSC.convertEntries(a, cm.stamped, DMatrixSparseCSC.EPS);
 	    if (cm.sparseLU === null) cm.sparseLU = new SparseLU();
-	    return cm.sparseLU.setA(sparse);
+	    return cm.sparseLU.setA(sparse, cm.getColumnOrder());
 	}
 	return SimulationManager.lu_factor_dense(a, n, ipvt);
     }

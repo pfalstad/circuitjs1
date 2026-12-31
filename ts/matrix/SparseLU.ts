@@ -55,10 +55,13 @@ export class SparseLU {
 
     private singular: boolean = false;
 
+    // the order to eliminate the columns in (see minimumDegreeOrder()), or null for the natural order
+    private q: Int32Array | null = null;
+
     private performLU(A: DMatrixSparseCSC): boolean {
         const m = A.numRows;
         const n = A.numCols;
-        const q: Int32Array | null = null;
+        const q = this.q;
         const w = SparseLU.adjustIZero(this.gw, m * 2, m);
 
         let k;
@@ -129,7 +132,8 @@ export class SparseLU {
     AnumRows: number = 0;
     AnumCols: number = 0;
 
-    setA(A: DMatrixSparseCSC): boolean {
+    setA(A: DMatrixSparseCSC, q: Int32Array | null = null): boolean {
+        this.q = q;
         this.AnumRows = A.numRows;
         this.AnumCols = A.numCols;
         return this.decompose(A);
@@ -161,8 +165,9 @@ export class SparseLU {
         SparseLU.solveL(L, x);
         SparseLU.solveU(U, x);
 
+        const q = this.q;
         for (let i = 0; i < X.length; i++) {
-            X[i] = x[i];
+            X[q !== null ? q[i] : i] = x[i];
         }
     }
 
