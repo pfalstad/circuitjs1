@@ -94,27 +94,22 @@ export class CircuitMatrix {
         for (let col = 0; col !== n; col++)
             starts[col + 1] += starts[col];
         this.sparse = new DMatrixSparseCSC(n, n, st.length);
+        this.sparse.nz_length = st.length;
+        this.sparse.nz_rows.set(rows);
+        this.sparse.col_idx.set(starts);
     }
 
-    // convert matrix for the sparse solver.  The result is only good until the next call
+    // convert matrix for the sparse solver.  This returns the same object each time, with new values,
+    // until more entries are stamped.  All the stamped entries are included, even if they're zero
+    // now, so the structure stays the same and SparseLU can reuse it
     toSparse(): DMatrixSparseCSC {
         if (this.entryRows === null)
             this.indexEntries();
         const rows = this.entryRows!, starts = this.columnStarts, a = this.matrix, dst = this.sparse!;
-        const nzRows = dst.nz_rows, nzValues = dst.nz_values, tol = DMatrixSparseCSC.EPS;
-        let len = 0;
-        for (let col = 0; col !== this.size; col++) {
-            dst.col_idx[col] = len;
-            for (let k = starts[col]; k !== starts[col + 1]; k++) {
-                const value = a[rows[k]][col];
-                // (written this way so NaN is kept)
-                if (!(Math.abs(value) <= tol)) {
-                    nzRows[len] = rows[k];
-                    nzValues[len++] = value;
-                }
-            }
-        }
-        dst.col_idx[this.size] = dst.nz_length = len;
+        const values = dst.nz_values;
+        for (let col = 0; col !== this.size; col++)
+            for (let k = starts[col]; k !== starts[col + 1]; k++)
+                values[k] = a[rows[k]][col];
         return dst;
     }
 

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { DMatrixSparseCSC } from "./matrix/DMatrixSparseCSC";
 import { SparseLU } from "./matrix/SparseLU";
 import { minimumDegreeOrder } from "./matrix/ColumnOrdering";
+import { CircuitMatrix } from "./CircuitMatrix";
 
 // a repeatable random number generator
 function rng(seed: number): () => number {
@@ -91,5 +92,89 @@ describe("sparse solver column ordering", () => {
             a[i][5] = 0;
         const q = minimumDegreeOrder(20, entriesOf(a));
         expect(new SparseLU().setA(DMatrixSparseCSC.convert(a, 0), q)).toBe(false);
+    });
+});
+
+describe("reusing the structure of the last factorization", () => {
+    // factor a, then b (which has entries in the same places) using the same structure
+    function refactor(a: number[][], b: number[][]): { lu: SparseLU, ok: boolean, full: number } {
+        const e = entriesOf(a), n = a.length;
+        const A = DMatrixSparseCSC.convert(a, 0);
+        const q = minimumDegreeOrder(n, e);
+        const lu = new SparseLU();
+        let full = 0;
+        const decompose = lu.decompose;
+        lu.decompose = m => { full++; return decompose.call(lu, m); };
+        expect(lu.setA(A, q)).toBe(true);
+        e.forEach((k, i) => A.nz_values[i] = b[k % n][Math.floor(k / n)]);
+        const ok = lu.setA(A, q);
+        return { lu, ok, full };
+    }
+
+    function check(lu: SparseLU, b: number[][]) {
+        const want = b.map((_, i) => Math.cos(i));
+        const x = b.map(row => row.reduce((s, v, j) => s + v * want[j], 0));
+        lu.solve(x, x);
+        want.forEach((v, i) => expect(x[i]).toBeCloseTo(v, 8));
+    }
+
+    it("gets the right answer without starting over", () => {
+        for (let seed = 1; seed <= 20; seed++) {
+            const a = circuitMatrix(40, 6, seed), rand = rng(seed + 100);
+            // change the values a little, and make one zero
+            const b = a.map(row => row.map(v => v * (0.8 + 0.4 * rand())));
+            const row = b[3], col = a[3].findIndex((v, j) => v !== 0 && j !== 3);
+            row[col] = 0;
+            const { lu, ok, full } = refactor(a, b);
+            expect(ok).toBe(true);
+            expect(full).toBe(1);
+            check(lu, b);
+        }
+    });
+
+    it("starts over if a pivot is too small now", () => {
+        const a = [[5, 1, 0], [1, 5, 1], [0, 1, 5]];
+        const b = [[1e-9, 1, 0], [1, 1e-9, 1], [0, 1, 5]];
+        const { lu, ok, full } = refactor(a, b);
+        expect(ok).toBe(true);
+        expect(full).toBe(2);
+        check(lu, b);
+    });
+
+    it("notices if the matrix is singular now", () => {
+        const a = [[5, 1, 0], [1, 5, 1], [0, 1, 5]];
+        expect(refactor(a, [[1, 1, 0], [1, 1, 0], [0, 0, 5]]).ok).toBe(false);
+        expect(refactor(a, a.map(r => r.map(() => 0))).ok).toBe(false);
+    });
+});
+
+describe("CircuitMatrix.toSparse", () => {
+    it("keeps tiny entries, which can be all that sets a node's voltage", () => {
+        // node 1 at 5 V, and a divider with tiny conductances from there to node 2 to ground
+        const m = new CircuitMatrix();
+        m.size = 2;
+        m.clear();
+        m.stamp(0, 0, 1);
+        m.stamp(1, 0, -1e-16);
+        m.stamp(1, 1, 1e-16 + 3e-17);
+        const lu = new SparseLU();
+        expect(lu.setA(m.toSparse(), m.getColumnOrder())).toBe(true);
+        const x = [5, 0];
+        lu.solve(x, x);
+        expect(x[1]).toBeCloseTo(5 / 1.3, 9);
+    });
+
+    it("returns a new matrix only when there are new entries", () => {
+        const m = new CircuitMatrix();
+        m.size = 2;
+        m.clear();
+        m.stamp(0, 0, 1);
+        m.stamp(1, 1, 1);
+        const a = m.toSparse();
+        m.stamp(0, 0, 1);
+        expect(m.toSparse()).toBe(a);
+        expect(a.nz_values[0]).toBe(2);
+        m.stamp(0, 1, 1);
+        expect(m.toSparse()).not.toBe(a);
     });
 });

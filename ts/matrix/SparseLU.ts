@@ -132,11 +132,73 @@ export class SparseLU {
     AnumRows: number = 0;
     AnumCols: number = 0;
 
+    // when reusing the pivots from last time, each has to be at least this fraction of the largest
+    // entry we could have used instead
+    static readonly REUSE_PIVOT_TOL = 1e-3;
+
+    // the matrix and order that we last factored, and the row of L or U that each entry of A goes in
+    private lastA: DMatrixSparseCSC | null = null;
+    private pivotRows: Int32Array = new Int32Array(0);
+
+    // factor A, eliminating columns in order q.  If A is the same object as last time, its entries must
+    // be in the same places; only the values can be different
     setA(A: DMatrixSparseCSC, q: Int32Array | null = null): boolean {
+        if (A === this.lastA && q === this.q && this.refactor(A))
+            return true;
+        this.lastA = null;
         this.q = q;
         this.AnumRows = A.numRows;
         this.AnumCols = A.numCols;
-        return this.decompose(A);
+        if (!this.decompose(A))
+            return false;
+        if (this.pivotRows.length !== A.nz_length)
+            this.pivotRows = new Int32Array(A.nz_length);
+        for (let k = 0; k !== A.nz_length; k++)
+            this.pivotRows[k] = this.pinv[A.nz_rows[k]];
+        this.lastA = A;
+        return true;
+    }
+
+    // factor A using the same pivots, and so the same structure for L and U, as last time.  This is much
+    // faster since we only need to calculate the values.  Returns false if one of the pivots is too
+    // small now, in which case it needs to be factored from scratch.
+    private refactor(A: DMatrixSparseCSC): boolean {
+        const n = A.numCols, x = this.x, q = this.q, pivotRows = this.pivotRows;
+        const Lcol = this.L.col_idx, Lrow = this.L.nz_rows, Lval = this.L.nz_values;
+        const Ucol = this.U.col_idx, Urow = this.U.nz_rows, Uval = this.U.nz_values;
+        for (let k = 0; k < n; k++) {
+            // the last entry in each column of U, and the first in L, are the diagonal
+            const uDiag = Ucol[k + 1] - 1, lStart = Lcol[k] + 1, lEnd = Lcol[k + 1];
+            for (let p = Ucol[k]; p <= uDiag; p++)
+                x[Urow[p]] = 0;
+            for (let p = lStart; p < lEnd; p++)
+                x[Lrow[p]] = 0;
+            const col = q !== null ? q[k] : k;
+            for (let p = A.col_idx[col]; p < A.col_idx[col + 1]; p++)
+                x[pivotRows[p]] = A.nz_values[p];
+
+            // subtract multiples of the earlier columns.  (U's entries are already in an order that
+            // has each one calculated before it's used)
+            for (let p = Ucol[k]; p < uDiag; p++) {
+                const j = Urow[p];
+                const xj = Uval[p] = x[j];
+                if (xj !== 0)
+                    for (let i = Lcol[j] + 1; i < Lcol[j + 1]; i++)
+                        x[Lrow[i]] -= Lval[i] * xj;
+            }
+
+            const pivot = x[k];
+            let largest = 0;
+            for (let p = lStart; p < lEnd; p++)
+                largest = Math.max(largest, Math.abs(x[Lrow[p]]));
+            // (written this way so it's false for NaN)
+            if (!(Math.abs(pivot) > 0 && Math.abs(pivot) >= largest * SparseLU.REUSE_PIVOT_TOL))
+                return false;
+            Uval[uDiag] = pivot;
+            for (let p = lStart; p < lEnd; p++)
+                Lval[p] = x[Lrow[p]] / pivot;
+        }
+        return true;
     }
 
     decompose(A: DMatrixSparseCSC): boolean {

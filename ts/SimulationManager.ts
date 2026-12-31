@@ -188,14 +188,9 @@ export class SimulationManager {
     static readonly SOLVER_AUTO   = 0;
     static readonly SOLVER_DENSE  = 1;
     static readonly SOLVER_SPARSE = 2;
-    // SOLVER_AUTO uses the sparse solver for a nonlinear matrix if size^3 is more than this many
-    // times the number of entries stamped.  (The time for the dense solver goes up with size^3, and
-    // for the sparse one with the number of entries, if there isn't much fill-in.  Found by
-    // timing both on the matrices of the example circuits.)
-    static readonly SPARSE_MIN_RATIO = 80;
-    // a linear matrix is only factored once, so just the time to solve it matters, and
-    // the sparse solver is faster at that for all but the smallest ones
-    static readonly SPARSE_MIN_LINEAR_SIZE = 9;
+    // SOLVER_AUTO uses the sparse solver for matrices with at least this many rows.  (Found by timing
+    // both on the matrices of the example circuits)
+    static readonly SPARSE_MIN_SIZE = 6;
     solverType: number = SimulationManager.SOLVER_AUTO;
 
     // current timestep (time between iterations)
@@ -2025,18 +2020,15 @@ export class SimulationManager {
 		a[i][j] = inva[i][j];
     }
 
-    // decide which solver to use for a matrix.  This is done when it's first factored, rather than
-    // in stampCircuit(), because nonlinear elements don't stamp all their entries until doStep()
+    // decide which solver to use for a matrix, when it's first factored
     static chooseSolver(cm: CircuitMatrix): void {
 	const type = SimulationManager.theSim?.solverType ?? SimulationManager.SOLVER_DENSE;
 	if (type === SimulationManager.SOLVER_SPARSE)
 	    cm.useSparse = true;
 	else if (type === SimulationManager.SOLVER_DENSE)
 	    cm.useSparse = false;
-	else if (cm.nonLinear)
-	    cm.useSparse = Math.pow(cm.size, 3) > SimulationManager.SPARSE_MIN_RATIO * cm.stamped.length;
-	else
-	    cm.useSparse = cm.size >= SimulationManager.SPARSE_MIN_LINEAR_SIZE;
+	else // SOLVER_AUTO
+	    cm.useSparse = cm.size >= SimulationManager.SPARSE_MIN_SIZE;
 	cm.solverChosen = true;
     }
 
