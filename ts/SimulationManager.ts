@@ -1660,6 +1660,9 @@ export class SimulationManager {
     converged: boolean = false;
     subIterations: number = 0;
 
+    // time steps per second of real time that the speed bar asks for
+    getStepRate(): number { return Math.trunc(160 * this.app.getIterCount()); }
+
     runCircuit(didAnalyze: boolean): void {
 	if (this.matrices == null || this.elmList.length === 0) {
 	    this.matrices = null;
@@ -1669,7 +1672,7 @@ export class SimulationManager {
 	//const maxIter = this.app.getIterCount();
 	let debugprint = this.app.dumpMatrix;
 	this.app.dumpMatrix = false;
-	const steprate = Math.trunc(160 * this.app.getIterCount());
+	const steprate = this.getStepRate();
 	let tm = Date.now();
 	let lit = this.lastIterTime;
 	if (lit === 0) {

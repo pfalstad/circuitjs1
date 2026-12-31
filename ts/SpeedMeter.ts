@@ -27,6 +27,9 @@ export class SpeedMeter {
     // simulated seconds per real second, or 0 if not known yet
     speed = 0;
 
+    // true if we're not keeping up with the speed that was asked for, so this is as fast as it goes
+    maxed = false;
+
     // real time (ms) and simulated time at each update in the window, oldest first
     private samples: { wall: number, t: number }[] = [];
     private lastT = 0;
@@ -35,13 +38,14 @@ export class SpeedMeter {
 
     reset(): void {
         this.speed = 0;
+        this.maxed = false;
         this.samples = [];
         this.changed = false;
     }
 
     // call once per frame with the real time in ms, the simulated time in seconds, and a string
-    // that changes when the speed settings do
-    update(running: boolean, wall: number, t: number, settings = ""): void {
+    // that changes when the speed settings do.  target is the speed asked for
+    update(running: boolean, wall: number, t: number, settings = "", target = 0): void {
         if (!running) {
             this.reset();
             return;
@@ -62,8 +66,11 @@ export class SpeedMeter {
             this.samples = this.samples.slice(-1);
         while (this.samples.length > 1 && wall - this.samples[1].wall >= SpeedMeter.WINDOW)
             this.samples.shift();
-        if (this.samples.length > 0)
+        if (this.samples.length > 0) {
             this.speed = (t - this.samples[0].t) * 1000 / (wall - this.samples[0].wall);
+            // (two thresholds, so it doesn't flicker)
+            this.maxed = this.speed < target * (this.maxed ? 0.95 : 0.9);
+        }
         // the interval with the change in it is a mix of old and new speeds, so don't use it again
         if (this.changed)
             this.samples = [];
