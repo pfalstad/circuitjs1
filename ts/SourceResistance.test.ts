@@ -15,7 +15,6 @@ async function run(text: string) {
     vi.spyOn(console, "log").mockImplementation(() => {});
     const app = await makeApp();
     CircuitElm.setDecimalDigits(3, false, false);
-    CircuitElm.setDecimalDigits(1, true, false);
     app.gridSize = 16;
     vi.useFakeTimers();
     loadCircuit(text, app);
@@ -50,15 +49,6 @@ describe("sources that aren't ideal", () => {
         }
         const { info } = await run(loaded(`<v ${at} wf="0" maxv="5"/>`, 100));
         expect(info.join()).not.toMatch(/Rint/);
-    });
-
-    it("one terminal sources have it in their label", async () => {
-        for (const [ir, label] of [["", "+5V"], [` ir="0.1"`, "+5V 100mΩ"]]) {
-            const { e } = await run(loaded(`<R x="0 0 0 -32" f="0" wf="0" maxv="5"${ir}/>`, 100));
-            const draw = vi.spyOn(e, "drawLabeledNode").mockImplementation(() => {});
-            e.drawRail({ setColor() {} });
-            expect(draw.mock.calls[0][1]).toBe(label);
-        }
     });
 
     it("current sources settle right away at their voltage limit", async () => {

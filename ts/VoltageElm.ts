@@ -406,8 +406,6 @@ export class VoltageElm extends CircuitElm {
 		s = this.getShortVoltageText();
 	    else if (showF)
 		s = VoltageElm.getShortUnitText(this.frequency, "Hz");
-	    if (showV && this.internalResistance > 0)
-		s += " " + VoltageElm.getShortUnitText(this.internalResistance, Locale.ohmString);
 	    if (s != null) {
 		const hs = (this.waveform == VoltageElm.WF_DC && (this.flags & VoltageElm.FLAG_CIRCLE_SYMBOL) == 0) ? 16 : this.circleSize;
 		this.drawValues(g, s, hs);
@@ -507,8 +505,6 @@ export class VoltageElm extends CircuitElm {
 		s = this.getShortVoltageText();
 	    else if (showF)
 		s = VoltageElm.getShortUnitText(this.frequency, "Hz");
-	    if (showV && this.internalResistance > 0)
-		s += " " + VoltageElm.getShortUnitText(this.internalResistance, Locale.ohmString);
 	    if (s != null)
 		this.drawValues(g, s, this.circleSize);
 	}

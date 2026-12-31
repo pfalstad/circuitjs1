@@ -98,8 +98,6 @@ void RailElm::drawRail(Graphics &g) {
             s = getShortUnitText(v, "V");
         if (getVoltage() > 0)
             s = "+" + s;
-        if (internalResistance > 0)
-            s += " " + getShortUnitText(internalResistance, Locale::ohmString);
         drawLabeledNode(g, s, point1, lead1);
     } else {
         drawWaveform(g, point2);

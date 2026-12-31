@@ -22,7 +22,6 @@ import { CircuitElm } from "./CircuitElm";
 import { CircuitNode } from "./CircuitNode";
 import { FindPathInfo } from "./FindPathInfo";
 import { Graphics } from "./Graphics";
-import { Locale } from "./Locale";
 import { StringTokenizer } from "./StringTokenizer";
 import { WireRouter } from "./WireRouter";
 
@@ -87,8 +86,6 @@ export class RailElm extends VoltageElm {
                 s = CircuitElm.getShortUnitText(v, "V");
             if (this.getVoltage() > 0)
                 s = "+" + s;
-            if (this.internalResistance > 0)
-                s += " " + CircuitElm.getShortUnitText(this.internalResistance, Locale.ohmString);
             this.drawLabeledNode(g, s, this.point1, this.lead1!);
         } else {
             this.drawWaveform(g, this.point2);
