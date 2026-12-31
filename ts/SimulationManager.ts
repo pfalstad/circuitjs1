@@ -1676,11 +1676,16 @@ export class SimulationManager {
 	this.app.dumpMatrix = false;
 	const steprate = this.getStepRate();
 	let tm = Date.now();
-	let lit = this.lastIterTime;
-	if (lit === 0) {
+	if (this.lastIterTime === 0) {
 	    this.lastIterTime = tm;
 	    return;
 	}
+
+	// time from the start of the last run to the start of this one, which is how much we need to
+	// simulate now.  (If it were from the end of the last run, it would be about 0 when that run
+	// took longer than a frame, so we'd do nothing and wait for the next one)
+	const startTime = tm;
+	const elapsed = startTime - this.lastIterTime;
 
 	// while testing, run a fixed number of steps (a batch), so the results don't depend on
 	// the clock
@@ -1689,7 +1694,7 @@ export class SimulationManager {
 
 	// Check if we don't need to run simulation (for very slow simulation speeds).
 	// If the circuit changed, do at least one iteration to make sure everything is consistent.
-	if (fixedSteps === 0 && 1000 >= steprate * (tm - this.lastIterTime) && !didAnalyze)
+	if (fixedSteps === 0 && 1000 >= steprate * elapsed && !didAnalyze)
 	    return;
 
 	// wire currents are only needed once per frame, to draw them, except for those plotted in a scope
@@ -1841,7 +1846,6 @@ export class SimulationManager {
 //	    SimulationManager.console("set lastrightside at " + this.t + " " + this.lastNodeVoltages);
 
 	    tm = Date.now();
-	    lit = tm;
 
 	    // Check whether enough time has elapsed to perform an *additional* iteration after
 	    // those we have already completed.  But limit total computation time to 50ms (20fps) by default
@@ -1850,12 +1854,12 @@ export class SimulationManager {
 	    if (fixedSteps > 0) {
 		if (this.stepsSinceReset % fixedSteps === 0)
 		    break;
-	    } else if ((this.timeStepCount - timeStepCountAtFrameStart) * 1000 >= steprate * (tm - this.lastIterTime) || (tm - this.app.ui.lastFrameTime > frameTimeLimit))
+	    } else if ((this.timeStepCount - timeStepCountAtFrameStart) * 1000 >= steprate * elapsed || (tm - this.app.ui.lastFrameTime > frameTimeLimit))
 		break;
 	    if (!this.app.simRunning)
 		break;
 	} // for (iter = 1; ; iter++)
-	this.lastIterTime = lit;
+	this.lastIterTime = startTime;
 	this.calcWireCurrents();
 //	System.out.println((System.currentTimeMillis()-lastFrameTime)/(double) iter);
     }
