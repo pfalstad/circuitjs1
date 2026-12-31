@@ -22,6 +22,9 @@ import { VoltageSource } from "./VoltageSource";
 import { SparseLU } from "./matrix/SparseLU";
 import { minimumDegreeOrder } from "./matrix/ColumnOrdering";
 
+// thrown when an element stamps a linear matrix in doStep()
+export class FrozenMatrixError extends Error {}
+
 export class CircuitMatrix {
     matrix: number[][] = [];
     rightSide: number[] = [];
@@ -37,6 +40,9 @@ export class CircuitMatrix {
     // which solver this matrix uses; chosen the first time it's factored after clear()
     useSparse: boolean = false;
     solverChosen: boolean = false;
+    // set once a linear matrix has been factored.  It's not factored again, so changes to it
+    // would be ignored
+    frozen: boolean = false;
     nodeList: CircuitNode[] = [];
     voltageSourceList: VoltageSource[] = [];
 
@@ -59,7 +65,7 @@ export class CircuitMatrix {
         this.stampedFlags = new Uint8Array(sz * sz);
         this.stamped = [];
         this.stampedSorted = true;
-        this.useSparse = this.solverChosen = false;
+        this.useSparse = this.solverChosen = this.frozen = false;
     }
 
     // get the order for the sparse solver to eliminate columns in.  Any order gives the right answer,
@@ -75,6 +81,8 @@ export class CircuitMatrix {
     }
 
     stamp(row: number, col: number, x: number): void {
+        if (this.frozen)
+            throw new FrozenMatrixError();
         this.matrix[row][col] += x;
         const k = col * this.size + row;
         if (!this.stampedFlags[k]) {

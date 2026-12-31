@@ -21,7 +21,7 @@ import type { OpAmpElm } from "./OpAmpElm";
 import { Point } from "./Point";
 import { CircuitNode } from "./CircuitNode";
 import { CircuitNodeLink } from "./CircuitNodeLink";
-import { CircuitMatrix } from "./CircuitMatrix";
+import { CircuitMatrix, FrozenMatrixError } from "./CircuitMatrix";
 import { VoltageSource } from "./VoltageSource";
 import { CirSim } from "./CirSim";
 import { Locale } from "./Locale";
@@ -1336,10 +1336,21 @@ export class SimulationManager {
 	    m.nonLinear = false;
 	}
 
-	// set nonLinear flag per matrix
+	// find the matrices that nonlinear elements could stamp in doStep().  The others are only
+	// factored once, below
 	if (this.circuitNonLinear) {
-	    for (i = 0; i !== this.matrices!.length; i++)
-		this.matrices![i].nonLinear = true;
+	    for (const ce of this.elmList) {
+		if (!ce.nonLinear())
+		    continue;
+		for (const cn of ce.nodes)
+		    if (cn?.matrix)
+			cn.matrix.nonLinear = true;
+	    }
+	    for (i = 0; i !== this.voltageSourceCount; i++) {
+		const vs = this.voltageSources[i];
+		if (vs.elm.nonLinear())
+		    vs.matrix!.nonLinear = true;
+	    }
 	}
 
 	this.connectUnconnectedNodes();
@@ -1370,6 +1381,7 @@ export class SimulationManager {
 		if (!SimulationManager.lu_factor(m.matrix, m.size, m.permute, m)) {
 		    this.stop("Singular matrix!", null);
 		}
+		m.frozen = true;
 	    }
 	}
 
@@ -1723,8 +1735,16 @@ export class SimulationManager {
 			}
 		    }
 		}
-		for (i = 0; i !== this.elmArr.length; i++)
-		    this.elmArr[i].doStep();
+		i = 0;
+		try {
+		    for (; i !== this.elmArr.length; i++)
+			this.elmArr[i].doStep();
+		} catch (e) {
+		    // an element that does this needs to return true from nonLinear()
+		    if (e instanceof FrozenMatrixError)
+			this.stop("Linear element changed the matrix in doStep()", this.elmArr[i]);
+		    throw e;
+		}
 		const printit = debugprint;
 		debugprint = false;
 		for (let mi = 0; mi !== this.matrices!.length; mi++) {
@@ -1750,9 +1770,9 @@ export class SimulationManager {
 			    SimulationManager.console(x);
 			}
 		    }
+		    if (this.converged && subiter > 0)
+			continue;
 		    if (m.nonLinear) {
-			if (this.converged && subiter > 0)
-			    continue;
 			if (!SimulationManager.lu_factor(m.matrix, m.size, m.permute, m))
 			    this.stop("Singular matrix!", null);
 		    }
