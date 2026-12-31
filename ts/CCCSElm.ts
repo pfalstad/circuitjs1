@@ -90,8 +90,33 @@ export class CCCSElm extends VCCSElm {
         sim.stampNonLinear(this.nodes[this.inputCount + 1]);
     }
 
+    // true if the output current needs to be recalculated from the final input currents
+    private outputStale: boolean = false;
+
+    isConverged(): boolean {
+        // (doStep() also needs to update the input currents if they come from other elements, and
+        // check the v()/i() references)
+        if (this.broken || this.isSpiceStyle() || this.engine.getRefCount() > 0)
+            return false;
+        if (!this.currentsConverged())
+            return false;
+        this.outputStale = true;
+        return true;
+    }
+
+    private currentsConverged(): boolean {
+        const convergeLimit = this.getConvergeLimit() * 0.1;
+        for (let i = 0; i <= this.inputPairCount; i++) {
+            const cur = this.pins[i * 2 + 1].current;
+            if (Math.abs(cur - this.lastCurrents[i]) > convergeLimit)
+                return false;
+        }
+        return true;
+    }
+
     doStep(): void {
         const sim = SimulationManager.theSim;
+        this.outputStale = false;
 
         if (this.broken) {
             this.pins[this.inputCount].current = 0;
@@ -106,12 +131,8 @@ export class CCCSElm extends VCCSElm {
         }
 
         // check convergence
-        const convergeLimit = this.getConvergeLimit() * 0.1;
-        for (let i = 0; i <= this.inputPairCount; i++) {
-            const cur = this.pins[i * 2 + 1].current;
-            if (Math.abs(cur - this.lastCurrents[i]) > convergeLimit)
-                sim.converged = false;
-        }
+        if (!this.currentsConverged())
+            sim.converged = false;
 
         for (let i = 0; i <= this.inputPairCount; i++)
             this.lastCurrents[i] = this.pins[i * 2 + 1].current;
@@ -171,6 +192,14 @@ export class CCCSElm extends VCCSElm {
     }
 
     stepFinished(): void {
+        if (this.outputStale && this.expr != null) {
+            for (let i = 0; i !== this.inputPairCount; i++)
+                this.setCurrentExprValue(i, this.pins[i * 2 + 1].current);
+            const v0 = this.expr.eval(this.exprState);
+            this.pins[this.inputCount].current     = v0;
+            this.pins[this.inputCount + 1].current = -v0;
+        }
+        this.outputStale = false;
         this.exprState.updateLastValues(this.pins[this.inputCount].current);
     }
 
