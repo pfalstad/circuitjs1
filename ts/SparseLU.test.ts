@@ -23,7 +23,7 @@ function entriesOf(a: number[][]): number[] {
 
 function factor(a: number[][], q: Int32Array | null): SparseLU {
     const lu = new SparseLU();
-    expect(lu.setA(DMatrixSparseCSC.convertEntries(a, entriesOf(a), 0), q)).toBe(true);
+    expect(lu.setA(DMatrixSparseCSC.convert(a, 0), q)).toBe(true);
     return lu;
 }
 
@@ -90,6 +90,6 @@ describe("sparse solver column ordering", () => {
         for (let i = 0; i < 20; i++)
             a[i][5] = 0;
         const q = minimumDegreeOrder(20, entriesOf(a));
-        expect(new SparseLU().setA(DMatrixSparseCSC.convertEntries(a, entriesOf(a), 0), q)).toBe(false);
+        expect(new SparseLU().setA(DMatrixSparseCSC.convert(a, 0), q)).toBe(false);
     });
 });

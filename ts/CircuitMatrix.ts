@@ -20,6 +20,7 @@
 import { CircuitNode } from "./CircuitNode";
 import { VoltageSource } from "./VoltageSource";
 import { SparseLU } from "./matrix/SparseLU";
+import { DMatrixSparseCSC } from "./matrix/DMatrixSparseCSC";
 import { minimumDegreeOrder } from "./matrix/ColumnOrdering";
 
 // thrown when an element stamps a linear matrix in doStep()
@@ -44,6 +45,8 @@ export class CircuitMatrix {
     // would be ignored
     frozen: boolean = false;
     nodeList: CircuitNode[] = [];
+    // the elements connected to those nodes that have a calculateCurrent(), each listed once
+    currentElms: any[] = [];  // CircuitElm[]
     voltageSourceList: VoltageSource[] = [];
 
     // the entries stamped since clear(), as col*size+row; every other entry of
@@ -52,6 +55,12 @@ export class CircuitMatrix {
     stamped: number[] = [];
     stampedSorted: boolean = true;
     private stampedFlags: Uint8Array = new Uint8Array(0);
+
+    // for the sparse solver: the row of each entry in stamped (when sorted), where each column starts
+    // in it, and the matrix we convert it to.  Kept until more entries are stamped
+    private entryRows: Int32Array | null = null;
+    private columnStarts: Int32Array = new Int32Array(0);
+    private sparse: DMatrixSparseCSC | null = null;
 
     // order for the sparse solver to eliminate columns in, and how many entries were stamped
     // when we found it
@@ -65,7 +74,71 @@ export class CircuitMatrix {
         this.stampedFlags = new Uint8Array(sz * sz);
         this.stamped = [];
         this.stampedSorted = true;
+        this.entryRows = null;
         this.useSparse = this.solverChosen = this.frozen = false;
+    }
+
+    private indexEntries(): void {
+        const n = this.size;
+        const st = this.stamped;
+        if (!this.stampedSorted) {
+            st.sort((x, y) => x - y);
+            this.stampedSorted = true;
+        }
+        const rows = this.entryRows = new Int32Array(st.length);
+        const starts = this.columnStarts = new Int32Array(n + 1);
+        for (let k = 0; k !== st.length; k++) {
+            const row = rows[k] = st[k] % n;
+            starts[(st[k] - row) / n + 1]++;
+        }
+        for (let col = 0; col !== n; col++)
+            starts[col + 1] += starts[col];
+        this.sparse = new DMatrixSparseCSC(n, n, st.length);
+    }
+
+    // convert matrix for the sparse solver.  The result is only good until the next call
+    toSparse(): DMatrixSparseCSC {
+        if (this.entryRows === null)
+            this.indexEntries();
+        const rows = this.entryRows!, starts = this.columnStarts, a = this.matrix, dst = this.sparse!;
+        const nzRows = dst.nz_rows, nzValues = dst.nz_values, tol = DMatrixSparseCSC.EPS;
+        let len = 0;
+        for (let col = 0; col !== this.size; col++) {
+            dst.col_idx[col] = len;
+            for (let k = starts[col]; k !== starts[col + 1]; k++) {
+                const value = a[rows[k]][col];
+                // (written this way so NaN is kept)
+                if (!(Math.abs(value) <= tol)) {
+                    nzRows[len] = rows[k];
+                    nzValues[len++] = value;
+                }
+            }
+        }
+        dst.col_idx[this.size] = dst.nz_length = len;
+        return dst;
+    }
+
+    // set matrix back to origMatrix, to start a new iteration
+    restore(): void {
+        const n = this.size, a = this.matrix, orig = this.origMatrix;
+        if (!this.useSparse) {
+            for (let i = 0; i !== n; i++)
+                for (let j = 0; j !== n; j++)
+                    a[i][j] = orig[i][j];
+            return;
+        }
+        // the sparse lu_factor leaves matrix alone, so only stamped entries can differ
+        const rows = this.entryRows, starts = this.columnStarts;
+        if (rows !== null) {
+            for (let col = 0; col !== n; col++)
+                for (let k = starts[col]; k !== starts[col + 1]; k++)
+                    a[rows[k]][col] = orig[rows[k]][col];
+            return;
+        }
+        for (const e of this.stamped) {
+            const row = e % n, col = (e - row) / n;
+            a[row][col] = orig[row][col];
+        }
     }
 
     // get the order for the sparse solver to eliminate columns in.  Any order gives the right answer,
@@ -89,6 +162,7 @@ export class CircuitMatrix {
             this.stampedFlags[k] = 1;
             this.stamped.push(k);
             this.stampedSorted = false;
+            this.entryRows = null;
         }
     }
 }

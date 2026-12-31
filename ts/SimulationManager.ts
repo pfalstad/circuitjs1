@@ -26,7 +26,6 @@ import { VoltageSource } from "./VoltageSource";
 import { CirSim } from "./CirSim";
 import { Locale } from "./Locale";
 
-import { DMatrixSparseCSC } from "./matrix/DMatrixSparseCSC";
 import { SparseLU } from "./matrix/SparseLU";
 import { HookRegistry } from "./HookRegistry";
 import { parseIntStrict } from "./NumberParse";
@@ -1126,6 +1125,16 @@ export class SimulationManager {
 	    m.nodeList.push(cn);
 	}
 
+	// list the elements that setNodeVoltages() needs to call calculateCurrent() for
+	for (const m of this.matrices) {
+	    const elms = new Set<any>();
+	    for (const cn of m.nodeList)
+		for (const cnl of cn.links)
+		    if (cnl.elm.hasCalculateCurrent())
+			elms.add(cnl.elm);
+	    m.currentElms = [...elms];
+	}
+
 	// ground node: row=0, no matrix
 	CircuitNode.ground.row = 0;
 	CircuitNode.ground.matrix = null;
@@ -1722,18 +1731,7 @@ export class SimulationManager {
 		    for (i = 0; i !== m.size; i++)
 			m.rightSide[i] = m.origRightSide[i];
 		    if (m.nonLinear) {
-			if (m.useSparse) {
-			    // the sparse lu_factor leaves m.matrix alone, so only stamped entries can differ
-			    const st = m.stamped;
-			    for (let k = 0; k !== st.length; k++) {
-				const r = st[k] % m.size, c = (st[k] - r) / m.size;
-				m.matrix[r][c] = m.origMatrix[r][c];
-			    }
-			} else {
-			    for (i = 0; i !== m.size; i++)
-				for (j = 0; j !== m.size; j++)
-				    m.matrix[i][j] = m.origMatrix[i][j];
-			}
+			m.restore();
 		    }
 		}
 		i = 0;
@@ -1906,16 +1904,10 @@ export class SimulationManager {
 
     // set node voltages in each element given an array of node voltages for one matrix
     setNodeVoltages(m: CircuitMatrix, nv: number[]): void {
-	let j: number, k: number;
-	for (j = 0; j !== m.nodeList.length; j++) {
-	    const cn = m.nodeList[j];
-	    const res = nv[cn.row-1];
-	    cn.v = res;
-	    for (k = 0; k !== cn.links.length; k++) {
-		const cnl = cn.links[k];
-		cnl.elm.calculateCurrent();
-	    }
-	}
+	for (const cn of m.nodeList)
+	    cn.v = nv[cn.row-1];
+	for (const ce of m.currentElms)
+	    ce.calculateCurrent();
     }
 
     // we removed wires from the matrix to speed things up.  in order to display wire currents,
@@ -2050,13 +2042,8 @@ export class SimulationManager {
 	if (!cm.solverChosen)
 	    SimulationManager.chooseSolver(cm);
 	if (cm.useSparse) {
-	    if (!cm.stampedSorted) {
-		cm.stamped.sort((x, y) => x - y);
-		cm.stampedSorted = true;
-	    }
-	    const sparse = DMatrixSparseCSC.convertEntries(a, cm.stamped, DMatrixSparseCSC.EPS);
 	    if (cm.sparseLU === null) cm.sparseLU = new SparseLU();
-	    return cm.sparseLU.setA(sparse, cm.getColumnOrder());
+	    return cm.sparseLU.setA(cm.toSparse(), cm.getColumnOrder());
 	}
 	return SimulationManager.lu_factor_dense(a, n, ipvt);
     }

@@ -334,6 +334,8 @@ export abstract class CircuitElm implements Editable {
     // calculate current in response to node voltages changing
     calculateCurrent(): void {}
 
+    hasCalculateCurrent(): boolean { return this.calculateCurrent !== CircuitElm.prototype.calculateCurrent; }
+
     // calculate post locations and other convenience values used for drawing.  Called when element is moved
     setPoints(): void {
         this.dx = this.x2 - this.x; this.dy = this.y2 - this.y;
