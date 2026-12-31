@@ -189,9 +189,14 @@ export class SimulationManager {
     static readonly SOLVER_AUTO   = 0;
     static readonly SOLVER_DENSE  = 1;
     static readonly SOLVER_SPARSE = 2;
-    static readonly SPARSE_THRESHOLD = 150;
+    // SOLVER_AUTO uses the sparse solver for a nonlinear matrix if it has more than this many
+    // entries for each one that's stamped.  (Found by timing both solvers on the matrices of
+    // the example circuits.  This picks the faster one much more often than size alone does.)
+    static readonly SPARSE_MIN_RATIO = 6.5;
+    // a linear matrix is only factored once, so just the time to solve it matters, and
+    // the sparse solver is faster at that for all but the smallest ones
+    static readonly SPARSE_MIN_LINEAR_SIZE = 9;
     solverType: number = SimulationManager.SOLVER_AUTO;
-    usingSparse: boolean = false;
 
     // current timestep (time between iterations)
     timeStep: number = 0;
@@ -1346,11 +1351,9 @@ export class SimulationManager {
 	}
 
 	// save original matrices for restoring during nonlinear iterations
-	let maxMatrixSize = 0;
 	for (let mi = 0; mi !== this.matrices.length; mi++) {
 	    const m = this.matrices[mi];
 	    const sz = m.size;
-	    if (sz > maxMatrixSize) maxMatrixSize = sz;
 	    for (i = 0; i !== sz; i++)
 		m.origRightSide[i] = m.rightSide[i];
 	    for (i = 0; i !== sz; i++)
@@ -1358,13 +1361,6 @@ export class SimulationManager {
 		    m.origMatrix[i][j2] = m.matrix[i][j2];
 	    //SimulationManager.console("matrix " + mi + " size: " + sz);
 	}
-	// determine which solver to use (AUTO uses the largest matrix size to decide)
-	if (this.solverType === SimulationManager.SOLVER_SPARSE)
-	    this.usingSparse = true;
-	else if (this.solverType === SimulationManager.SOLVER_DENSE)
-	    this.usingSparse = false;
-	else // SOLVER_AUTO
-	    this.usingSparse = (maxMatrixSize >= SimulationManager.SPARSE_THRESHOLD);
 	// if a matrix is linear, we can do the lu_factor here instead of
 	// needing to do it every frame
 	for (let mi = 0; mi !== this.matrices.length; mi++) {
@@ -1712,7 +1708,7 @@ export class SimulationManager {
 		    for (i = 0; i !== m.size; i++)
 			m.rightSide[i] = m.origRightSide[i];
 		    if (m.nonLinear) {
-			if (this.usingSparse) {
+			if (m.useSparse) {
 			    // the sparse lu_factor leaves m.matrix alone, so only stamped entries can differ
 			    const st = m.stamped;
 			    for (let k = 0; k !== st.length; k++) {
@@ -1977,10 +1973,26 @@ export class SimulationManager {
 		a[i][j] = inva[i][j];
     }
 
-    // Dispatching lu_factor: uses sparse or dense solver based on solverType setting
+    // decide which solver to use for a matrix.  This is done when it's first factored, rather than
+    // in stampCircuit(), because nonlinear elements don't stamp all their entries until doStep()
+    static chooseSolver(cm: CircuitMatrix): void {
+	const type = SimulationManager.theSim?.solverType ?? SimulationManager.SOLVER_DENSE;
+	if (type === SimulationManager.SOLVER_SPARSE)
+	    cm.useSparse = true;
+	else if (type === SimulationManager.SOLVER_DENSE)
+	    cm.useSparse = false;
+	else if (cm.nonLinear)
+	    cm.useSparse = cm.size * cm.size > SimulationManager.SPARSE_MIN_RATIO * cm.stamped.length;
+	else
+	    cm.useSparse = cm.size >= SimulationManager.SPARSE_MIN_LINEAR_SIZE;
+	cm.solverChosen = true;
+    }
+
+    // Dispatching lu_factor: uses the sparse or dense solver, as chosen for this matrix
     static lu_factor(a: number[][], n: number, ipvt: number[], cm: CircuitMatrix): boolean {
-	const sm = SimulationManager.theSim;
-	if (sm !== null && sm.usingSparse) {
+	if (!cm.solverChosen)
+	    SimulationManager.chooseSolver(cm);
+	if (cm.useSparse) {
 	    if (!cm.stampedSorted) {
 		cm.stamped.sort((x, y) => x - y);
 		cm.stampedSorted = true;
@@ -2077,10 +2089,9 @@ export class SimulationManager {
 	return true;
     }
 
-    // Dispatching lu_solve: uses sparse or dense solver based on solverType setting
+    // Dispatching lu_solve: uses whichever solver lu_factor used
     static lu_solve(a: number[][], n: number, ipvt: number[], b: number[], cm: CircuitMatrix): void {
-	const sm = SimulationManager.theSim;
-	if (sm !== null && sm.usingSparse && cm.sparseLU !== null) {
+	if (cm.useSparse && cm.sparseLU !== null) {
 	    cm.sparseLU.solve(b, b);
 	    return;
 	}

@@ -33,6 +33,9 @@ export class CircuitMatrix {
     nodeVoltages: number[] = [];
     lastNodeVoltages: number[] | null = null;
     sparseLU: SparseLU | null = null;
+    // which solver this matrix uses; chosen the first time it's factored after clear()
+    useSparse: boolean = false;
+    solverChosen: boolean = false;
     nodeList: CircuitNode[] = [];
     voltageSourceList: VoltageSource[] = [];
 
@@ -50,6 +53,7 @@ export class CircuitMatrix {
         this.stampedFlags = new Uint8Array(sz * sz);
         this.stamped = [];
         this.stampedSorted = true;
+        this.useSparse = this.solverChosen = false;
     }
 
     stamp(row: number, col: number, x: number): void {
