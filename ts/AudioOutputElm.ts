@@ -27,9 +27,13 @@ import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { EditInfo } from "./EditInfo";
 import { Choice } from "./Choice";
 import { Locale } from "./Locale";
+import { LiveAudio } from "./LiveAudio";
 import { parseIntStrict, parseFloatStrict } from "./NumberParse";
 
 export class AudioOutputElm extends CircuitElm {
+    // play live, as the simulation runs, if it's fast enough.  Otherwise, play what was recorded
+    static readonly FLAG_LIVE = 1;
+    static readonly LIVE_CHECK_TIME = 3;    // seconds
     dataCount: number = 0;
     dataPtr: number = 0;
     data: number[] = [];
@@ -39,6 +43,13 @@ export class AudioOutputElm extends CircuitElm {
     volumeSlider: HTMLInputElement | null = null;
     volume: number = 1;                 // slider position, 0 to 1
     playing: HTMLAudioElement | null = null;    // last recording played
+    live: LiveAudio | null = null;      // while playing live
+    canGoLive: boolean = false;         // in live mode, and running fast enough
+    // for noticing that the simulation is too slow for live audio: when to check (0 to start
+    // timing), the simulated seconds since it started, and when the last sample was
+    liveCheckAt: number = 0;
+    liveTime: number = 0;
+    liveLast: number = 0;
     samplingRate: number = 0;
     labelNum: number = 0;
     duration: number = 0;
@@ -115,9 +126,8 @@ export class AudioOutputElm extends CircuitElm {
     reset(): void {
         this.dataPtr = 0;
         this.dataFull = false;
-        this.dataSampleCount = 0;
-        this.nextDataSample = 0;
-        this.dataSample = 0;
+        this.dataStart = 0;
+        this.partialSum = this.partialTime = 0;
     }
     setPoints(): void {
         super.setPoints();
@@ -155,24 +165,35 @@ export class AudioOutputElm extends CircuitElm {
         arr[4] = "samples = " + ct + (this.dataFull ? "" : "/" + this.dataCount);
     }
 
-    dataSampleCount: number = 0;
-    nextDataSample: number = 0;
-    dataSample: number = 0;
+    // the sample being recorded: voltage * time so far, and the time it covers
+    partialSum: number = 0;
+    partialTime: number = 0;
 
-    stepFinished(): void {
-        this.dataSample += this.nodes[0].v;
-        this.dataSampleCount++;
-        if (CircuitElm.sim.t >= this.nextDataSample) {
-            this.nextDataSample += this.sampleStep;
-            this.data[this.dataPtr++] = this.dataSample / this.dataSampleCount;
-            this.dataSampleCount = 0;
-            this.dataSample = 0;
+    /** Records the input being at `v` for the next `dt` seconds. Each sample is the exact average
+     * over its period, so how long the time step is, and whether the sampling rate is a multiple
+     * of it, don't matter. */
+    addLevel(v: number, dt: number): void {
+        while (dt > 0) {
+            const need = this.sampleStep - this.partialTime;
+            if (dt < need) {
+                this.partialSum += v * dt;
+                this.partialTime += dt;
+                return;
+            }
+            const sample = (this.partialSum + v * need) / this.sampleStep;
+            this.data[this.dataPtr++] = sample;
+            if (this.live)
+                this.playLive(sample);
+            this.partialSum = this.partialTime = 0;
+            dt -= need;
             if (this.dataPtr >= this.dataCount) {
                 this.dataPtr = 0;
                 this.dataFull = true;
             }
         }
     }
+
+    stepFinished(): void { this.addLevel(this.nodes[0].v, CircuitElm.sim.timeStep); }
 
     setDataCount(): void {
         this.dataCount = Math.floor(this.samplingRate * this.duration);
@@ -181,7 +202,7 @@ export class AudioOutputElm extends CircuitElm {
         this.dataPtr = 0;
         this.dataFull = false;
         this.sampleStep = 1. / this.samplingRate;
-        this.nextDataSample = CircuitElm.sim.t + this.sampleStep;
+        this.partialSum = this.partialTime = 0;
     }
 
     readonly samplingRateChoices = [8000, 11025, 16000, 22050, 44100, 48000];
@@ -201,7 +222,9 @@ export class AudioOutputElm extends CircuitElm {
             }
             return ei;
         }
-        if (n === 2) {
+        if (n === 2)
+            return EditInfo.createCheckbox("Live", this.isLiveMode());
+        if (n === 3) {
             const ei = new EditInfo("", 0, -1, -1);
             const url = AudioOutputElm.getLastBlob();
             if (url === null)
@@ -233,7 +256,17 @@ export class AudioOutputElm extends CircuitElm {
                 AudioOutputElm.lastSamplingRate = nsr;
                 this.setDataCount();
                 this.setTimeStep();
+                if (this.live) {
+                    this.stopLive();
+                    this.startLive();
+                }
             }
+        }
+        if (n === 2) {
+            this.flags = ei.changeFlag(this.flags, AudioOutputElm.FLAG_LIVE);
+            if (!this.isLiveMode())
+                this.stopLive();
+            this.setButtonLabel();
         }
     }
 
@@ -268,7 +301,14 @@ export class AudioOutputElm extends CircuitElm {
 
         const btn = document.createElement("button");
         btn.className = "topButton";
-        btn.addEventListener("click", () => { this.play(); });
+        btn.addEventListener("click", () => {
+            if (this.live)
+                this.stopLive();
+            else if (this.canGoLive)
+                this.startLive();
+            else
+                this.play();
+        });
         row.appendChild(btn);
 
         const vol = document.createElement("input");
@@ -281,6 +321,7 @@ export class AudioOutputElm extends CircuitElm {
         vol.setAttribute("aria-label", vol.title);
         vol.addEventListener("input", () => {
             this.volume = Number(vol.value);
+            this.live?.setVolume(this.getGain());
             if (this.playing)
                 this.playing.volume = this.getGain();
         });
@@ -296,17 +337,78 @@ export class AudioOutputElm extends CircuitElm {
     // loudness is roughly logarithmic, so squaring makes the slider feel more even
     getGain(): number { return this.volume * this.volume; }
 
+    isLiveMode(): boolean { return (this.flags & AudioOutputElm.FLAG_LIVE) !== 0; }
+
+    /** Whether it's playing live now. While it is, the simulation runs no faster than real time (see SimulationManager.getStepRate()). */
+    isLive(): boolean { return this.live !== null; }
+
+    /** Called every frame with the speed the speed bar is asking for, and the actual speed (or 0 if
+     * stopped), in simulated seconds per second. */
+    updateLive(speedWanted: number, speed: number): void {
+        if (this.live && speedWanted < 1)
+            this.stopLive();
+        const can = this.isLiveMode() && speedWanted >= 1 && speed >= .97;
+        if (can !== this.canGoLive) {
+            this.canGoLive = can;
+            this.setButtonLabel();
+        }
+    }
+
+    startLive(): void {
+        this.playing?.pause();
+        this.liveCheckAt = 0;
+        this.live = new LiveAudio(this.samplingRate, this.getGain(), e => {
+            console.log("live audio: " + e);
+            this.stopLive();
+            window.alert(Locale.LS("Live audio is not available in this browser."));
+        });
+        this.setButtonLabel();
+    }
+
+    stopLive(): void {
+        this.live?.stop();
+        this.live = null;
+        this.setButtonLabel();
+    }
+
+    private playLive(sample: number): void {
+        this.live!.push(sample);
+        // compare simulated to real time every few seconds, starting over if there's a pause
+        const now = performance.now();
+        if (this.liveCheckAt === 0 || now - this.liveLast > 250) {
+            this.liveCheckAt = now + AudioOutputElm.LIVE_CHECK_TIME * 1000;
+            this.liveTime = 0;
+        }
+        this.liveLast = now;
+        this.liveTime += this.sampleStep;
+        if (now >= this.liveCheckAt) {
+            this.liveCheckAt = 0;
+            if (this.liveTime < AudioOutputElm.LIVE_CHECK_TIME * .95)
+                this.liveTooSlow();
+        }
+    }
+
+    // the CPU can't keep up, so go back to playing what was recorded
+    private liveTooSlow(): void {
+        this.canGoLive = false;
+        this.stopLive();
+        CircuitElm.app.ui.showToast(Locale.LS("The simulation can't run in real time, so live audio was turned off.  Try a larger time step."), 6000);
+    }
+
     setButtonLabel(): void {
-        let label = "&#9654; " + Locale.LS("Play Audio");
+        if (!this.button)
+            return;
+        let label = this.live ? "\u25a0 " + Locale.LS("Stop Audio") :
+            "\u25b6 " + Locale.LS(this.canGoLive ? "Live Audio" : "Play Audio");
         if (this.labelNum > 1)
             label += " " + this.labelNum;
-        if (this.button)
-            this.button.innerHTML = label;
+        this.button.textContent = label;
     }
 
     delete(): void {
         if (this.controls)
             CircuitElm.app.removeWidgetFromVerticalPanel(this.controls);
+        this.stopLive();
         super.delete();
     }
 

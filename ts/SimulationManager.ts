@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+import type { AudioOutputElm } from "./AudioOutputElm";
 import type { OpAmpElm } from "./OpAmpElm";
 import { Point } from "./Point";
 import { CircuitNode } from "./CircuitNode";
@@ -1651,7 +1652,18 @@ export class SimulationManager {
     subIterations: number = 0;
 
     // time steps per second of real time that the speed bar asks for
-    getStepRate(): number { return Math.trunc(160 * this.app.getIterCount()); }
+    getSpeedBarStepRate(): number { return Math.trunc(160 * this.app.getIterCount()); }
+
+    // time steps per second of real time that we're trying for.  It's no more than real time if we're
+    // playing live audio
+    getStepRate(): number {
+	const rate = this.getSpeedBarStepRate();
+	return this.getAudioOutputs().some(ce => ce.isLive()) ? Math.min(rate, 1 / this.maxTimeStep) : rate;
+    }
+
+    getAudioOutputs(): AudioOutputElm[] {
+	return this.stepFinishedElms.filter(ce => ce.isAudioOutputElm()) as AudioOutputElm[];
+    }
 
     runCircuit(didAnalyze: boolean): void {
 	if (this.matrices == null || this.elmList.length === 0) {

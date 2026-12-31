@@ -988,9 +988,11 @@ export class UIManager {
             this.lastTime = 0;
         }
 
-        this.speedMeter.update(this.app.simRunning, sysTime, this.app.sim.t,
-            this.app.getIterCount() + " " + this.app.sim.maxTimeStep,
-            this.app.sim.getStepRate() * this.app.sim.maxTimeStep);
+        const sim = this.app.sim;
+        this.speedMeter.update(this.app.simRunning, sysTime, sim.t,
+            sim.getStepRate() + " " + sim.maxTimeStep, sim.getStepRate() * sim.maxTimeStep);
+        for (const ce of sim.getAudioOutputs())
+            ce.updateLive(sim.getSpeedBarStepRate() * sim.maxTimeStep, this.speedMeter.speed);
 
         if (sysTime - this.secTime >= 1000) {
             this.framerate = this.frames;
