@@ -41,7 +41,7 @@ export class AudioOutputElm extends CircuitElm {
     button: HTMLButtonElement | null = null;
     controls: HTMLElement | null = null;    // the button and volume slider, in the sidebar
     volumeSlider: HTMLInputElement | null = null;
-    volume: number = 1;                 // slider position, 0 to 1
+    volume: number = .5;                // slider position, 0 to 1
     playing: HTMLAudioElement | null = null;    // last recording played
     live: LiveAudio | null = null;      // while playing live
     canGoLive: boolean = false;         // in live mode, and running fast enough
@@ -83,8 +83,7 @@ export class AudioOutputElm extends CircuitElm {
         CircuitXMLSerializer.dumpAttr(elem, "du", this.duration);
         CircuitXMLSerializer.dumpAttr(elem, "sa", this.samplingRate);
         CircuitXMLSerializer.dumpAttr(elem, "la", this.labelNum);
-        if (this.volume !== 1)
-            CircuitXMLSerializer.dumpAttr(elem, "vo", this.volume);
+        CircuitXMLSerializer.dumpAttr(elem, "vo", this.volume);
     }
 
     undumpXml(xml: CircuitXMLDeserializer): void {
