@@ -132,7 +132,7 @@ tolerance (the C++ results match Node's step for step).
 Ported so far: resistor, capacitor, inductor, switch, ground, wire, voltage
 source (all waveforms), rail, variable rail, potentiometer (with linking),
 labeled node (including bus labels and v(label) references in expressions),
-SPDT/multi-throw switch (with linking), sweep, Zener, LED, transformer (with
+SPDT/multi-throw switch (with linking), sweep, Zener, Schottky, LED, transformer (with
 saturation), analog switches (SPST and SPDT), memristor, transmission line,
 relay (with relay models), relay coil and contact, cross switch, motor
 protection switch, routed wire (with the WireRouter: routing new wires,

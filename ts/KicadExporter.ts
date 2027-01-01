@@ -36,6 +36,7 @@ import { PolarCapacitorElm } from "./PolarCapacitorElm";
 import { InductorElm } from "./InductorElm";
 import { DiodeElm } from "./DiodeElm";
 import type { LEDElm } from "./LEDElm";
+import type { SchottkyElm } from "./SchottkyElm";
 import type { ZenerElm } from "./ZenerElm";
 import { TransistorElm } from "./TransistorElm";
 import { MosfetElm } from "./MosfetElm";
@@ -370,8 +371,8 @@ function describePart(ce: CircuitElm, timeStep: number): Desc | null {
         return { kind: "part", sym: "L", pins: ["1", "2"], value: kicadValue(e.inductance),
                  ...reactance("L", e.inductance, e.initialCurrent, e.seriesResistance) };
     // CircuitJS diodes are anode first; KiCad pin 1 is the cathode
-    if (C === DiodeElm || C === Loaded.LEDElm || C === Loaded.ZenerElm) {
-        const sym = C === Loaded.LEDElm ? "LED" : C === Loaded.ZenerElm ? "DZ" : "D";
+    if (C === DiodeElm || C === Loaded.LEDElm || C === Loaded.ZenerElm || C === Loaded.SchottkyElm) {
+        const sym = C === Loaded.LEDElm ? "LED" : C === Loaded.ZenerElm ? "DZ" : C === Loaded.SchottkyElm ? "DS" : "D";
         const model = e.modelName && !e.modelName.startsWith("default") ? e.modelName : null;
         return { kind: "part", sym, pins: ["2", "1"], value: model ?? KICAD_SYMBOLS[sym].libId.split(":")[1],
                  props: { "Sim.Device": "D", "Sim.Pins": "1=K 2=A", "Sim.Params": simParams(diodeParams(e.model)) } };
