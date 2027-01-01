@@ -114,6 +114,30 @@ test("disabling warnings restores conduction and also switches off failure mode"
     expect(await page.evaluate(() => (window as any).__app.menus.componentFailuresCheckItem.getState())).toBe(false);
 });
 
+test("both options are in the Other Options dialog, and stay consistent", async ({ sim, page }) => {
+    const states = () => page.evaluate(() => {
+        const m = (window as any).__app.menus;
+        return [m.overloadWarningsCheckItem.getState(), m.componentFailuresCheckItem.getState()];
+    });
+    await sim.menu("Options");
+    await page.locator(".menuDropdown:visible").getByText("Other Options...").click();
+    const warnings = sim.dialog.getByLabel("Show Overload Warnings");
+    const failures = sim.dialog.getByLabel("Simulate Component Failures");
+    await expect(warnings).not.toBeChecked();
+    await failures.click();
+    await expect(warnings).toBeChecked();
+    await expect(failures).toBeChecked();
+    expect(await states()).toEqual([true, true]);
+    await warnings.click();
+    await expect(warnings).not.toBeChecked();
+    await expect(failures).not.toBeChecked();
+    expect(await states()).toEqual([false, false]);
+    await warnings.click();
+    await sim.dialog.getByRole("button", { name: "OK" }).click();
+    await expect(sim.dialog).toBeHidden();
+    expect(await states()).toEqual([true, false]);
+});
+
 test("turning warnings on while paused checks the last solved circuit", async ({ sim, page }) => {
     await run(sim);
     await page.evaluate(() => (window as any).__app.setSimRunning(false));
