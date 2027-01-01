@@ -78,6 +78,8 @@ public:
     double triangleFunc(double x);
     void setVoltageSource(int n, VoltageSource *v) override;
     void stamp() override;
+    // doStep() doesn't use the node voltages
+    bool isConverged() override { return true; }
     void doStep() override;
     void stepFinished() override;
     virtual double getVoltage();

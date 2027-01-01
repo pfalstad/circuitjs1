@@ -17,6 +17,7 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#include "LiveAudio.h"
 #include "SimApp.h"
 
 #include <algorithm>
@@ -127,8 +128,12 @@ void SimApp::onTimeStep() {
         scopeManager->timeStep();
 }
 
-bool SimApp::canDelayWireProcessing() {
-    return scopeManager != nullptr && scopeManager->canDelayWireProcessing();
+std::unique_ptr<LiveAudio> SimApp::startLiveAudio(int, double) {
+    return nullptr;
+}
+
+std::unordered_set<CircuitElm *> SimApp::getCurrentPlotElms() {
+    return scopeManager != nullptr ? scopeManager->getCurrentPlotElms() : std::unordered_set<CircuitElm *>();
 }
 
 void SimApp::elementDeleted(CircuitElm *ce) {

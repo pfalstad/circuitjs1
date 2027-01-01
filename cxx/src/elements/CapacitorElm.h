@@ -52,6 +52,8 @@ public:
     void startIteration() override;
     void stepFinished() override;
     void calculateCurrent() override;
+    // doStep() doesn't use the node voltages
+    bool isConverged() override { return true; }
     void doStep() override;
     int getInternalNodeCount() override;
     double getScopeValue(int x) override;

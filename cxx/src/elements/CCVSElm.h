@@ -56,6 +56,8 @@ public:
     void getInfo(std::vector<std::string> &arr) override;
 
 protected:
+    // (not supported for voltage sources)
+    std::optional<std::vector<double>> getLinear() override { return std::nullopt; }
     // our pin inputs are currents, handled by their own loop below, so the generic
     // expression-input machinery only covers the v()/i() references
     int getPinExprInputCount() override { return 0; }

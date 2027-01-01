@@ -93,9 +93,9 @@ status 1 if any test failed; add Qt's `-platform offscreen` for no window.  `--t
 adds Start/Stop/Cancel Test buttons to the side panel for recording a test: Start resets
 the circuit and records switch clicks, Stop saves the circuit with the test added.
 
-Five generated tests have C++ versions in `../auto-tests/cxx`, which `runtests` and the app
-use instead of the shared ones: `multivib-a`, `ujtosc`, `vilnius`, `cir-relax-741` and
-`circuit-324`.  Recent Chrome computes `Math.exp`, `Math.pow`, `Math.sin` and others
+Six generated tests have C++ versions in `../auto-tests/cxx`, which `runtests` and the app
+use instead of the shared ones: `multivib-a`, `multivib-mono`, `ujtosc`, `vilnius`,
+`cir-relax-741` and `circuit-324`.  Recent Chrome computes `Math.exp`, `Math.pow`, `Math.sin` and others
 differently in the last bit from the fdlibm functions used here, and these circuits magnify
 that past the tests' tolerance.  If a change to the solver or an element changes them,
 record them again (in the web version too, with `create-tests.ts --force`):
@@ -218,7 +218,7 @@ File → Save is refused while editing a model, since it would write the model's
 circuit over the file.
 
 Sparse solver: `core/matrix/` is a port of the TS DMatrixSparseCSC/SparseLU (from
-EJML), used for matrices of 150 or more rows, or always when the circuit asks for it.
+EJML), used for matrices of 6 or more rows, or always when the circuit asks for it.
 `SOLVER=n` makes both trace tools use solver n (0=auto, 1=dense, 2=sparse); with
 sparse forced, every example circuit that runs gives bit-identical traces.
 
@@ -251,4 +251,6 @@ Audio: the core does the sampling, scaling and WAV encoding (matching the TS
 version byte for byte; `AUDIOOUT=file` makes both tools save the WAV that Play
 would play).  The app plays it and decodes audio input files (WAV, MP3, FLAC)
 with miniaudio (`src/third_party/miniaudio`, public domain / MIT-0), which
-compiles into the app, so there is nothing extra to install or ship.
+compiles into the app, so there is nothing extra to install or ship.  Live audio is
+`app/LiveAudioPlayer` (the TS LiveAudio class) and `app/LiveAudioStream.h` (its audio
+worklet: buffering, and matching the simulation's speed).

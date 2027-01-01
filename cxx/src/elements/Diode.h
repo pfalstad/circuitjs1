@@ -60,6 +60,8 @@ public:
 
     double limitStep(double vnew, double vold);
     void stamp(const NodeRef &n0, const NodeRef &n1);
+    // see CircuitElm::isConverged()
+    bool isConverged(double voltdiff);
     void doStep(double voltdiff);
     double calculateCurrent(double voltdiff);
 };

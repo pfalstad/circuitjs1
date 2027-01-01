@@ -69,8 +69,7 @@ void AudioOutputElm::dumpXml(XmlElement *doc, XmlElement *elem) {
     CircuitXMLSerializer::dumpAttr(elem, "du", duration);
     CircuitXMLSerializer::dumpAttr(elem, "sa", samplingRate);
     CircuitXMLSerializer::dumpAttr(elem, "la", labelNum);
-    if (volume != 1)
-        CircuitXMLSerializer::dumpAttr(elem, "vo", volume);
+    CircuitXMLSerializer::dumpAttr(elem, "vo", volume);
 }
 
 void AudioOutputElm::undumpXml(CircuitXMLDeserializer &xml) {
@@ -98,9 +97,8 @@ int AudioOutputElm::getNextLabelNum() {
 void AudioOutputElm::reset() {
     dataPtr = 0;
     dataFull = false;
-    dataSampleCount = 0;
-    nextDataSample = 0;
-    dataSample = 0;
+    dataStart = 0;
+    partialSum = partialTime = 0;
 }
 
 void AudioOutputElm::setPoints() {
@@ -140,19 +138,31 @@ void AudioOutputElm::getInfo(std::vector<std::string> &arr) {
     arr[4] = "samples = " + std::to_string(ct) + (dataFull ? "" : "/" + std::to_string(dataCount));
 }
 
-void AudioOutputElm::stepFinished() {
-    dataSample += nodes[0]->v;
-    dataSampleCount++;
-    if (sim->t >= nextDataSample) {
-        nextDataSample += sampleStep;
-        data[dataPtr++] = dataSample / dataSampleCount;
-        dataSampleCount = 0;
-        dataSample = 0;
+void AudioOutputElm::addLevel(double v, double dt) {
+    while (dt > 0) {
+        double need = sampleStep - partialTime;
+        if (dt < need) {
+            partialSum += v * dt;
+            partialTime += dt;
+            return;
+        }
+        double sample = (partialSum + v * need) / sampleStep;
+        // (a duration shorter than one sample leaves nowhere to record it)
+        if (dataPtr < dataCount)
+            data[dataPtr++] = sample;
+        if (live)
+            playLive(sample);
+        partialSum = partialTime = 0;
+        dt -= need;
         if (dataPtr >= dataCount) {
             dataPtr = 0;
             dataFull = true;
         }
     }
+}
+
+void AudioOutputElm::stepFinished() {
+    addLevel(nodes[0]->v, sim->timeStep);
 }
 
 void AudioOutputElm::setDataCount() {
@@ -162,7 +172,7 @@ void AudioOutputElm::setDataCount() {
     dataPtr = 0;
     dataFull = false;
     sampleStep = 1. / samplingRate;
-    nextDataSample = sim->t + sampleStep;
+    partialSum = partialTime = 0;
 }
 
 std::optional<EditInfo> AudioOutputElm::getEditInfo(int n) {
@@ -178,7 +188,9 @@ std::optional<EditInfo> AudioOutputElm::getEditInfo(int n) {
         }
         return ei;
     }
-    if (n == 2) {
+    if (n == 2)
+        return EditInfo::createCheckbox("Live", isLiveMode());
+    if (n == 3) {
         // (TS: a link to download the WAV)
         if (lastWav.empty())
             return std::nullopt;
@@ -201,9 +213,19 @@ void AudioOutputElm::setEditValue(int n, EditInfo &ei) {
             lastSamplingRate = nsr;
             setDataCount();
             setTimeStep();
+            if (live) {
+                stopLive();
+                startLive();
+            }
         }
     }
-    if (n == 2 && !lastWav.empty()) {
+    if (n == 2) {
+        flags = ei.changeFlag(flags, FLAG_LIVE);
+        if (!isLiveMode())
+            stopLive();
+        setButtonLabel();
+    }
+    if (n == 3 && !lastWav.empty()) {
         std::time_t t = std::time(nullptr);
         char buf[64];
         std::strftime(buf, sizeof(buf), "audio-%Y%m%d-%H%M.circuitjs.wav", std::localtime(&t));
@@ -211,8 +233,15 @@ void AudioOutputElm::setEditValue(int n, EditInfo &ei) {
     }
 }
 
+int AudioOutputElm::getStepsPerSample() const {
+    for (int n : {2, 4})
+        if (n * samplingRate >= 64000)
+            return n;
+    return 8;
+}
+
 void AudioOutputElm::setTimeStep() {
-    double target = sampleStep / 8;
+    double target = sampleStep / getStepsPerSample();
     if (sim->maxTimeStep != target) {
         if (okToChangeTimeStep || app->confirm(Locale::LS("Adjust timestep for best audio quality and performance?"))) {
             sim->maxTimeStep = target;
@@ -223,9 +252,18 @@ void AudioOutputElm::setTimeStep() {
 
 void AudioOutputElm::createButton() {
     button = std::make_unique<PanelButton>();
-    button->onClick = [this] { play(); };
+    button->onClick = [this] {
+        if (live)
+            stopLive();
+        else if (canGoLive)
+            startLive();
+        else
+            play();
+    };
     button->onVolume = [this](double v) {
         volume = v;
+        if (live)
+            live->setVolume(getGain());
         if (playing == this)
             app->setAudioVolume(getGain());
     };
@@ -233,18 +271,83 @@ void AudioOutputElm::createButton() {
     app->addButton(button.get());
 }
 
-void AudioOutputElm::setButtonLabel() {
-    std::string label = "\u25B6 " + Locale::LS("Play Audio");
-    if (labelNum > 1)
-        label += " " + std::to_string(labelNum);
-    if (button) {
-        button->label = label;
-        button->volume = volume;
-        app->updateButton(button.get());
+void AudioOutputElm::updateLive(double speedWanted, double speed) {
+    if (live && speedWanted < 1)
+        stopLive();
+    bool can = isLiveMode() && speedWanted >= 1;
+    if (speed >= .97)
+        slowSince = 0;
+    else if (can) {
+        // ignore a short dip, so the label doesn't flicker.  (Opening and closing the audio device
+        // holds up the simulation for a moment, which doesn't happen in the web version)
+        double now = app->currentTimeMillis();
+        if (slowSince == 0)
+            slowSince = now;
+        can = canGoLive && now - slowSince < 1000;
+    }
+    if (can != canGoLive) {
+        canGoLive = can;
+        setButtonLabel();
     }
 }
 
+void AudioOutputElm::startLive() {
+    if (playing == this)
+        app->stopAudio();
+    liveCheckAt = 0;
+    live = app->startLiveAudio(samplingRate, getGain());
+    setButtonLabel();
+    if (!live)
+        app->alert(Locale::LS("Can't play audio"));
+}
+
+void AudioOutputElm::stopLive() {
+    if (!live)
+        return;
+    live.reset();
+    setButtonLabel();
+}
+
+void AudioOutputElm::playLive(double sample) {
+    live->push(sample);
+    // compare simulated to real time every few seconds, starting over if there's a pause
+    double now = app->currentTimeMillis();
+    if (liveCheckAt == 0 || now - liveLast > 250) {
+        liveCheckAt = now + LIVE_CHECK_TIME * 1000;
+        liveTime = 0;
+    }
+    liveLast = now;
+    liveTime += sampleStep;
+    if (now >= liveCheckAt) {
+        liveCheckAt = 0;
+        if (liveTime < LIVE_CHECK_TIME * .95)
+            liveTooSlow();
+    }
+}
+
+void AudioOutputElm::liveTooSlow() {
+    canGoLive = false;
+    stopLive();
+    app->showToast(Locale::LS("The simulation can't run in real time, so live audio was turned off.  Try a larger time step."), 6000);
+}
+
+void AudioOutputElm::setButtonLabel() {
+    if (button == nullptr)
+        return;
+    std::string num = labelNum > 1 ? " " + std::to_string(labelNum) : "";
+    std::string stop = "\u25A0 " + Locale::LS("Stop Audio") + num;
+    std::string goLive = "\u25B6 " + Locale::LS("Live Audio") + num;
+    std::string playRecorded = "\u25B6 " + Locale::LS("Play Audio") + num;
+    button->label = live ? stop : canGoLive ? goLive : playRecorded;
+    button->labels = {playRecorded};
+    if (isLiveMode())
+        button->labels = {playRecorded, goLive, stop};
+    button->volume = volume;
+    app->updateButton(button.get());
+}
+
 void AudioOutputElm::deleteElm() {
+    stopLive();
     if (button)
         app->removeButton(button.get());
     CircuitElm::deleteElm();

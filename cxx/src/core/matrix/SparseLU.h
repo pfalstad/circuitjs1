@@ -19,6 +19,7 @@
 
 #pragma once
 
+#include <memory>
 #include <vector>
 
 #include "DGrowArray.h"
@@ -32,7 +33,14 @@ public:
     int AnumRows = 0;
     int AnumCols = 0;
 
-    bool setA(const DMatrixSparseCSC &A);
+    // when reusing the pivots from last time, each has to be at least this fraction of the largest
+    // entry we could have used instead
+    static constexpr double REUSE_PIVOT_TOL = 1e-3;
+
+    // factor A, eliminating columns in order q (or the natural order if it's null).  If A is the same
+    // object as last time, its entries must be in the same places; only the values can be different.
+    // (We keep a reference to both, so a new object can't be mistaken for an old one)
+    bool setA(const std::shared_ptr<DMatrixSparseCSC> &A, const std::shared_ptr<const std::vector<int>> &q = nullptr);
     bool decompose(const DMatrixSparseCSC &A);
 
     // B and X may be the same vector
@@ -65,7 +73,24 @@ private:
 
     bool singular = false;
 
+    // the order to eliminate the columns in (see minimumDegreeOrder()), or null for the natural order
+    std::shared_ptr<const std::vector<int>> q;
+
     bool performLU(const DMatrixSparseCSC &A);
+
+    // the matrix that we last factored, and the row of L or U that each entry of A goes in
+    std::shared_ptr<DMatrixSparseCSC> lastA;
+    std::vector<int> pivotRows;
+
+    // A's values when we last factored it, and which columns of L and U refactor() calculated again
+    std::vector<double> lastValues;
+    std::vector<unsigned char> changed;
+
+    // factor A using the same pivots, and so the same structure for L and U, as last time.  This is much
+    // faster since we only need to calculate the values, and only in the columns that could be different:
+    // those where A has changed, or that depend on another one that's different.  Returns false if one
+    // of the pivots is too small now, in which case it needs to be factored from scratch.
+    bool refactor(const DMatrixSparseCSC &A);
 
     DGrowArray gx;
     DGrowArray gb;

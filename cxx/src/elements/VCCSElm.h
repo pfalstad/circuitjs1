@@ -48,7 +48,8 @@ public:
     void resolveExprRefs(std::vector<CircuitElm *> &elmList) override { engine.resolveRefs(elmList); }
     void setParentList(std::vector<CircuitElm *> &elmList) override;
     std::string getChipName() override { return "VCCS~"; }
-    bool nonLinear() override { return true; }
+    bool nonLinear() override { return !getLinear(); }
+    bool hasDoStep() const override { return !linear; }
     bool isDigitalChip() override { return false; }
     void stamp() override;
     virtual bool hasCurrentOutput() { return true; }
@@ -73,6 +74,12 @@ public:
     bool validate() override;
 
 protected:
+    // if the output is a linear function of the inputs, stamp() can do everything, so we don't need
+    // doStep().  This has the coefficient of each input, and then the constant, or nothing if not linear
+    std::optional<std::vector<double>> linear;
+    // get that for the current expression
+    virtual std::optional<std::vector<double>> getLinear();
+
     // (re)size the engine arrays for our current pin input count.  called from
     // setupPins() and parseExpr(), since either can change the input count.
     void allocExprArrays() { engine.alloc(getPinExprInputCount()); }

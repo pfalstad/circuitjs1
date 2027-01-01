@@ -472,6 +472,15 @@ bool MosfetElm::nonConvergence(double last, double now) {
     return true;
 }
 
+bool MosfetElm::isConverged() {
+    if (nonConvergence(lastv0, nodes[0]->v) || nonConvergence(lastv1, nodes[1]->v) || nonConvergence(lastv2, nodes[2]->v))
+        return false;
+    if (!doBodyDiode())
+        return true;
+    double vb = nodes[bodyTerminal]->v;
+    return diodeB1.isConverged(pnp * (vb - nodes[1]->v)) && diodeB2.isConverged(pnp * (vb - nodes[2]->v));
+}
+
 void MosfetElm::stepFinished() {
     calculate(true);
 

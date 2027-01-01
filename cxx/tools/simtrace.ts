@@ -69,7 +69,7 @@ function makeApp(): any {
         locateElm: (e: any) => elmList.indexOf(e),
         mouse: withStubs({ scopePlotRoles: new Set(), highlightedNode: null, dragElm: null,
                            transformX: (x: number) => x, transformY: (y: number) => y }),
-        scopeManager: withStubs({ canDelayWireProcessing: () => false, scopeCount: 0, scopes: [],
+        scopeManager: withStubs({ getCurrentPlotElms: () => new Set(), scopeCount: 0, scopes: [],
                                   scopeSelected: -1, scopeMenuIsSelected: () => false,
                                   addScope(sc: any) {
                                       if (sc.position < 0) sc.position = this.scopeCount;

@@ -1421,11 +1421,10 @@ bool Scope::showingElm(const CircuitElm *e) const {
     return false;
 }
 
-bool Scope::viewingWire() const {
+void Scope::addCurrentPlotElms(std::unordered_set<CircuitElm *> &elms) const {
     for (auto &p : plots)
-        if (p->elm != nullptr && p->elm->isWireEquivalent())
-            return true;
-    return false;
+        if (p->elm != nullptr && p->value != VAL_VOLTAGE)
+            elms.insert(p->elm);
 }
 
 void Scope::addScopePlotRoles(std::unordered_map<CircuitElm *, std::string> &roles) const {

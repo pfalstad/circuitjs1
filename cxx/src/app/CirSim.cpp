@@ -83,6 +83,8 @@
 #include "core/RelayModel.h"
 #include "core/SubcircuitModel.h"
 #include "AudioPlayer.h"
+#include "LiveAudioPlayer.h"
+#include "elements/AudioOutputElm.h"
 #include "CommandPalette.h"
 #include "CommandPaletteRegistry.h"
 #include "core/PanelButton.h"
@@ -572,7 +574,7 @@ bool CirSim::isDarkTheme() {
     return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
 }
 
-void CirSim::showToast(const QString &msg) {
+void CirSim::showToast(const QString &msg, int ms) {
     if (toastLabel == nullptr) {
         toastLabel = new QLabel(canvas);
         toastLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -587,7 +589,7 @@ void CirSim::showToast(const QString &msg) {
     toastLabel->move((canvas->width() - toastLabel->width()) / 2, canvas->height() - toastLabel->height() - 30);
     toastLabel->show();
     toastLabel->raise();
-    toastTimer->start(3000);
+    toastTimer->start(ms);
 }
 
 // whether "/" opens the command palette (it does unless it's assigned to something else)
@@ -1289,7 +1291,10 @@ void CirSim::updateCircuit(QPainter &painter) {
         lastTime = 0;
     }
 
-    speedMeter.update(simRunning, sysTime, sim->t, jsNumberToString(getIterCount()) + " " + jsNumberToString(sim->maxTimeStep));
+    speedMeter.update(simRunning, sysTime, sim->t, jsNumberToString(sim->getStepRate()) + " " + jsNumberToString(sim->maxTimeStep),
+                      sim->getStepRate() * sim->maxTimeStep);
+    for (AudioOutputElm *ce : sim->getAudioOutputs())
+        ce->updateLive(sim->getSpeedBarStepRate() * sim->maxTimeStep, speedMeter.speed);
 
     if (sysTime - secTime >= 1000) {
         framerate = frames;
@@ -1558,11 +1563,14 @@ void CirSim::drawBottomArea(Graphics &g) {
         }
     } else {
         info[0] = "t = " + CircuitElm::getTimeText(sim->t);
-        // show the measured speed compared to real time, if it's not much slower
+        // show the measured speed compared to real time, if it's not much slower, or if it's
+        // as fast as it can go, so turning up the speed won't help
         // (two digits, since it varies a little from one update to the next)
         double speed = speedMeter.speed;
-        if (speed >= 0.1)
-            info[0] += " (" + CircuitElm::showFormat.format(QString::number(speed, 'g', 2).toDouble()) + "x)";
+        bool maxed = speedMeter.maxed;
+        if (speed >= 0.1 || maxed)
+            info[0] += " (" + (speed < 0.01 ? "<0.01" : CircuitElm::showFormat.format(QString::number(speed, 'g', 2).toDouble())) +
+                       (maxed ? "x max)" : "x)");
         timeStepLine = 1;
         info[1] = Locale::LS("time step = ") + CircuitElm::getTimeText(sim->timeStep);
     }
@@ -2007,6 +2015,18 @@ void CirSim::playAudio(const std::vector<short> &samples, int sampleRate, double
     audioPlayer->setVolume(volume);
     if (!audioPlayer->play(samples, sampleRate))
         alert(Locale::LS("Can't play audio"));
+}
+
+void CirSim::stopAudio() {
+    if (audioPlayer)
+        audioPlayer->stop();
+}
+
+std::unique_ptr<LiveAudio> CirSim::startLiveAudio(int rate, double volume) {
+    auto player = std::make_unique<LiveAudioPlayer>(rate, volume);
+    if (!player->start())
+        return nullptr;
+    return player;
 }
 
 void CirSim::setAudioVolume(double volume) {

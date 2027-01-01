@@ -66,6 +66,8 @@ public:
     void computeCoefficients(double l1, double l2, double m);
     void stamp() override;
     void startIteration() override;
+    // doStep() doesn't use the node voltages
+    bool isConverged() override { return true; }
     void doStep() override;
     void calculateCurrent() override;
     double getCurrentIntoNode(int n) override;

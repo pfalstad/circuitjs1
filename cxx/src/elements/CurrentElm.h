@@ -49,6 +49,7 @@ public:
     // analyzeCircuit determines if current source has a path or if it's broken
     void setBroken(bool b) { broken = b && !isVoltageLimited(); }
     void stamp() override;
+    bool isConverged() override { return broken || !isVoltageLimited(); }
     void doStep() override;
     double getVoltageDiff() override { return nodes[1]->v - nodes[0]->v; }
     double getPower() override { return -getVoltageDiff() * current; }

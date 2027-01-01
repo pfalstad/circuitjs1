@@ -128,6 +128,10 @@ void JfetElm::stamp() {
         diode.stamp(nodes[0], nodes[sourcePost()]);
 }
 
+bool JfetElm::isConverged() {
+    return MosfetElm::isConverged() && diode.isConverged(pnp * (nodes[0]->v - nodes[sourcePost()]->v));
+}
+
 void JfetElm::doStep() {
     MosfetElm::doStep();
     diode.doStep(pnp * (nodes[0]->v - nodes[sourcePost()]->v));

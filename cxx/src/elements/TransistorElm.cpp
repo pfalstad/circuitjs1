@@ -80,6 +80,7 @@ void TransistorElm::reset() {
     chargeBE = chargeBC = capCurBE = capCurBC = 0;
     geqBE = geqBC = geqCB = ceqBE = ceqBC = 0;
     chargeValid = false;
+    currentsValid = true;
     badIters = 0;
     localSubIters = 0;
     // start from zero, not from the voltages that were loaded
@@ -124,6 +125,7 @@ void TransistorElm::undumpXml(CircuitXMLDeserializer &xml) {
 }
 
 double TransistorElm::getPower() {
+    updateCurrents();
     return (nodes[0]->v - nodes[2]->v) * ib + (nodes[1]->v - nodes[2]->v) * ic;
 }
 
@@ -221,39 +223,8 @@ void TransistorElm::stamp() {
     sim->stampNonLinear(nodes[2]);
 }
 
-void TransistorElm::doStep() {
-    double vbc = justLoaded ? pnp * lastvbc : pnp * (nodes[0]->v - nodes[1]->v);  // typically negative
-    double vbe = justLoaded ? pnp * lastvbe : pnp * (nodes[0]->v - nodes[2]->v);  // typically positive
-    justLoaded = false;
-    // the stored charge is exponential in the voltage, and errors in it add up, so be stricter
-    // if there is any (unless we're having trouble)
-    bool hasCharge = this->hasCharge();
-    double tol = hasCharge && localSubIters < 30 ? .001 : .01;
-    bool notConverged = std::abs(vbc - lastvbc) > tol || std::abs(vbe - lastvbe) > tol;
-    if (notConverged)
-        sim->converged = false;
-    // track per-transistor convergence difficulty
-    if (notConverged)
-        localSubIters++;
-    else
-        localSubIters = 0;
-    // To prevent a possible singular matrix, put a tiny conductance in parallel
-    // with each P-N junction.
-    gmin = 1e-12;
-    if (localSubIters > 100 && badIters < 5) {
-        // if THIS transistor has trouble converging, put a conductance in
-        // parallel with all P-N junctions.  Use per-transistor iteration
-        // count to avoid contaminating unrelated transistors elsewhere
-        // in the circuit.
-        gmin = jsmath::exp(-9 * jsmath::log(10) * (1 - localSubIters / 300.));
-        if (gmin > .1)
-            gmin = .1;
-    }
-    vbc = limitStep(vbc, lastvbc);
-    vbe = limitStep(vbe, lastvbe);
-    lastvbc = vbc;
-    lastvbe = vbe;
-
+// calculate the currents and conductances at these voltages
+void TransistorElm::calcModel(double vbc, double vbe) {
     /*
      *   dc model paramters (from Spice 3f5, bjtload.c)
      */
@@ -265,8 +236,8 @@ void TransistorElm::doStep() {
     double c4 = model->BCleakCur;
     double vtc = model->leakBCemissionCoeff * vt;
     double vtn = vt * model->emissionCoeffF;
-    double evbe, cbe, gbe, cben, gben, evben, evbc, cbc, gbc, cbcn, gbcn, evbcn;
-    double qb, dqbdve, dqbdvc, q2, sqarg, arg;
+    double evbe, cben, gben, evben, evbc, cbcn, gbcn, evbcn;
+    double q2, sqarg, arg;
     if (vbe > -5 * vtn) {
         evbe = jsmath::exp(vbe / vtn);
         cbe = csat * (evbe - 1) + gmin * vbe;
@@ -321,22 +292,80 @@ void TransistorElm::doStep() {
         dqbdve = q1 * (qb * model->invEarlyVoltR + oik * gbe / sqarg);
         dqbdvc = q1 * (qb * model->invEarlyVoltF + oikr * gbc / sqarg);
     }
-    double cc = 0;
+    cc = 0;
     double cex = cbe;
     double gex = gbe;
     /*
      *   determine dc incremental conductances
      */
     cc = cc + (cex - cbc) / qb - cbc / model->betaR - cbcn;
-    double cb = cbe / beta + cben + cbc / model->betaR + cbcn;
+    cb = cbe / beta + cben + cbc / model->betaR + cbcn;
     // get currents
     ic = pnp * cc;
     ib = pnp * cb;
     ie = pnp * (-cc - cb);
-    double gpi = gbe / beta + gben;
-    double gmu = gbc / model->betaR + gbcn;
-    double go = (gbc + (cex - cbc) * dqbdvc / qb) / qb;
-    double gm = (gex - (cex - cbc) * dqbdve / qb) / qb - go;
+    currentsValid = true;
+    gpi = gbe / beta + gben;
+    gmu = gbc / model->betaR + gbcn;
+    go = (gbc + (cex - cbc) * dqbdvc / qb) / qb;
+    gm = (gex - (cex - cbc) * dqbdve / qb) / qb - go;
+}
+
+void TransistorElm::updateCurrents() {
+    if (!currentsValid)
+        calcModel(lastvbc, lastvbe);
+}
+
+bool TransistorElm::isConverged() {
+    // stepFinished() needs the charge calculated from the final voltages
+    if (hasCharge())
+        return false;
+    double vbc = pnp * (nodes[0]->v - nodes[1]->v);
+    double vbe = pnp * (nodes[0]->v - nodes[2]->v);
+    if (!(std::abs(vbc - lastvbc) <= .01 && std::abs(vbe - lastvbe) <= .01))
+        return false;
+    lastvbc = vbc;
+    lastvbe = vbe;
+    localSubIters = 0;
+    gmin = 1e-12;
+    currentsValid = false;
+    return true;
+}
+
+void TransistorElm::doStep() {
+    double vbc = justLoaded ? pnp * lastvbc : pnp * (nodes[0]->v - nodes[1]->v);  // typically negative
+    double vbe = justLoaded ? pnp * lastvbe : pnp * (nodes[0]->v - nodes[2]->v);  // typically positive
+    justLoaded = false;
+    // the stored charge is exponential in the voltage, and errors in it add up, so be stricter
+    // if there is any (unless we're having trouble)
+    bool hasCharge = this->hasCharge();
+    double tol = hasCharge && localSubIters < 30 ? .001 : .01;
+    bool notConverged = std::abs(vbc - lastvbc) > tol || std::abs(vbe - lastvbe) > tol;
+    if (notConverged)
+        sim->converged = false;
+    // track per-transistor convergence difficulty
+    if (notConverged)
+        localSubIters++;
+    else
+        localSubIters = 0;
+    // To prevent a possible singular matrix, put a tiny conductance in parallel
+    // with each P-N junction.
+    gmin = 1e-12;
+    if (localSubIters > 100 && badIters < 5) {
+        // if THIS transistor has trouble converging, put a conductance in
+        // parallel with all P-N junctions.  Use per-transistor iteration
+        // count to avoid contaminating unrelated transistors elsewhere
+        // in the circuit.
+        gmin = jsmath::exp(-9 * jsmath::log(10) * (1 - localSubIters / 300.));
+        if (gmin > .1)
+            gmin = .1;
+    }
+    vbc = limitStep(vbc, lastvbc);
+    vbe = limitStep(vbe, lastvbe);
+    lastvbc = vbc;
+    lastvbe = vbe;
+
+    calcModel(vbc, vbe);
     double ceqbe = pnp * (cc + cb - vbe * (gm + go + gpi) + vbc * go);
     double ceqbc = pnp * (-cc + vbe * (gm + go) - vbc * (gmu + go));
     if (!std::isfinite(ib) || std::isnan(ic))
@@ -415,6 +444,7 @@ void TransistorElm::doStep() {
 
 double TransistorElm::getScopeValue(int x) {
     using namespace ScopeConstants;
+    updateCurrents();
     switch (x) {
     case VAL_IB: return ib;
     case VAL_IC: return ic;
@@ -495,6 +525,7 @@ void TransistorElm::setFlipped(bool flip) {
 }
 
 double TransistorElm::getCurrentIntoNode(int n) {
+    updateCurrents();
     if (n == 0) return -ib;
     if (n == 1) return -ic;
     return -ie;
@@ -525,6 +556,7 @@ void TransistorElm::draw(Graphics &g) {
         g.setColor(Color::gray);
     drawThickLine(g, point1, base);
     // draw dots
+    updateCurrents();
     curcount_b = updateDotCount(-ib, curcount_b);
     drawDots(g, base, point1, curcount_b);
     curcount_c = updateDotCount(-ic, curcount_c);
@@ -567,6 +599,7 @@ std::string TransistorElm::getScopeText(int x) {
 }
 
 void TransistorElm::getInfo(std::vector<std::string> &arr) {
+    updateCurrents();
     arr[0] = Locale::LS("transistor") + (pnp == -1 ? " (PNP)" : " (NPN)");
     arr[1] = model->name + ", \u03B2=" + showFormat.format(beta);
     double vbc = nodes[0]->v - nodes[1]->v;

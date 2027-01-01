@@ -20,6 +20,7 @@
 #pragma once
 
 #include <memory>
+#include <unordered_set>
 #include <vector>
 
 class CircuitElm;
@@ -47,9 +48,8 @@ public:
     bool scopeMenuIsSelected(const Scope *s) const;
     void timeStep();
     void setupScopes();
-    // we need to calculate wire currents for every iteration if someone is viewing a wire in the
-    // scope.  Otherwise we can do it only once per frame.
-    bool canDelayWireProcessing() const;
+    // get the elements whose current is needed every time step, because it's plotted in a scope
+    std::unordered_set<CircuitElm *> getCurrentPlotElms() const;
     int countScopeElms() const;
     ScopeElm *getNthScopeElm(int n) const;
     void deleteUnusedScopeElms();

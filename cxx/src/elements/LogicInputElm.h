@@ -63,6 +63,8 @@ public:
     bool isLogicInputElm() override { return true; }
     bool isWireEquivalent() override { return false; }
     bool isRemovableWire() override { return false; }
+    // doStep() doesn't use the node voltages
+    bool isConverged() override { return true; }
     void doStep() override;
     int getVoltageSourceCount() override { return isDisconnected() ? 0 : 1; }
     double getVoltageDiff() override { return nodes[0]->v; }

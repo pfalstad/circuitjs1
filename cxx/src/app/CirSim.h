@@ -157,6 +157,8 @@ public:
     void removeButton(PanelButton *b) override;
     void updateButton(PanelButton *b) override;
     void playAudio(const std::vector<short> &samples, int sampleRate, double volume) override;
+    void stopAudio() override;
+    std::unique_ptr<LiveAudio> startLiveAudio(int rate, double volume) override;
     void setAudioVolume(double volume) override;
     void saveFile(const std::vector<unsigned char> &bytes, const std::string &suggestedName) override;
     bool loadAudioFile(std::string &name, std::vector<float> &data, int &sampleRate) override;
@@ -228,7 +230,8 @@ public:
     void openCommandPalette();
     bool slashOpensPalette();
     // a short message over the bottom of the canvas that fades away after a few seconds
-    void showToast(const QString &msg);
+    void showToast(const QString &msg, int ms = 3000);
+    void showToast(const std::string &msg, int ms) override { showToast(QString::fromStdString(msg), ms); }
     // UI theme: "system", "light" or "dark" (Options > UI Theme)
     void setTheme(const std::string &theme);
     void applyTheme();

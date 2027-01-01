@@ -151,6 +151,8 @@ Point OpAmpElm::getPost(int n) {
 
 void OpAmpElm::startIteration() {
     limitsTried = forceLimit = 0;
+    leftLimit = 0;
+    switched = false;
     lastVout = nodes[2]->v;
 }
 
@@ -173,9 +175,30 @@ void OpAmpElm::stamp() {
     sim->stampMatrixVN(nodes[2], voltSource, 1);
 }
 
+bool OpAmpElm::isConverged() {
+    double vd = nodes[1]->v - nodes[0]->v;
+    double vo = nodes[2]->v;
+    if (!(std::abs(lastvd - vd) <= .1 && vo <= maxOut + .1 && vo >= minOut - .1) || getOverload() != lastOverload)
+        return false;
+    double maxVd = (maxOut - minOut) * .5 / gain;
+    if (std::abs(vd) < maxVd) {
+        // in the linear region, so we need another iteration if we haven't checked the stability
+        if (!stabilityChecked)
+            return false;
+    } else if (vd * lastvd < 0)
+        return false;  // doStep() may not go to the limit
+    lastvd = vd;
+    return true;
+}
+
 void OpAmpElm::doStep() {
     double vd = justLoaded ? savedVd : nodes[1]->v - nodes[0]->v;
     justLoaded = false;
+    if (leftLimit != 0 && !switched && forceLimit == 0 && vd * leftLimit >= (maxOut - minOut) * .5 / gain) {
+        forceLimit = -leftLimit;
+        switched = true;
+    }
+    int lastRegion = region;
     if (forceLimit != 0) {
         // a big enough input to go to the limit
         vd = lastvd = forceLimit * (maxOut - minOut) / gain;
@@ -194,25 +217,29 @@ void OpAmpElm::doStep() {
     if (vd >= maxAdj / gain && (lastvd >= 0 || app->getrand(4) == 1)) {
         ddx = 1e-4;
         x = maxOut - ddx * maxAdj / gain;
+        region = 1;
         stabilityChecked = false;
     } else if (vd <= minAdj / gain && (lastvd <= 0 || app->getrand(4) == 1)) {
         ddx = 1e-4;
         x = minOut - ddx * minAdj / gain;
+        region = -1;
         stabilityChecked = false;
     } else {
         ddx = gain;
         x = midpoint;
+        region = 0;
         if (!stabilityChecked)
             sim->requestStabilityCheck(this);
     }
+    leftLimit = (region == 0) ? lastRegion : 0;
+
     // newton-raphson
     sim->stampMatrixNV(voltSource, nodes[0], ddx);
     sim->stampMatrixNV(voltSource, nodes[1], -ddx);
     sim->stampMatrixNV(voltSource, nodes[2], 1);
     sim->stampRightSideVS(voltSource, x);
 
-    // current is from the last iteration, and is positive flowing into the output
-    int overload = std::abs(current) > overloadCurrent ? (current > 0 ? 1 : -1) : 0;
+    int overload = getOverload();
     if (overload != lastOverload)
         sim->converged = false;
     lastOverload = overload;

@@ -138,6 +138,8 @@ public:
     void stamp() override;
     bool nonConvergence(double last, double now);
     void stepFinished() override;
+    // (stepFinished() calculates the current)
+    bool isConverged() override;
     void doStep() override { calculate(false); }
     // this is called in doStep to stamp the matrix, and also called in stepFinished() to calculate the current
     void calculate(bool finished);

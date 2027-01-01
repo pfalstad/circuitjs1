@@ -83,6 +83,8 @@ public:
     void setVoltageSource(int n, VoltageSource *v) override;
     void stamp() override;
     void startIteration() override;
+    // doStep() doesn't use the node voltages
+    bool isConverged() override { return true; }
     void doStep() override;
     void stepFinished() override;
     static constexpr int circleSize = 17;

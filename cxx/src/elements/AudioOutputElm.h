@@ -22,12 +22,16 @@
 #include <memory>
 
 #include "../core/CircuitElm.h"
+#include "../core/LiveAudio.h"
 #include "../core/PanelButton.h"
 
 class AudioOutputElm : public CircuitElm {
 public:
     bool showPropertiesOnCreate() override { return false; }
     ELM_CLASS(AudioOutputElm)
+    // play live, as the simulation runs, if it's fast enough.  Otherwise, play what was recorded
+    static constexpr int FLAG_LIVE = 1;
+    static constexpr double LIVE_CHECK_TIME = 3;  // seconds
     int dataCount = 0;
     int dataPtr = 0;
     std::vector<double> data;
@@ -36,7 +40,15 @@ public:
     int samplingRate = 0;
     int labelNum = 0;
     double duration = 0;
-    double volume = 1;  // slider position, 0 to 1
+    double volume = .5;  // slider position, 0 to 1
+    std::unique_ptr<LiveAudio> live;  // while playing live
+    bool canGoLive = false;           // in live mode, and running fast enough
+    double slowSince = 0;             // when it stopped running fast enough, or 0
+    // for noticing that the simulation is too slow for live audio: when to check (0 to start
+    // timing), the simulated seconds since it started, and when the last sample was
+    double liveCheckAt = 0;
+    double liveTime = 0;
+    double liveLast = 0;
     // whose recording was played last
     static AudioOutputElm *playing;
     double sampleStep = 0;
@@ -44,9 +56,9 @@ public:
     static int lastSamplingRate;
     static bool okToChangeTimeStep;
 
-    int dataSampleCount = 0;
-    double nextDataSample = 0;
-    double dataSample = 0;
+    // the sample being recorded: voltage * time so far, and the time it covers
+    double partialSum = 0;
+    double partialTime = 0;
 
     // the last played audio, as a WAV file (TS: document.audioBlob)
     static std::vector<unsigned char> lastWav;
@@ -69,10 +81,18 @@ public:
     void draw(Graphics &g) override;
     double getVoltageDiff() override { return nodes[0]->v; }
     void getInfo(std::vector<std::string> &arr) override;
+    // Records the input being at v for the next dt seconds.  Each sample is the exact average
+    // over its period, so how long the time step is, and whether the sampling rate is a multiple
+    // of it, don't matter.
+    void addLevel(double v, double dt);
     void stepFinished() override;
     void setDataCount();
     std::optional<EditInfo> getEditInfo(int n) override;
     void setEditValue(int n, EditInfo &ei) override;
+    // time steps per sample.  Accuracy depends on the time step, not on how many there are per sample,
+    // so higher sampling rates need fewer.  (moog-envelope's spectrum is off by about 4% with 64000
+    // steps per second, and 10% with half that)
+    int getStepsPerSample() const;
     void setTimeStep();
     void createButton();
     void setButtonLabel();
@@ -83,4 +103,19 @@ public:
     // loudness is roughly logarithmic, so squaring makes the slider feel more even
     double getGain() const { return volume * volume; }
     void play();
+
+    bool isLiveMode() const { return (flags & FLAG_LIVE) != 0; }
+    // Whether it's playing live now.  While it is, the simulation runs no faster than real time (see
+    // SimulationManager::getStepRate()).
+    bool isLive() const { return live != nullptr; }
+    // Called every frame with the speed the speed bar is asking for, and the actual speed (or 0 if
+    // stopped), in simulated seconds per second.
+    void updateLive(double speedWanted, double speed);
+    void startLive();
+    void stopLive();
+
+private:
+    void playLive(double sample);
+    // the CPU can't keep up, so go back to playing what was recorded
+    void liveTooSlow();
 };

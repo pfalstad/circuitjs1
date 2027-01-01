@@ -239,7 +239,9 @@ static QKeySequence shortcutKey(int c) {
 QAction *CirSim::getClassCheckItem(QMenu *menu, const QString &label, const QString &cls, const QString &hint) {
     // the hint goes in the menu text only (text after a tab would become a bogus macOS key
     // equivalent); the mode label and tooltips use the plain label, like the web version
-    QAction *a = menu->addAction(hint.isEmpty() ? label : label + " " + hint);
+    QString text = hint.isEmpty() ? label : label + " " + hint;
+    // (a single & in a subcircuit's name would mark a mnemonic)
+    QAction *a = menu->addAction(text.replace("&", "&&"));
     a->setCheckable(true);
     a->setData(cls);
     modeActions->addAction(a);

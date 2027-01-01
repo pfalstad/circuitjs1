@@ -66,6 +66,14 @@ public:
     int limitsTried = 0;   // in this time step
     double lastVout = 0;   // at the end of the last time step
 
+    // With net positive feedback, leaving one limit for the linear region gives a solution back past
+    // the limit we left, so we'd go back and forth between them.  There's no solution on that side,
+    // so go to the other limit.  (Only once per time step, in case that's wrong because of some other
+    // nonlinear element; after that, doStep() picks randomly)
+    int region = 0;         // in the last iteration: 1 or -1 if at that limit, 0 if linear
+    int leftLimit = 0;      // the limit we were at just before the last iteration, if it was linear
+    bool switched = false;  // already done in this time step
+
     OpAmpElm(int xx, int yy);
     OpAmpElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st);
 
@@ -86,6 +94,10 @@ public:
     // negative, the loop gain is more than 1.  Returns true if we need to keep iterating
     bool checkStability(double response);
     void stamp() override;
+    bool isConverged() override;
+    // 1 or -1 (the sign of the current) if overloaded, else 0.
+    // current is from the last iteration, and is positive flowing into the output
+    int getOverload() const { return std::abs(current) > overloadCurrent ? (current > 0 ? 1 : -1) : 0; }
     void doStep() override;
     // there is no current path through the op-amp inputs, but there
     // is an indirect path through the output to ground.

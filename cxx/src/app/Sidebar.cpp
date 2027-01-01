@@ -19,6 +19,7 @@
 
 #include "Sidebar.h"
 
+#include <algorithm>
 #include <QRegularExpression>
 
 #include <QApplication>
@@ -105,6 +106,8 @@ void Sidebar::refreshTheme() {
 void Sidebar::resizeEvent(QResizeEvent *e) {
     QWidget::resizeEvent(e);
     updateRunButtonsDirection();
+    for (PanelButton *b : panelButtons)
+        layoutButton(b);
 }
 
 bool Sidebar::eventFilter(QObject *obj, QEvent *e) {
@@ -166,7 +169,7 @@ Sidebar::Sidebar(CirSim *a) : QWidget(a), app(a) {
 
     // was max of 140
     addLabel(LS("Simulation Speed"));
-    speedBar = makeSlider(app->speedBarValue, 0, 260);
+    speedBar = makeSlider(app->speedBarValue, 0, 360);
     v->addWidget(speedBar);
     connect(speedBar, &QSlider::valueChanged, this, [this](int val) { app->speedBarValue = val; });
 
@@ -313,6 +316,7 @@ struct ButtonWidget {
     QBoxLayout *layout;
     QPushButton *button;
     QSlider *volume = nullptr;
+    int widest = 0;  // the width the button needs for any of its labels
 };
 
 void Sidebar::addButton(PanelButton *b) {
@@ -320,6 +324,7 @@ void Sidebar::addButton(PanelButton *b) {
     w->row = new QWidget();
     w->layout = new QBoxLayout(QBoxLayout::LeftToRight, w->row);
     w->layout->setContentsMargins(0, 0, 0, 0);
+    w->layout->setSpacing(6);
     w->button = new QPushButton();
     w->layout->addWidget(w->button, 1);
     if (b->onVolume) {
@@ -337,6 +342,7 @@ void Sidebar::addButton(PanelButton *b) {
     // before the stretch at the end
     layout->insertWidget(layout->count() - 1, w->row);
     b->widget = w;
+    panelButtons.push_back(b);
     connect(w->button, &QPushButton::clicked, this, [b] {
         if (b->onClick)
             b->onClick();
@@ -348,6 +354,7 @@ void Sidebar::removeButton(PanelButton *b) {
     ButtonWidget *w = static_cast<ButtonWidget *>(b->widget);
     if (w == nullptr)
         return;
+    panelButtons.erase(std::find(panelButtons.begin(), panelButtons.end(), b));
     delete w->row;
     delete w;
     b->widget = nullptr;
@@ -357,13 +364,29 @@ void Sidebar::updateButton(PanelButton *b) {
     ButtonWidget *w = static_cast<ButtonWidget *>(b->widget);
     if (w == nullptr)
         return;
+    // find the widest label
+    w->button->setMinimumWidth(0);
+    w->widest = 0;
+    for (const std::string &label : b->labels) {
+        w->button->setText(QString::fromStdString(label));
+        w->widest = std::max(w->widest, w->button->sizeHint().width());
+    }
     w->button->setText(QString::fromStdString(b->label));
+    w->widest = std::max(w->widest, w->button->sizeHint().width());
+    if (w->volume != nullptr) {
+        QSignalBlocker block(w->volume);
+        w->volume->setValue((int) std::lround(b->volume * 100));
+    }
+    layoutButton(b);
+}
+
+void Sidebar::layoutButton(PanelButton *b) {
+    ButtonWidget *w = static_cast<ButtonWidget *>(b->widget);
+    int content = width() - layout->contentsMargins().left() - layout->contentsMargins().right();
+    w->button->setMinimumWidth(std::min(w->widest, content));
     if (w->volume == nullptr)
         return;
-    QSignalBlocker block(w->volume);
-    w->volume->setValue((int) std::lround(b->volume * 100));
     // the slider goes below the button if there isn't room beside it
-    int content = WIDTH - layout->contentsMargins().left() - layout->contentsMargins().right();
-    bool fits = w->button->sizeHint().width() + w->layout->spacing() + w->volume->minimumWidth() <= content;
+    bool fits = w->widest + w->layout->spacing() + w->volume->minimumWidth() <= content;
     w->layout->setDirection(fits ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
 }

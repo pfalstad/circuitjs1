@@ -56,6 +56,7 @@ public:
     void setPoints() override;
     void reset() override;
     void stamp() override;
+    bool isConverged() override { return diode.isConverged(nodes[0]->v - nodes[diodeEndNode]->v); }
     void doStep() override;
     void calculateCurrent() override;
     void newModelCreated(DiodeModel *dm);
