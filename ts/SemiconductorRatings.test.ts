@@ -3,6 +3,7 @@ import type { CircuitElm } from "./CircuitElm";
 import { CircuitNode } from "./CircuitNode";
 import { DiodeElm } from "./DiodeElm";
 import { LEDElm } from "./LEDElm";
+import { SchottkyElm } from "./SchottkyElm";
 import { ZenerElm } from "./ZenerElm";
 import { TransistorElm } from "./TransistorElm";
 import { MosfetElm } from "./MosfetElm";
@@ -60,6 +61,16 @@ it.each([1, -1])("uses the marked MOSFET source and counts body diode current fo
     if (sign > 0) e.diodeCurrent2 = .3;
     else e.diodeCurrent1 = -.3;
     expect(read(e, "wi")).toBeCloseTo(.3);
+});
+
+it("rates a Schottky diode like other diodes, and lets it fail", () => {
+    const e = new SchottkyElm(0, 0);
+    bias(e, 3, 10);
+    e.current = .3;
+    expect(read(e, "wr")).toBe(7);
+    expect(read(e, "wi")).toBe(.3);
+    expect(e.canFailOpen()).toBe(true);
+    expect(e.ratingLimit(e.getRatings().find(r => r.key === "wr")!)).toBe(e.model.breakdownVoltage || 50);
 });
 
 it("does not apply semiconductor ratings to unrelated subclasses", () => {

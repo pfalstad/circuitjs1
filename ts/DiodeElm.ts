@@ -35,7 +35,7 @@ import { CircuitXMLDeserializer } from "./CircuitXMLDeserializer";
 import { parseFloatStrict } from "./NumberParse";
 import type { Rating } from "./Rating";
 
-const ratings: readonly Rating<DiodeElm>[] = [
+export const diodeRatings: readonly Rating<DiodeElm>[] = [
     { key: "wi", label: "Diode current", field: "Forward Current Warning (A)", unit: "A", initial: .2,
       read: e => Math.max(0, e.current), hint: "Limit the current with a larger series resistor." },
     { key: "wr", label: "Diode reverse voltage", field: "Reverse Voltage Warning (V)", unit: "V",
@@ -195,8 +195,8 @@ export class DiodeElm extends CircuitElm {
     getElmType(): string { return "diode"; }
 
     getRatings(): readonly Rating[] {
-        // A varactor's current includes capacitive current. Only rate the plain diode here.
-        return this.constructor === DiodeElm ? ratings : super.getRatings();
+        // A varactor's current includes capacitive current. Subclasses that want these ratings ask for them.
+        return this.constructor === DiodeElm ? diodeRatings : super.getRatings();
     }
 
     canFailOpen(): boolean { return this.getRatings().length > 0; }

@@ -17,7 +17,8 @@
     along with CircuitJS1.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { DiodeElm } from "./DiodeElm";
+import { DiodeElm, diodeRatings } from "./DiodeElm";
+import type { Rating } from "./Rating";
 import { Graphics } from "./Graphics";
 import { Locale } from "./Locale";
 import { Point } from "./Point";
@@ -61,6 +62,8 @@ export class SchottkyElm extends DiodeElm {
     }
 
     getElmType(): string { return "Schottky diode"; }
+
+    getRatings(): readonly Rating[] { return diodeRatings; }
 
     getInfo(arr: string[]): void {
         super.getInfo(arr);
