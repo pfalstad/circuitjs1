@@ -93,11 +93,14 @@ status 1 if any test failed; add Qt's `-platform offscreen` for no window.  `--t
 adds Start/Stop/Cancel Test buttons to the side panel for recording a test: Start resets
 the circuit and records switch clicks, Stop saves the circuit with the test added.
 
-Six generated tests fail here but pass in Chrome: `multivib-a`, `tdrelax`, `ujtosc`,
-`vilnius`, `cir-relax-741` and `circuit-324`.  Recent Chrome (156) computes `Math.exp`,
-`Math.pow`, `Math.sin` and others differently in the last bit from Node's fdlibm, which
-the C++ core reproduces, and these relaxation oscillators magnify that past the tests'
-tolerance (the C++ results match Node's step for step).
+Six generated tests have C++ versions in `../auto-tests/cxx`, which `runtests` and the app
+use instead of the shared ones: `multivib-a`, `tdrelax`, `ujtosc`, `vilnius`, `cir-relax-741`
+and `circuit-324`.  Recent Chrome computes `Math.exp`, `Math.pow`, `Math.sin` and others
+differently in the last bit from the fdlibm functions used here, and these circuits magnify
+that past the tests' tolerance.  If a change to the solver or an element changes them,
+record them again (in the web version too, with `create-tests.ts --force`):
+
+    cd ../auto-tests; ../cxx/build-mac/runtests --record $(cd cxx; find . -name '*.txt')
 
 ## Porting conventions
 
@@ -114,9 +117,9 @@ tolerance (the C++ results match Node's step for step).
   transcendental functions. These are V8's own fdlibm-based implementations
   (`src/third_party/v8`, BSD license), so results match the TS version bit for
   bit. `sqrt`, `floor`, `fmod` and `abs` are exact, so `std::` is fine for them.
-- The core is built with `-ffp-contract=off`, because JS never fuses `a*b+c`.
-  The one exception is V8's `ieee754.cc`, which Node on arm64 builds with
-  contraction on; the `JSMATH_FP_CONTRACT` option controls that.
+- Everything is built with `-ffp-contract=off`, because JS never fuses `a*b+c`, and
+  so results are the same on every machine.  Node on arm64 does fuse them inside its
+  math functions, so `compare.py` can show differences in the last bit there; use `--tol`.
 - A C++ base-class constructor can't call subclass overrides, but JS can.
   Watch for TS constructors that rely on that (SwitchElm/LogicInputElm, for
   example) and pass the needed information in explicitly.
