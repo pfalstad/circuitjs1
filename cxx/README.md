@@ -93,9 +93,9 @@ status 1 if any test failed; add Qt's `-platform offscreen` for no window.  `--t
 adds Start/Stop/Cancel Test buttons to the side panel for recording a test: Start resets
 the circuit and records switch clicks, Stop saves the circuit with the test added.
 
-Six generated tests have C++ versions in `../auto-tests/cxx`, which `runtests` and the app
-use instead of the shared ones: `multivib-a`, `tdrelax`, `ujtosc`, `vilnius`, `cir-relax-741`
-and `circuit-324`.  Recent Chrome computes `Math.exp`, `Math.pow`, `Math.sin` and others
+Five generated tests have C++ versions in `../auto-tests/cxx`, which `runtests` and the app
+use instead of the shared ones: `multivib-a`, `ujtosc`, `vilnius`, `cir-relax-741` and
+`circuit-324`.  Recent Chrome computes `Math.exp`, `Math.pow`, `Math.sin` and others
 differently in the last bit from the fdlibm functions used here, and these circuits magnify
 that past the tests' tolerance.  If a change to the solver or an element changes them,
 record them again (in the web version too, with `create-tests.ts --force`):

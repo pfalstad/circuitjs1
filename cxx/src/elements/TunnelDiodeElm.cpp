@@ -19,6 +19,7 @@
 
 #include "TunnelDiodeElm.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "../core/Graphics.h"
@@ -75,7 +76,7 @@ void TunnelDiodeElm::stamp() {
 
 void TunnelDiodeElm::doStep() {
     double voltdiff = nodes[0]->v - nodes[1]->v;
-    if (std::abs(voltdiff - lastvoltdiff) > .01)
+    if (std::abs(voltdiff - lastvoltdiff) > 1e-4)
         sim->converged = false;
     voltdiff = limitStep(voltdiff, lastvoltdiff);
     lastvoltdiff = voltdiff;
@@ -89,6 +90,12 @@ void TunnelDiodeElm::doStep() {
         pip * jsmath::exp(1 - voltdiff / pvp) / pvp
         - jsmath::exp(1 - voltdiff / pvp) * pip * voltdiff / (pvp * pvp) +
         jsmath::exp(voltdiff - pvv) * piv;
+    // The slope is negative between the peak and the valley.  If we have to jump across there
+    // because there's no solution near the peak anymore, that sends us back to the peak again and
+    // again.  So if we're having trouble, don't let it be negative.  (this doesn't change the
+    // solution, just how we get there)
+    if (sim->subIterations > 10)
+        geq = std::max(geq, 1e-6);
     double nc = i - geq * voltdiff;
     sim->stampConductance(nodes[0], nodes[1], geq);
     sim->stampCurrentSource(nodes[0], nodes[1], nc);
