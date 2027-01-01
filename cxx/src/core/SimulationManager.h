@@ -106,16 +106,21 @@ public:
 
     // mapping from elements to connected routed wires
     std::unordered_map<CircuitElm *, std::vector<RoutedWireConnection>> routedWireMap;
-    std::vector<CircuitElm *> elmArr;
+    // elements that do something at each point in a time step.  Many, like wires and resistors, don't
+    std::vector<CircuitElm *> startIterationElms;
+    std::vector<CircuitElm *> doStepElms;
+    std::vector<CircuitElm *> stepFinishedElms;
+    void clearStepLists();
     double t = 0;
 
     // Solver type: 0=Auto, 1=Dense, 2=Sparse
     static constexpr int SOLVER_AUTO = 0;
     static constexpr int SOLVER_DENSE = 1;
     static constexpr int SOLVER_SPARSE = 2;
-    static constexpr int SPARSE_THRESHOLD = 150;
+    // SOLVER_AUTO uses the sparse solver for matrices with at least this many rows.  (Found by timing
+    // both on the matrices of the example circuits, in the web version)
+    static constexpr int SPARSE_MIN_SIZE = 6;
     int solverType = SOLVER_AUTO;
-    bool usingSparse = false;
 
     // current timestep (time between iterations)
     double timeStep = 0;
@@ -166,7 +171,12 @@ public:
     // find a segment, among the unresolved ones in wireInfoList from index start on, that lies on
     // a loop, so calcWireInfo() can cut it
     int findWireLoopSegment(int start, const std::unordered_set<std::string> &extLabels);
+    // find the wire segments needed to calculate the currents of some elements: their own (if they're
+    // wires, or have wires inside), and all those that they depend on.  They're returned in
+    // the order they need to be calculated in
+    std::vector<WireSegment *> findWireSegmentsFor(const std::unordered_set<CircuitElm *> &elms);
     void calcWireCurrentsForList(std::vector<std::unique_ptr<WireSegment>> &list);
+    void calcWireCurrent(WireSegment &ws);
     void setGroundNode(bool subcircuit);
     void makeNodeList();
     void addChildElms(std::vector<CircuitElm *> &list);
@@ -217,14 +227,26 @@ public:
     void stampNonLinear(const NodeRef &) {}
     void stampNonLinearVS(VoltageSource *) {}
 
+    // time steps per second of real time that the speed bar asks for
+    double getSpeedBarStepRate();
+    // time steps per second of real time that we're trying for.  It's no more than real time if we're
+    // playing live audio
+    double getStepRate();
+    std::vector<class AudioOutputElm *> getAudioOutputs();
     void runCircuit(bool didAnalyze);
     void applySolvedRightSide(CircuitMatrix &m);
+    // op-amps that want checkStability() called if this iteration has converged
+    std::vector<class OpAmpElm *> stabilityChecks;
+    void requestStabilityCheck(class OpAmpElm *ce) { stabilityChecks.push_back(ce); }
+    bool leaveUnstablePoint();
     void setNodeVoltages(CircuitMatrix &m, const std::vector<double> &nv);
     void calcWireCurrents();
 
     double getLabeledNodeVoltage(const std::string &name);
 
     static void invertMatrix(std::vector<std::vector<double>> &a, int n);
+    // decide which solver to use for a matrix, when it's first factored
+    static void chooseSolver(CircuitMatrix &cm);
     static bool lu_factor(std::vector<std::vector<double>> &a, int n, std::vector<int> &ipvt, CircuitMatrix &cm);
     static bool lu_factor_dense(std::vector<std::vector<double>> &a, int n, std::vector<int> &ipvt);
     static void lu_solve(std::vector<std::vector<double>> &a, int n, std::vector<int> &ipvt,
@@ -237,6 +259,12 @@ public:
     }
 
 private:
+    // the last one that returned false from isConverged()
+    CircuitElm *unconvergedElm = nullptr;
+    // check if all elements have converged after an iteration, so we don't need another one just to find
+    // that out
+    bool allConverged(int subiter);
+
     using PointMap = std::map<Point, std::shared_ptr<NodeMapEntry>>;
 
     // map points to node numbers

@@ -32,6 +32,8 @@ public:
     // play 16-bit mono samples, replacing whatever is playing
     bool play(const std::vector<short> &samples, int sampleRate);
     void stop();
+    // 0 to 1; can be changed while playing
+    void setVolume(double volume);
 
     // decode the first channel of an audio file (WAV, MP3, FLAC) at its own sample rate
     static bool decodeFile(const std::string &path, std::vector<float> &data, int &sampleRate);

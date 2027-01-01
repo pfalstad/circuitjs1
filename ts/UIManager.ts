@@ -276,6 +276,8 @@ export class UIManager {
     hideInfoBox: boolean = false;
     // where the time step is shown in the info box (in canvas coordinates), or null if it isn't
     timeStepRect: Rectangle | null = null;
+    // don't draw the lock icon when editing is disabled (hideLock=true in the URL)
+    hideLock: boolean = false;
     hideMenu: boolean = false;
     lastCursorStyle: string | null = null;
 
@@ -378,6 +380,7 @@ export class UIManager {
             currentColor  = qp.getValue("currentColor");
             mouseModeReq  = qp.getValue("mouseMode");
             this.hideInfoBox = qp.getBooleanValue("hideInfoBox", false);
+            this.hideLock    = qp.getBooleanValue("hideLock", false);
         } catch (e) {
             CirSim.console("Exception: " + e);
         }
@@ -646,7 +649,7 @@ export class UIManager {
         this.verticalPanel.appendChild(l);
 
         // was max of 140
-        this.speedBar = new Scrollbar(Scrollbar.HORIZONTAL, 3, 1, 0, 260);
+        this.speedBar = new Scrollbar(Scrollbar.HORIZONTAL, 3, 1, 0, 360);
         this.verticalPanel.appendChild(this.speedBar.element);
 
         l = document.createElement('div');
@@ -989,8 +992,11 @@ export class UIManager {
             this.lastTime = 0;
         }
 
-        this.speedMeter.update(this.app.simRunning, sysTime, this.app.sim.t,
-            this.app.getIterCount() + " " + this.app.sim.maxTimeStep);
+        const sim = this.app.sim;
+        this.speedMeter.update(this.app.simRunning, sysTime, sim.t,
+            sim.getStepRate() + " " + sim.maxTimeStep, sim.getStepRate() * sim.maxTimeStep);
+        for (const ce of sim.getAudioOutputs())
+            ce.updateLive(sim.getSpeedBarStepRate() * sim.maxTimeStep, this.speedMeter.speed);
 
         if (sysTime - this.secTime >= 1000) {
             this.framerate = this.frames;
@@ -1008,7 +1014,7 @@ export class UIManager {
 
         this.cvcontext.lineCap = 'round';
 
-        if (this.menus.noEditCheckItem.getState())
+        if (this.menus.noEditCheckItem.getState() && !this.hideLock)
             g.drawLock(20, 30);
 
         g.setColor(Color.white);
@@ -1300,11 +1306,14 @@ export class UIManager {
                 }
             } else {
                 info[0] = "t = " + CircuitElm.getTimeText(this.app.sim.t);
-                // show the measured speed compared to real time, if it's not much slower
+                // show the measured speed compared to real time, if it's not much slower, or if it's
+                // as fast as it can go, so turning up the speed won't help
                 // (two digits, since it varies a little from one update to the next)
                 const speed = this.speedMeter.speed;
-                if (speed >= 0.1)
-                    info[0] += " (" + CircuitElm.showFormat.format(Number(speed.toPrecision(2))) + "x)";
+                const maxed = this.speedMeter.maxed;
+                if (speed >= 0.1 || maxed)
+                    info[0] += " (" + (speed < 0.01 ? "<0.01" : CircuitElm.showFormat.format(Number(speed.toPrecision(2)))) +
+                        (maxed ? "x max)" : "x)");
                 timeStepLine = 1;
                 info[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(this.app.sim.timeStep);
             }
@@ -1541,7 +1550,9 @@ export class UIManager {
 
     updateToolbar(): void {
         if (this.mouse.dragElm != null)
-            this.toolbar.setModeLabel(Locale.LS("Drag Mouse"));
+            // (shift only rotates an element being dragged off the toolbar)
+            this.toolbar.setModeLabel(this.mouse.isToolbarDragPending() && this.mouse.dragElm.canRotateDrag() ?
+                Locale.LS("Drag Mouse (Shift = Rotate)") : Locale.LS("Drag Mouse"));
         else
             this.toolbar.setModeLabel(Locale.LS("Mode: ") + (this.app as any).classToLabelMap?.get(this.mouseModeStr));
         this.toolbar.highlightButton(this.mouseModeStr);
@@ -1735,9 +1746,9 @@ export class UIManager {
 
                 const now = Date.now();
                 // Second Shift tap within 400 ms of the first, with nothing else pressed in
-                // between, opens the palette.
+                // between, opens the palette (but not while dragging, when Shift does other things).
                 if (this.lastShiftKeyUpMs > 0 && now - this.lastShiftKeyUpMs < 400 &&
-                        !this.keyPressedSinceShiftUp && !this.dialogIsShowing()) {
+                        !this.keyPressedSinceShiftUp && !this.isDragging() && !this.dialogIsShowing()) {
                     this.app.commands.menuPerformed("key", "commandpalette");
                     e.preventDefault();
                     this.lastShiftKeyUpMs = 0;
@@ -1891,6 +1902,10 @@ export class UIManager {
         }
     }
 
+    private isDragging(): boolean {
+        return this.mouse.dragging || this.mouse.isToolbarDragPending();
+    }
+
     private onKeyUp(e: KeyboardEvent): void {
         const code = e.keyCode;
 
@@ -1902,8 +1917,8 @@ export class UIManager {
             this.app.repaint();
             this.mouse.toolbarDragOrientationChanged(false);
 
-            // (if Shift was used with something else, this wasn't a tap)
-            this.lastShiftKeyUpMs = this.shiftUsedWithOther ? 0 : Date.now();
+            // (if Shift was used with something else, or while dragging, this wasn't a tap)
+            this.lastShiftKeyUpMs = this.shiftUsedWithOther || this.isDragging() ? 0 : Date.now();
             this.keyPressedSinceShiftUp = false;
         }
 
@@ -2118,7 +2133,7 @@ export class UIManager {
                 const name: string = list[i].name;
                 const mi = this.getClassCheckItem(Locale.LS("Add ") + name, "SubcircuitElm:" + name);
                 mi.setState(this.mouseModeStr === "SubcircuitElm:" + name);
-                menu.addCheckboxItem(mi);
+                menu.addCheckboxItem(mi, true);
             }
         }
         MouseManager.lastSubcircuitMenuUpdate = SubcircuitModel.sequenceNumber;

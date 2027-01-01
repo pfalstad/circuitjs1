@@ -44,6 +44,7 @@ public:
     void constrain() override;
     // used by CircuitElm::sortBoxes()
     double area() { return (double) std::abs(x2 - x) * std::abs(y2 - y); }
+    void dragPlace(int xa, int ya, bool vertical) override;
     void draw(Graphics &g) override;
     // rectangle outline with rounded corners (arcs, so it survives SVG export)
     static void boxPath(Graphics &g, double bx, double by, double bw, double bh, double r);

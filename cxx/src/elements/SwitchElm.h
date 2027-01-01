@@ -54,6 +54,8 @@ public:
     virtual void mouseUp();
     void simpleToggle();
     virtual void toggle();
+    // does the circuit need to be analyzed again after toggle()?
+    virtual bool toggleNeedsAnalyze() { return true; }
     bool getConnection(int n1, int n2) override { return position == 0; }
     bool isWireEquivalent() override { return position == 0 && parent == nullptr && resistance == 0; }
     bool isRemovableWire() override { return position == 0 && parent == nullptr && resistance == 0; }

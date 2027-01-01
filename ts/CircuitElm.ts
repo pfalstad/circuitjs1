@@ -321,6 +321,12 @@ export abstract class CircuitElm implements Editable {
     // stamp matrix values for non-linear elements
     doStep(): void {}
 
+    // Called after each iteration, with the new node voltages.  Return true if they're close enough to
+    // the ones doStep() used, so there's no need to call it again in this time step.  If that's true of
+    // all elements, we're done.  It has to agree with the check in doStep().  If there's anything else
+    // doStep() needs to do with the final voltages, return false.
+    isConverged(): boolean { return false; }
+
     delete(): void {
         if (CircuitElm.mouseElmRef === this)
             CircuitElm.mouseElmRef = null;
@@ -334,6 +340,12 @@ export abstract class CircuitElm implements Editable {
 
     // calculate current in response to node voltages changing
     calculateCurrent(): void {}
+
+    // does this element do anything in these methods?  (if not, we don't bother to call them)
+    hasCalculateCurrent(): boolean { return this.calculateCurrent !== CircuitElm.prototype.calculateCurrent; }
+    hasStartIteration(): boolean { return this.startIteration !== CircuitElm.prototype.startIteration; }
+    hasDoStep(): boolean { return this.doStep !== CircuitElm.prototype.doStep; }
+    hasStepFinished(): boolean { return this.stepFinished !== CircuitElm.prototype.stepFinished; }
 
     // calculate post locations and other convenience values used for drawing.  Called when element is moved
     setPoints(): void {
@@ -595,6 +607,11 @@ export abstract class CircuitElm implements Editable {
     // placed vertically via toolbar drag-and-drop, e.g. GroundElm, VoltageElm.
     getDragVertical(requestedVertical: boolean): boolean {
         return requestedVertical;
+    }
+
+    // does holding shift rotate this element during toolbar drag-and-drop?
+    canRotateDrag(): boolean {
+        return !this.getDragVertical(false);
     }
 
     // Positions this element for toolbar drag-and-drop placement: (xa,ya) is the

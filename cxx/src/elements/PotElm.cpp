@@ -369,3 +369,14 @@ void PotElm::flipXY(int xmy, int count) {
     flags ^= FLAG_FLIP_OFFSET;
     CircuitElm::flipXY(xmy, count);
 }
+
+// a longer wiper than the default, on the side the toolbar icon shows it
+void PotElm::dragPlace(int xa, int ya, bool vertical) {
+    CircuitElm::dragPlace(xa, ya, vertical);
+    const int wiperLength = 32;
+    if (vertical)
+        x2 += wiperLength;
+    else
+        y2 += wiperLength;
+    setPoints();
+}

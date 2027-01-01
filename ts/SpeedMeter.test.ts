@@ -74,3 +74,35 @@ describe("SpeedMeter", () => {
         expect(m.speed).toBeGreaterThan(1.7);
     });
 });
+
+describe("SpeedMeter.maxed", () => {
+    // run for 3 seconds at a given speed, asking for target
+    let t = 0;
+    const run = (m: SpeedMeter, start: number, speed: number, target: number) => {
+        for (let ms = 0; ms <= 3000; ms += 20)
+            m.update(true, start + ms, t += speed * .02, "", target);
+        return m.maxed;
+    };
+
+    it("is set if the simulation can't keep up with the speed asked for", () => {
+        expect(run(new SpeedMeter(), 1000, 1, 1)).toBe(false);
+        expect(run(new SpeedMeter(), 1000, 0.97, 1)).toBe(false);
+        expect(run(new SpeedMeter(), 1000, 0.4, 1)).toBe(true);
+        expect(run(new SpeedMeter(), 1000, 0.004, 0.01)).toBe(true);
+    });
+
+    it("doesn't flicker near the threshold", () => {
+        const m = new SpeedMeter();
+        expect(run(m, 1000, 0.92, 1)).toBe(false);
+        expect(run(m, 4020, 0.88, 1)).toBe(true);
+        expect(run(m, 7040, 0.92, 1)).toBe(true);
+        expect(run(m, 10060, 1, 1)).toBe(false);
+    });
+
+    it("is cleared when stopped", () => {
+        const m = new SpeedMeter();
+        run(m, 1000, 0.4, 1);
+        m.update(false, 5000, t);
+        expect(m.maxed).toBe(false);
+    });
+});

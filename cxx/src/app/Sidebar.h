@@ -65,6 +65,7 @@ public:
     void addButton(struct PanelButton *b);
     void removeButton(struct PanelButton *b);
     void updateButton(struct PanelButton *b);
+    void layoutButton(struct PanelButton *b);
     // the UI theme changed
     void refreshTheme();
 
@@ -87,4 +88,5 @@ private:
     std::vector<QLabel *> mutedLabels;  // small, dimmed section labels
     void styleLabel(QLabel *l);
     void updateRunButtonsDirection();
+    std::vector<struct PanelButton *> panelButtons;
 };

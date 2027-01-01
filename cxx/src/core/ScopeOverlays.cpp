@@ -272,7 +272,7 @@ void ScopeOverlays::draw(Graphics &g) {
     ScopePlot &plot = *this->plot;
     std::tie(plotMax, plotMin) = scope->calcPlotMaxAndMin(plot);
     bulletColor = (plots.size() > 1) ? plot.color : std::string();
-    if (scope->showScale)
+    if (scope->showScale || (!scope->exporting && scope->app->currentTimeMillis() < scope->scaleHintEnd))
         drawScale(g);
     if (scope->showMax)
         drawMeasurement(g, "Max=" + plot.getUnitText(plotMax));

@@ -178,6 +178,10 @@ export class DiodeElm extends CircuitElm {
             CircuitElm.sim.stampResistor(this.nodes[1], this.nodes[2], this.model.seriesResistance);
     }
 
+    isConverged(): boolean {
+        return !!this.failure || this.diode.isConverged(this.nodes[0].v - this.nodes[this.diodeEndNode].v);
+    }
+
     doStep(): void {
         if (!this.failure)
             this.diode.doStep(this.nodes[0].v - this.nodes[this.diodeEndNode].v);

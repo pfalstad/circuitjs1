@@ -25,19 +25,21 @@ class MonostableElm : public ChipElm {
 public:
     ELM_CLASS(MonostableElm)
     static constexpr int FLAG_INVERT_TRIGGER = 2;
+    static constexpr int FLAG_RESET = 4;
     bool prevInputValue = false;
     bool retriggerable = false;
     bool triggered = false;
     double lastRisingEdge = 0;
     double delay = 0.01;
     bool invertTrigger() { return (flags & FLAG_INVERT_TRIGGER) != 0; }
+    bool hasReset() { return (flags & FLAG_RESET) != 0; }
 
     CHIP_CONSTRUCTORS(MonostableElm, ChipElm)
     void postConstruct(StringTokenizer *st) override;
     std::string getChipName() override { return "Monostable"; }
     void setupPins() override;
     void reset() override;
-    int getPostCount() override { return 3; }
+    int getPostCount() override { return hasReset() ? 4 : 3; }
     int getVoltageSourceCount() override { return 2; }
     void execute() override;
     void dumpXml(XmlElement *doc, XmlElement *elem) override;
@@ -45,5 +47,6 @@ public:
     int getDumpType() override { return 194; }
     std::optional<EditInfo> getChipEditInfo(int n) override;
     void setChipEditValue(int n, EditInfo &ei) override;
+    void rebuildPins();
     // TODO: addJSMethods (getPeriod/setPeriod)
 };

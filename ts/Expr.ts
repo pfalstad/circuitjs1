@@ -261,6 +261,50 @@ export class Expr {
         return 0;
     }
 
+    // if this is a linear function of the inputs (a, b, ...) and nothing else, returns the coefficient
+    // of each, by index in ExprState.values, and then the constant.  Otherwise returns null
+    getLinearCoefficients(): number[] | null {
+        const constant = 9;
+        const combine = (x: number[] | null, y: number[] | null, sign: number) =>
+            x === null || y === null ? null : x.map((v, i) => v + sign * y[i]);
+        const scale = (x: number[], c: number) => x.map(v => v === 0 ? 0 : v * c);
+        const isConstant = (x: number[]) => x.every((v, i) => v === 0 || i === constant);
+        const child = (i: number) => this.children![i].getLinearCoefficients();
+        let result: number[] | null = null;
+        switch (this.type) {
+        case Expr.E_VAL:
+            result = new Array(10).fill(0);
+            result[constant] = this.value;
+            break;
+        case Expr.E_UMINUS: {
+            const x = child(0);
+            result = x === null ? null : scale(x, -1);
+            break;
+        }
+        case Expr.E_ADD: result = combine(child(0), child(1), 1); break;
+        case Expr.E_SUB: result = combine(child(0), child(1), -1); break;
+        case Expr.E_MUL: {
+            const x = child(0), y = child(1);
+            if (x !== null && y !== null)
+                result = isConstant(y) ? scale(x, y[constant]) : isConstant(x) ? scale(y, x[constant]) : null;
+            break;
+        }
+        case Expr.E_DIV: {
+            const x = child(0), y = child(1);
+            if (x !== null && y !== null && isConstant(y))
+                result = x.map(v => v === 0 ? 0 : v / y[constant]);
+            break;
+        }
+        default:
+            if (this.type >= Expr.E_A && this.type < Expr.E_A + 9) {
+                result = new Array(10).fill(0);
+                result[this.type - Expr.E_A] = 1;
+            }
+        }
+        // (dividing by zero, for example, is left to eval())
+        return result !== null && result.every(isFinite) ? result : null;
+    }
+
     private pwl(es: ExprState, args: Expr[]): number {
         const x = args[0].eval(es);
         let x0 = args[1].eval(es);

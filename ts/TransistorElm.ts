@@ -42,7 +42,7 @@ import type { Rating } from "./Rating";
 // Example small-signal limits. Power includes both the base and collector contributions.
 const ratings: readonly Rating<TransistorElm>[] = [
     { key: "wi", label: "Collector current", field: "Collector Current Warning (A)", unit: "A", initial: .2,
-      read: e => Math.abs(e.ic), hint: "Reduce the collector current or use a higher current transistor." },
+      read: e => Math.abs(e.getCurrentIntoNode(1)), hint: "Reduce the collector current or use a higher current transistor." },
     { key: "wv", label: "Collector-emitter voltage", field: "Collector-Emitter Voltage Warning (V)", unit: "V", initial: 40,
       read: e => Math.abs(e.nodes[1].v - e.nodes[2].v), hint: "Limit the voltage across collector and emitter." },
     { key: "wr", label: "Reverse base-emitter voltage", field: "Reverse Base-Emitter Voltage Warning (V)", unit: "V", initial: 6,
@@ -122,6 +122,7 @@ export class TransistorElm extends CircuitElm {
         this.chargeBE = this.chargeBC = this.capCurBE = this.capCurBC = 0;
         this.geqBE = this.geqBC = this.geqCB = this.ceqBE = this.ceqBC = 0;
         this.chargeValid = false;
+        this.currentsValid = true;
         this.badIters = 0;
         this.localSubIters = 0;
         // start from zero, not from the voltages that were loaded
@@ -228,6 +229,7 @@ export class TransistorElm extends CircuitElm {
             g.setColor(Color.gray);
         CircuitElm.drawThickLine(g, this.point1, this.base);
         // draw dots
+        this.updateCurrents();
         this.curcount_b = this.updateDotCountImpl(-this.ib, this.curcount_b);
         this.drawDots(g, this.base, this.point1, this.curcount_b);
         this.curcount_c = this.updateDotCountImpl(-this.ic, this.curcount_c);
@@ -266,6 +268,7 @@ export class TransistorElm extends CircuitElm {
     canFailOpen(): boolean { return true; }
 
     getPower(): number {
+        this.updateCurrents();
         return (this.nodes[0].v - this.nodes[2].v) * this.ib + (this.nodes[1].v - this.nodes[2].v) * this.ic;
     }
 
@@ -394,46 +397,18 @@ export class TransistorElm extends CircuitElm {
         CircuitElm.sim.stampNonLinear(this.nodes[2]);
     }
 
-    doStep(): void {
-        if (this.failure) return;
-        let vbc = this.justLoaded ? this.pnp * this.lastvbc : this.pnp * (this.nodes[0].v - this.nodes[1].v); // typically negative
-        let vbe = this.justLoaded ? this.pnp * this.lastvbe : this.pnp * (this.nodes[0].v - this.nodes[2].v); // typically positive
-        this.justLoaded = false;
-        // the stored charge is exponential in the voltage, and errors in it add up, so be stricter
-        // if there is any (unless we're having trouble)
-        const hasCharge = this.hasCharge();
-        const tol = hasCharge && this.localSubIters < 30 ? .001 : .01;
-        const notConverged = Math.abs(vbc - this.lastvbc) > tol ||
-            Math.abs(vbe - this.lastvbe) > tol;
-        if (notConverged)
-            CircuitElm.sim.converged = false;
+    // results of calcModel(): currents into the collector and base (as if NPN), conductances, and
+    // some values needed to calculate the stored charge
+    private cc = 0; private cb = 0;
+    private gpi = 0; private gmu = 0; private go = 0; private gm = 0;
+    private cbe = 0; private gbe = 0; private cbc = 0; private gbc = 0;
+    private qb = 1; private dqbdve = 0; private dqbdvc = 0;
 
-        // track per-transistor convergence difficulty
-        if (notConverged)
-            this.localSubIters++;
-        else
-            this.localSubIters = 0;
+    // false if ib, ic, and ie are from the iteration before the last one
+    private currentsValid: boolean = true;
 
-        // To prevent a possible singular matrix, put a tiny conductance in parallel
-        // with each P-N junction.
-//	    gmin = leakage * 0.01;
-        this.gmin = 1e-12;
-
-        if (this.localSubIters > 100 && this.badIters < 5) {
-            // if THIS transistor has trouble converging, put a conductance in
-            // parallel with all P-N junctions.  Use per-transistor iteration
-            // count to avoid contaminating unrelated transistors elsewhere
-            // in the circuit.
-            this.gmin = Math.exp(-9*Math.log(10)*(1 - this.localSubIters/300.));
-            if (this.gmin > .1)
-                this.gmin = .1;
-        }
-
-        vbc = this.limitStep(vbc, this.lastvbc);
-        vbe = this.limitStep(vbe, this.lastvbe);
-        this.lastvbc = vbc;
-        this.lastvbe = vbe;
-
+    // calculate the currents and conductances at these voltages
+    private calcModel(vbc: number, vbe: number): void {
         /*
          *   dc model paramters (from Spice 3f5, bjtload.c)
          */
@@ -520,6 +495,7 @@ export class TransistorElm extends CircuitElm {
         this.ic = this.pnp * cc;
         this.ib = this.pnp * cb;
         this.ie = this.pnp * (-cc - cb);
+        this.currentsValid = true;
 
 /*            double gx=rbpr+rbpi/qb;   // base resistance commented out for now
             if(xjrb != 0) {
@@ -529,11 +505,88 @@ export class TransistorElm extends CircuitElm {
                 gx=rbpr+3*rbpi*(arg1-arg2)/arg2/arg1/arg1;
             }
             if(gx != 0) gx=1/gx;*/
-        const gpi = gbe/this.beta + gben;
-        const gmu = gbc/this.model.betaR + gbcn;
-        const go = (gbc + (cex - cbc)*dqbdvc/qb)/qb;
-        const gm = (gex - (cex - cbc)*dqbdve/qb)/qb - go;
+        const gpi = this.gpi = gbe/this.beta + gben;
+        const gmu = this.gmu = gbc/this.model.betaR + gbcn;
+        const go = this.go = (gbc + (cex - cbc)*dqbdvc/qb)/qb;
+        const gm = this.gm = (gex - (cex - cbc)*dqbdve/qb)/qb - go;
+        this.cc = cc;
+        this.cb = cb;
+        this.cbe = cbe;
+        this.gbe = gbe;
+        this.cbc = cbc;
+        this.gbc = gbc;
+        this.qb = qb;
+        this.dqbdve = dqbdve;
+        this.dqbdvc = dqbdvc;
+    }
 
+    // we only calculate the currents at the final voltages if someone wants them
+    private updateCurrents(): void {
+        if (!this.currentsValid)
+            this.calcModel(this.lastvbc, this.lastvbe);
+    }
+
+    isConverged(): boolean {
+        // (stepFinished() calculates the currents)
+        if (this.failure)
+            return true;
+        // stepFinished() needs the charge calculated from the final voltages
+        if (this.hasCharge())
+            return false;
+        const vbc = this.pnp * (this.nodes[0].v - this.nodes[1].v);
+        const vbe = this.pnp * (this.nodes[0].v - this.nodes[2].v);
+        if (!(Math.abs(vbc - this.lastvbc) <= .01 && Math.abs(vbe - this.lastvbe) <= .01))
+            return false;
+        this.lastvbc = vbc;
+        this.lastvbe = vbe;
+        this.localSubIters = 0;
+        this.gmin = 1e-12;
+        this.currentsValid = false;
+        return true;
+    }
+
+    doStep(): void {
+        if (this.failure) return;
+        let vbc = this.justLoaded ? this.pnp * this.lastvbc : this.pnp * (this.nodes[0].v - this.nodes[1].v); // typically negative
+        let vbe = this.justLoaded ? this.pnp * this.lastvbe : this.pnp * (this.nodes[0].v - this.nodes[2].v); // typically positive
+        this.justLoaded = false;
+        // the stored charge is exponential in the voltage, and errors in it add up, so be stricter
+        // if there is any (unless we're having trouble)
+        const hasCharge = this.hasCharge();
+        const tol = hasCharge && this.localSubIters < 30 ? .001 : .01;
+        const notConverged = Math.abs(vbc - this.lastvbc) > tol ||
+            Math.abs(vbe - this.lastvbe) > tol;
+        if (notConverged)
+            CircuitElm.sim.converged = false;
+
+        // track per-transistor convergence difficulty
+        if (notConverged)
+            this.localSubIters++;
+        else
+            this.localSubIters = 0;
+
+        // To prevent a possible singular matrix, put a tiny conductance in parallel
+        // with each P-N junction.
+//	    gmin = leakage * 0.01;
+        this.gmin = 1e-12;
+
+        if (this.localSubIters > 100 && this.badIters < 5) {
+            // if THIS transistor has trouble converging, put a conductance in
+            // parallel with all P-N junctions.  Use per-transistor iteration
+            // count to avoid contaminating unrelated transistors elsewhere
+            // in the circuit.
+            this.gmin = Math.exp(-9*Math.log(10)*(1 - this.localSubIters/300.));
+            if (this.gmin > .1)
+                this.gmin = .1;
+        }
+
+        vbc = this.limitStep(vbc, this.lastvbc);
+        vbe = this.limitStep(vbe, this.lastvbe);
+        this.lastvbc = vbc;
+        this.lastvbe = vbe;
+
+        this.calcModel(vbc, vbe);
+        const { cc, cb, gpi, gmu, go, gm } = this;
         const ceqbe = this.pnp * (cc + cb - vbe*(gm + go + gpi) + vbc*go);
         const ceqbc = this.pnp * (-cc + vbe*(gm + go) - vbc*(gmu + go));
 
@@ -564,6 +617,7 @@ export class TransistorElm extends CircuitElm {
         // It's linearized as a conductance (Geq) in parallel with a current source (Ceq).
         if (hasCharge) {
             const m = this.model;
+            const { cbe, gbe, cbc, gbc, qb, dqbdve, dqbdvc } = this;
             let qbe = TransistorElm.calcJunctionCharge(vbe, m.junctionCapBE, m.junctionPotBE, m.junctionExpBE);
             let capbe = TransistorElm.calcJunctionCap(vbe, m.junctionCapBE, m.junctionPotBE, m.junctionExpBE);
             let capcb = 0;
@@ -633,6 +687,7 @@ export class TransistorElm extends CircuitElm {
     getElmType(): string { return "transistor"; }
 
     getInfo(arr: string[]): void {
+        this.updateCurrents();
         arr[0] = Locale.LS("transistor") + (this.pnp === -1 ? " (PNP)" : " (NPN)");
         arr[1] = this.model.name + ", β=" + CircuitElm.showFormat.format(this.beta);
         const vbc = this.nodes[0].v - this.nodes[1].v;
@@ -678,6 +733,7 @@ export class TransistorElm extends CircuitElm {
     }
 
     getScopeValue(x: number): number {
+        this.updateCurrents();
         switch (x) {
         case Scope.VAL_IB: return this.ib;
         case Scope.VAL_IC: return this.ic;
@@ -862,6 +918,7 @@ export class TransistorElm extends CircuitElm {
     canViewInScope(): boolean { return true; }
 
     getCurrentIntoNode(n: number): number {
+        this.updateCurrents();
         if (n === 0) return -this.ib;
         if (n === 1) return -this.ic;
         return -this.ie;

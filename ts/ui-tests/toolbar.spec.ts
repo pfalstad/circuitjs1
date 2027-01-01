@@ -110,3 +110,134 @@ test("the ground button places each kind of ground", async ({ sim, page }) => {
     await expect(button).toHaveAttribute("title", /Signal/);
     await expect(button).toHaveClass(/active/);
 });
+
+// drop an element from the toolbar at (240, 240), and return its posts' offsets from there
+async function dropPosts(sim: any, page: any, cls: string, shift = false): Promise<number[][]> {
+    const p = await sim.toPage(240, 240);
+    await page.evaluate((c: string) => (window as any).__app.constructor.preloadClass(c), cls);
+    await page.waitForFunction((c: string) => (window as any).__app.constructor.isClassLoaded(c), cls);
+    return page.evaluate(([cls, x, y, shift]: any) => {
+        const app = (window as any).__app, mouse = app.mouse;
+        mouse.beginToolbarDrag(cls, 0, 0);
+        mouse.toolbarDragMove(x, y, shift);
+        mouse.toolbarDragEnd(x, y);
+        const e = app.elmList[app.elmList.length - 1];
+        const ax = mouse.toolbarDragAnchorX, ay = mouse.toolbarDragAnchorY;
+        return [...Array(e.getPostCount()).keys()].map(i => [e.getPost(i).x - ax, e.getPost(i).y - ay]);
+    }, [cls, p.x, p.y, shift]);
+}
+
+test("elements dragged off the toolbar are oriented like their icons", async ({ sim, page }) => {
+    // the wiper is on the bottom
+    expect(await dropPosts(sim, page, "PotElm")).toEqual([[0, 0], [64, 0], [32, 32]]);
+    expect(await dropPosts(sim, page, "PotElm", true)).toEqual([[0, 0], [0, 64], [32, 32]]);
+    // points up
+    expect(await dropPosts(sim, page, "CurrentElm")).toEqual([[0, 64], [0, 0]]);
+    // the label is on the left
+    expect(await dropPosts(sim, page, "LogicInputElm")).toEqual([[64, 0]]);
+    // the control input is on the bottom
+    expect((await dropPosts(sim, page, "AnalogSwitch2Elm"))[3]).toEqual([32, 16]);
+    // a kind of current source, but horizontal
+    expect(await dropPosts(sim, page, "OhmMeterElm")).toEqual([[0, 0], [64, 0]]);
+});
+
+test("a box and a line dragged off the toolbar can be selected", async ({ sim, page }) => {
+    // shift-click selects an element, if the mouse is close enough to it
+    const shiftClick = async (x: number, y: number) => {
+        await sim.move(x, y);
+        await page.keyboard.down("Shift");
+        await sim.click(x, y);
+        await page.keyboard.up("Shift");
+        return (await sim.elements()).map(e => [e.type, e.selected]);
+    };
+    await dropPosts(sim, page, "BoxElm");
+    expect((await sim.elements()).map(e => [e.x2 - e.x, e.y2 - e.y])).toEqual([[96, 64]]);
+    await page.waitForTimeout(200);     // the bounding box is set when it's drawn
+    expect(await shiftClick(288, 242)).toEqual([["BoxElm", true]]);
+    await page.keyboard.press("Delete");
+    expect(await sim.elements()).toEqual([]);
+
+    // the line is horizontal; point near it, not exactly at it
+    await dropPosts(sim, page, "LineElm");
+    await page.waitForTimeout(200);
+    expect(await shiftClick(272, 242)).toEqual([["LineElm", true]]);
+    expect(await shiftClick(272, 238)).toEqual([["LineElm", false]]);
+});
+
+test("the toolbar says when shift rotates the element being dragged", async ({ sim, page }) => {
+    const label = page.locator(".toolbarModeLabel");
+    const drag = async (cls: string) => {
+        const button = await page.evaluateHandle(c => (window as any).__app.ui.toolbar.highlightableButtons.get(c), cls);
+        const b = (await button.asElement()!.boundingBox())!;
+        const p = await sim.toPage(320, 320);
+        await page.evaluate(c => (window as any).__app.constructor.preloadClass(c), cls);
+        await page.waitForFunction(c => (window as any).__app.constructor.isClassLoaded(c), cls);
+        await page.mouse.move(b.x + 10, b.y + 10);
+        await page.mouse.down();
+        await page.mouse.move(p.x, p.y, { steps: 8 });
+    };
+    await drag("ResistorElm");
+    await expect(label).toHaveText("Drag Mouse (Shift = Rotate)");
+    await page.keyboard.press("Escape");
+    await expect(label).toHaveText(/^Mode: /);
+    await page.mouse.up();
+    expect(await sim.elements()).toEqual([]);
+
+    // these don't rotate
+    for (const cls of ["GroundElm", "DFlipFlopElm"]) {
+        await drag(cls);
+        await expect(label).toHaveText("Drag Mouse");
+        await page.mouse.up();
+        await expect(label).toHaveText(/^Mode: /);
+    }
+});
+
+test("a transformer can be rotated while dragging it off the toolbar", async ({ sim, page }) => {
+    expect(await dropPosts(sim, page, "TransformerElm")).toEqual([[0, 0], [64, 0], [0, 32], [64, 32]]);
+    expect(await dropPosts(sim, page, "TransformerElm", true)).toEqual([[0, 0], [0, 64], [32, 0], [32, 64]]);
+});
+
+test("double Shift doesn't open the command palette while dragging", async ({ sim, page }) => {
+    const paletteOpen = () => page.evaluate(() => !!(window as any).__app.constructor.commandPalette?.isShowing());
+    const doubleShift = async () => {
+        await page.keyboard.press("Shift");
+        await page.keyboard.press("Shift");
+    };
+    // off the toolbar
+    const b = (await page.locator(".toolbarButton").nth(11).boundingBox())!;
+    const p = await sim.toPage(320, 320);
+    await page.mouse.move(b.x + 10, b.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(p.x, p.y, { steps: 8 });
+    await doubleShift();
+    expect(await paletteOpen()).toBe(false);
+    await page.mouse.up();
+    expect((await sim.elements()).map(e => e.type)).toEqual(["ResistorElm"]);
+    await page.keyboard.press("Escape");        // its properties
+
+    // on the canvas
+    await sim.move(160, 160);
+    await page.mouse.down();
+    await sim.move(224, 224);
+    await doubleShift();
+    expect(await paletteOpen()).toBe(false);
+    await page.mouse.up();
+
+    // it still works otherwise
+    await doubleShift();
+    expect(await paletteOpen()).toBe(true);
+});
+
+test("the mode label can't be selected", async ({ sim, page }) => {
+    const label = page.locator(".toolbarModeLabel");
+    await page.keyboard.press("Escape");        // it's blank until a mode is picked
+    await expect(label).toHaveText(/^Mode: /);
+    const b = (await label.boundingBox())!;
+    await label.dblclick();
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
+    await page.mouse.move(b.x + 8, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width - 12, b.y + b.height / 2, { steps: 5 });
+    await page.mouse.up();
+    expect(await page.evaluate(() => getSelection()!.toString())).toBe("");
+});

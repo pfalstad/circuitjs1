@@ -40,6 +40,7 @@ public:
     double getCurrentIntoNode(int n) override;
     void setPoints() override;
     void stamp() override;
+    bool isConverged() override;
     void doStep() override;
     void calculateCurrent() override;
     bool showBulk() override { return false; }

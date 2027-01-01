@@ -32,15 +32,19 @@ public:
     // simulated seconds per real second, or 0 if not known yet
     double speed = 0;
 
+    // true if we're not keeping up with the speed that was asked for, so this is as fast as it goes
+    bool maxed = false;
+
     void reset() {
         speed = 0;
+        maxed = false;
         samples.clear();
         changed = false;
     }
 
     // call once per frame with the real time in ms, the simulated time in seconds, and a string
-    // that changes when the speed settings do
-    void update(bool running, double wall, double t, const std::string &newSettings = "") {
+    // that changes when the speed settings do.  target is the speed asked for
+    void update(bool running, double wall, double t, const std::string &newSettings = "", double target = 0) {
         if (!running) {
             reset();
             return;
@@ -60,8 +64,11 @@ public:
             samples.erase(samples.begin(), samples.end() - 1);
         while (samples.size() > 1 && wall - samples[1].wall >= WINDOW)
             samples.erase(samples.begin());
-        if (!samples.empty())
+        if (!samples.empty()) {
             speed = (t - samples[0].t) * 1000 / (wall - samples[0].wall);
+            // (two thresholds, so it doesn't flicker)
+            maxed = speed < target * (maxed ? 0.95 : 0.9);
+        }
         // the interval with the change in it is a mix of old and new speeds, so don't use it again
         if (changed)
             samples.clear();

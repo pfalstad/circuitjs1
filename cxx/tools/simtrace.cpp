@@ -303,11 +303,15 @@ int main(int argc, char **argv) {
     bool bench = std::getenv("BENCH") != nullptr;
     long benchSubiters = 0;
     if (bench) {
-        std::printf("solver %s; nonlinear matrix sizes:", sim.usingSparse ? "sparse" : "dense");
+        std::printf("nonlinear matrix sizes (s = sparse solver):");
         int linear = 0;
         for (auto &m : sim.matrices)
             if (m->nonLinear)
-                std::printf(" %d", m->size);
+                // (chosen when it's first factored)
+                std::printf(" %d%s", m->size,
+                            sim.solverType == SimulationManager::SOLVER_SPARSE ||
+                                    (sim.solverType == SimulationManager::SOLVER_AUTO && m->size >= SimulationManager::SPARSE_MIN_SIZE)
+                                ? "s" : "");
             else
                 linear++;
         std::printf("; %d linear matrices\n", linear);

@@ -298,6 +298,9 @@ export class TransformerElm extends CircuitElm {
         }
     }
 
+    // doStep() doesn't use the node voltages
+    isConverged(): boolean { return true; }
+
     doStep(): void {
         if (this.saturationCurrent > 0) {
             // stamp conductances and VCCSes (matrix was restored to origMatrix)
@@ -406,6 +409,18 @@ export class TransformerElm extends CircuitElm {
     }
 
     getShortcut(): number { return 'T'.charCodeAt(0); }
+
+    // toolbar drag-and-drop
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        if (vertical) {
+            this.flags |= TransformerElm.FLAG_VERTICAL;
+            this.width = -32;
+        } else {
+            this.flags &= ~TransformerElm.FLAG_VERTICAL;
+            this.width = 32;
+        }
+        super.dragPlace(xa, ya, vertical);
+    }
 
     drag(xx: number, yy: number): void {
         xx = this.snapGrid(xx);

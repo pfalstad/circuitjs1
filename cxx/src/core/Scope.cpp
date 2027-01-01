@@ -1356,12 +1356,20 @@ void Scope::onMouseWheel(double normalizedDelta, double wheelSensitivity, bool s
     wheelDeltaY += normalizedDelta * wheelSensitivity;
     if (wheelDeltaY > 5) {
         slowDown();
+        showScaleHint();
         wheelDeltaY = 0;
     }
     if (wheelDeltaY < -5) {
         speedUp();
+        showScaleHint();
         wheelDeltaY = 0;
     }
+}
+
+// show the scale for a moment, as if showScale was set
+void Scope::showScaleHint() {
+    const int ms = 1500;
+    scaleHintEnd = app->currentTimeMillis() + ms;
 }
 
 void Scope::onShiftMouseWheel(double normalizedDelta, double wheelSensitivity) {
@@ -1413,11 +1421,10 @@ bool Scope::showingElm(const CircuitElm *e) const {
     return false;
 }
 
-bool Scope::viewingWire() const {
+void Scope::addCurrentPlotElms(std::unordered_set<CircuitElm *> &elms) const {
     for (auto &p : plots)
-        if (p->elm != nullptr && p->elm->isWireEquivalent())
-            return true;
-    return false;
+        if (p->elm != nullptr && p->value != VAL_VOLTAGE)
+            elms.insert(p->elm);
 }
 
 void Scope::addScopePlotRoles(std::unordered_map<CircuitElm *, std::string> &roles) const {

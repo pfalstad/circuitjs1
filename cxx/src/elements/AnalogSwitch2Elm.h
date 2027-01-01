@@ -32,6 +32,7 @@ public:
         : AnalogSwitchElm(xa, ya, xb, yb, f, st) {}
 
     void setPoints() override;
+    void dragPlace(int xa, int ya, bool vertical) override;
     int getPostCount() override { return 4; }
     void draw(Graphics &g) override;
     Point getPost(int n) override;

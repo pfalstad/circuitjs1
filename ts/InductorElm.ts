@@ -159,6 +159,9 @@ export class InductorElm extends CircuitElm {
         const voltdiff = this.nodes[0].v-this.nodes[this.getIndNode2()].v;
         this.current = this.failure ? voltdiff / CircuitElm.openResistance : this.ind.calculateCurrent(voltdiff);
     }
+    // doStep() doesn't use the node voltages (except to pass them to Inductor, which doesn't)
+    isConverged(): boolean { return true; }
+
     doStep(): void {
         if (this.failure) return;
         const voltdiff = this.nodes[0].v-this.nodes[this.getIndNode2()].v;

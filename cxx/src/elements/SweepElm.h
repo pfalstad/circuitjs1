@@ -52,6 +52,8 @@ public:
     void setParams();
     void reset() override;
     void startIteration() override;
+    // doStep() doesn't use the node voltages
+    bool isConverged() override { return true; }
     void doStep() override;
     double getVoltageDiff() override { return nodes[0]->v; }
     int getVoltageSourceCount() override { return 1; }

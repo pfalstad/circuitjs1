@@ -56,6 +56,9 @@ public:
     bool showI = false;
     bool showV = false;
     bool showScale = false;
+    // show the scale until this time (in ms), after the time scale is changed with the mouse wheel
+    double scaleHintEnd = 0;
+    void showScaleHint();
     bool showMax = true;
     bool showMin = false;
     bool showP2P = false;
@@ -239,7 +242,9 @@ public:
     static double nextLowerManScale(double d);
     CircuitElm *getElm() const;
     bool showingElm(const CircuitElm *e) const;
-    bool viewingWire() const;
+    // add the elements with a plot that needs their current (anything but voltage).  This includes
+    // plots that aren't visible, so there's no gap in the data if they're shown later
+    void addCurrentPlotElms(std::unordered_set<CircuitElm *> &elms) const;
     // Populate roles with all elements involved in this scope's display
     // Populate roles map with all elements involved in this scope's display.
     // In XY mode each element is labelled by its axis role; in normal mode all

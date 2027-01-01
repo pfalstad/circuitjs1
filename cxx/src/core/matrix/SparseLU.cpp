@@ -47,7 +47,6 @@ void SparseLU::initialize(const DMatrixSparseCSC &A) {
 bool SparseLU::performLU(const DMatrixSparseCSC &A) {
     int m = A.numRows;
     int n = A.numCols;
-    const std::vector<int> *q = nullptr;
     std::vector<int> &w = adjustIZero(gw, m * 2, m);
 
     int k;
@@ -115,10 +114,87 @@ bool SparseLU::performLU(const DMatrixSparseCSC &A) {
     return true;
 }
 
-bool SparseLU::setA(const DMatrixSparseCSC &A) {
+bool SparseLU::setA(const std::shared_ptr<DMatrixSparseCSC> &Ap, const std::shared_ptr<const std::vector<int>> &order) {
+    const DMatrixSparseCSC &A = *Ap;
+    if (Ap == lastA && order == q && refactor(A))
+        return true;
+    lastA = nullptr;
+    q = order;
     AnumRows = A.numRows;
     AnumCols = A.numCols;
-    return decompose(A);
+    if (!decompose(A))
+        return false;
+    pivotRows.resize(A.nz_length);
+    lastValues.resize(A.nz_length);
+    changed.resize(A.numCols);
+    for (int k = 0; k != A.nz_length; k++) {
+        pivotRows[k] = pinv[A.nz_rows[k]];
+        lastValues[k] = A.nz_values[k];
+    }
+    lastA = Ap;
+    return true;
+}
+
+bool SparseLU::refactor(const DMatrixSparseCSC &A) {
+    int n = A.numCols;
+    // (plain pointers, since this is where most of the time goes)
+    const int *Lcol = L.col_idx.data(), *Lrow = L.nz_rows.data();
+    const int *Ucol = U.col_idx.data(), *Urow = U.nz_rows.data();
+    double *Lval = L.nz_values.data(), *Uval = U.nz_values.data();
+    const int *Acol = A.col_idx.data();
+    const double *Aval = A.nz_values.data();
+    double *x = this->x.data();
+    for (int k = 0; k < n; k++) {
+        // the last entry in each column of U, and the first in L, are the diagonal
+        int uDiag = Ucol[k + 1] - 1, lStart = Lcol[k] + 1, lEnd = Lcol[k + 1];
+        int col = q ? (*q)[k] : k;
+        int aEnd = Acol[col + 1];
+
+        unsigned char differs = 0;
+        for (int p = Acol[col]; p < aEnd; p++)
+            if (Aval[p] != lastValues[p]) {
+                lastValues[p] = Aval[p];
+                differs = 1;
+            }
+        for (int p = Ucol[k]; p < uDiag && differs == 0; p++)
+            differs = changed[Urow[p]];
+        changed[k] = differs;
+        if (differs == 0)
+            continue;
+
+        for (int p = Ucol[k]; p <= uDiag; p++)
+            x[Urow[p]] = 0;
+        for (int p = lStart; p < lEnd; p++)
+            x[Lrow[p]] = 0;
+        for (int p = Acol[col]; p < aEnd; p++)
+            x[pivotRows[p]] = Aval[p];
+
+        // subtract multiples of the earlier columns.  (U's entries are already in an order that
+        // has each one calculated before it's used)
+        for (int p = Ucol[k]; p < uDiag; p++) {
+            int j = Urow[p];
+            double xj = Uval[p] = x[j];
+            if (xj != 0)
+                for (int i = Lcol[j] + 1; i < Lcol[j + 1]; i++)
+                    x[Lrow[i]] -= Lval[i] * xj;
+        }
+
+        double pivot = x[k];
+        double largest = 0;
+        for (int p = lStart; p < lEnd; p++) {
+            double a = std::abs(x[Lrow[p]]);
+            if (std::isnan(a))
+                return false;
+            largest = std::max(largest, a);
+        }
+        // (written this way so it's false for NaN)
+        if (!(std::abs(pivot) > 0 && std::abs(pivot) >= largest * REUSE_PIVOT_TOL))
+            return false;
+        Uval[uDiag] = pivot;
+        for (int p = lStart; p < lEnd; p++)
+            Lval[p] = x[Lrow[p]] / pivot;
+    }
+    return true;
 }
 
 bool SparseLU::decompose(const DMatrixSparseCSC &A) {
@@ -144,7 +220,7 @@ void SparseLU::solve(const std::vector<double> &B, std::vector<double> &X) {
     solveU(U, x);
 
     for (size_t i = 0; i < X.size(); i++) {
-        X[i] = x[i];
+        X[q ? (*q)[i] : i] = x[i];
     }
 }
 

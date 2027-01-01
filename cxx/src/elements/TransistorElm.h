@@ -100,6 +100,7 @@ public:
     static double calcJunctionCharge(double vj, double cj0, double vj0, double mj);
     bool hasCharge();
     void stamp() override;
+    bool isConverged() override;
     void doStep() override;
     bool isTransistorElm() override { return true; }
     double getScopeValue(int x) override;
@@ -120,6 +121,21 @@ public:
     std::optional<EditInfo> getEditInfo(int n) override;
     void setEditValue(int n, EditInfo &ei) override;
     std::vector<TransistorModel *> models;
+
+private:
+    // results of calcModel(): currents into the collector and base (as if NPN), conductances, and
+    // some values needed to calculate the stored charge
+    double cc = 0, cb = 0;
+    double gpi = 0, gmu = 0, go = 0, gm = 0;
+    double cbe = 0, gbe = 0, cbc = 0, gbc = 0;
+    double qb = 1, dqbdve = 0, dqbdvc = 0;
+
+    // false if ib, ic, and ie are from the iteration before the last one
+    bool currentsValid = true;
+
+    void calcModel(double vbc, double vbe);
+    // we only calculate the currents at the final voltages if someone wants them
+    void updateCurrents();
 };
 
 class NTransistorElm : public TransistorElm {

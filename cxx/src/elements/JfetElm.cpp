@@ -55,9 +55,12 @@ void JfetElm::draw(Graphics &g) {
     g.fillPolygon(arrowPoly);
     setPowerColor(g, true);
     g.fillPolygon(gatePoly);
-    curcountd = updateDotCount(-ids, curcountd);
+    // the gate current goes to the source, which is post 1 (src) for n channel and post 2 (drn) for p channel
+    double gateCur1 = (pnp == -1) ? 0 : gateCurrent;
+    double gateCur2 = (pnp == -1) ? gateCurrent : 0;
+    curcountd = updateDotCount(gateCur2 - ids, curcountd);
     curcountg = updateDotCount(gateCurrent, curcountg);
-    curcounts = updateDotCount(-gateCurrent - ids, curcounts);
+    curcounts = updateDotCount(-gateCur1 - ids, curcounts);
     if (curcountd != 0 || curcounts != 0) {
         drawDots(g, src[0], src[1], curcounts);
         drawDots(g, src[1], src[2], addCurCount(curcounts, 8));
@@ -88,9 +91,8 @@ void JfetElm::draw(Graphics &g) {
 double JfetElm::getCurrentIntoNode(int n) {
     if (n == 0)
         return -gateCurrent;
-    if (n == 1)
-        return gateCurrent + ids;
-    return -ids;
+    double gateCur = (n == sourcePost()) ? gateCurrent : 0;
+    return (n == 1) ? gateCur + ids : gateCur - ids;
 }
 
 void JfetElm::setPoints() {
@@ -121,18 +123,22 @@ void JfetElm::setPoints() {
 void JfetElm::stamp() {
     MosfetElm::stamp();
     if (pnp < 0)
-        diode.stamp(nodes[1], nodes[0]);
+        diode.stamp(nodes[sourcePost()], nodes[0]);
     else
-        diode.stamp(nodes[0], nodes[1]);
+        diode.stamp(nodes[0], nodes[sourcePost()]);
+}
+
+bool JfetElm::isConverged() {
+    return MosfetElm::isConverged() && diode.isConverged(pnp * (nodes[0]->v - nodes[sourcePost()]->v));
 }
 
 void JfetElm::doStep() {
     MosfetElm::doStep();
-    diode.doStep(pnp * (nodes[0]->v - nodes[1]->v));
+    diode.doStep(pnp * (nodes[0]->v - nodes[sourcePost()]->v));
 }
 
 void JfetElm::calculateCurrent() {
-    gateCurrent = pnp * diode.calculateCurrent(pnp * (nodes[0]->v - nodes[1]->v));
+    gateCurrent = pnp * diode.calculateCurrent(pnp * (nodes[0]->v - nodes[sourcePost()]->v));
 }
 
 std::optional<EditInfo> JfetElm::getEditInfo(int n) {

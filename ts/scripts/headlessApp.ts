@@ -24,7 +24,7 @@ export function makeHeadlessApp(): any {
         dcAnalysisFlag: false, simRunning: true, minFrameRate: 10,
         menus: new Proxy({}, { get: () => off }),
         ui: { elmList, steps: 0, lastFrameTime: 0 },
-        scopeManager: { canDelayWireProcessing: () => false },
+        scopeManager: { getCurrentPlotElms: () => new Set() },
         setStopElm: () => {}, getIterCount: () => 1e4, isPrintable: () => false,
         onTimeStep: () => {}, register: (CirSim.prototype as any).register,
         registerLazy: (CirSim.prototype as any).registerLazy,

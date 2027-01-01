@@ -58,8 +58,12 @@ void ScopePlot::reset(int spc, int sp, bool full) {
     acCount = 0;
     std::vector<double> oldMin = std::move(liveMin);
     std::vector<double> oldMax = std::move(liveMax);
+    std::vector<double> oldMean = std::move(liveMean);
     liveMin.assign(spc, 0.0);
     liveMax.assign(spc, 0.0);
+    liveMean.assign(spc, 0.0);
+    meanSum = meanTime = 0;
+    lastSampleTime = SimulationManager::theSim->t;
     if (!oldMin.empty() && !full) {
         // preserve old data if possible
         for (int i = 0; i != spc && i != oldSpc; i++) {
@@ -67,6 +71,7 @@ void ScopePlot::reset(int spc, int sp, bool full) {
             int i2 = (ptr - i) & (oldSpc - 1);
             liveMin[i1] = oldMin[i2];
             liveMax[i1] = oldMax[i2];
+            liveMean[i1] = oldMean[i2];
         }
     } else
         lastUpdateTime = SimulationManager::theSim->t;
@@ -94,9 +99,17 @@ void ScopePlot::timeStep() {
     if (v > liveMax[ptr])
         liveMax[ptr] = v;
     double maxTimeStep = SimulationManager::theSim->maxTimeStep;
-    if (SimulationManager::theSim->t - lastUpdateTime >= maxTimeStep * scopePlotSpeed) {
+    // weight by the time step, which can vary
+    double t = SimulationManager::theSim->t;
+    double dt = t > lastSampleTime ? t - lastSampleTime : maxTimeStep;
+    lastSampleTime = t;
+    meanSum += v * dt;
+    meanTime += dt;
+    liveMean[ptr] = meanSum / meanTime;
+    if (t - lastUpdateTime >= maxTimeStep * scopePlotSpeed) {
         ptr = (ptr + 1) & (scopePointCount - 1);
-        liveMin[ptr] = liveMax[ptr] = v;
+        liveMin[ptr] = liveMax[ptr] = liveMean[ptr] = v;
+        meanSum = meanTime = 0;
         lastUpdateTime += maxTimeStep * scopePlotSpeed;
     }
 }

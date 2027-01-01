@@ -98,6 +98,9 @@ void DiodeModel::createModelMap() {
     addDefaultModel("default", new DiodeModel(1.7143528192808883e-7, 0, 2, 0, std::nullopt));
     addDefaultModel("default-zener", new DiodeModel(1.7143528192808883e-7, 0, 2, 5.6, std::nullopt));
 
+    // default for newly created Schottky diodes, about .36V at 1A
+    addDefaultModel("default-schottky", new DiodeModel(1e-6, 0, 1, 0, std::nullopt));
+
     // old default LED with saturation current that is way too small (causes numerical errors)
     addDefaultModel("old-default-led", (new DiodeModel(2.2349907006671927e-18, 0, 2, 0, std::nullopt))->setInternal());
 

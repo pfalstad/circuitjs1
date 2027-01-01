@@ -138,3 +138,9 @@ double AnalogSwitch2Elm::getCurrentIntoNode(int n) {
         return current;
     return 0;
 }
+
+// control input at the bottom, like the toolbar icon
+void AnalogSwitch2Elm::dragPlace(int xa, int ya, bool vertical) {
+    flags |= FLAG_FLIPPED_Y;
+    AnalogSwitchElm::dragPlace(xa, ya, vertical);
+}

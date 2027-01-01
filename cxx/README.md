@@ -93,11 +93,14 @@ status 1 if any test failed; add Qt's `-platform offscreen` for no window.  `--t
 adds Start/Stop/Cancel Test buttons to the side panel for recording a test: Start resets
 the circuit and records switch clicks, Stop saves the circuit with the test added.
 
-Six generated tests fail here but pass in Chrome: `multivib-a`, `tdrelax`, `ujtosc`,
-`vilnius`, `cir-relax-741` and `circuit-324`.  Recent Chrome (156) computes `Math.exp`,
-`Math.pow`, `Math.sin` and others differently in the last bit from Node's fdlibm, which
-the C++ core reproduces, and these relaxation oscillators magnify that past the tests'
-tolerance (the C++ results match Node's step for step).
+Six generated tests have C++ versions in `../auto-tests/cxx`, which `runtests` and the app
+use instead of the shared ones: `multivib-a`, `multivib-mono`, `ujtosc`, `vilnius`,
+`cir-relax-741` and `circuit-324`.  Recent Chrome computes `Math.exp`, `Math.pow`, `Math.sin` and others
+differently in the last bit from the fdlibm functions used here, and these circuits magnify
+that past the tests' tolerance.  If a change to the solver or an element changes them,
+record them again (in the web version too, with `create-tests.ts --force`):
+
+    cd ../auto-tests; ../cxx/build-mac/runtests --record $(cd cxx; find . -name '*.txt')
 
 ## Porting conventions
 
@@ -114,9 +117,9 @@ tolerance (the C++ results match Node's step for step).
   transcendental functions. These are V8's own fdlibm-based implementations
   (`src/third_party/v8`, BSD license), so results match the TS version bit for
   bit. `sqrt`, `floor`, `fmod` and `abs` are exact, so `std::` is fine for them.
-- The core is built with `-ffp-contract=off`, because JS never fuses `a*b+c`.
-  The one exception is V8's `ieee754.cc`, which Node on arm64 builds with
-  contraction on; the `JSMATH_FP_CONTRACT` option controls that.
+- Everything is built with `-ffp-contract=off`, because JS never fuses `a*b+c`, and
+  so results are the same on every machine.  Node on arm64 does fuse them inside its
+  math functions, so `compare.py` can show differences in the last bit there; use `--tol`.
 - A C++ base-class constructor can't call subclass overrides, but JS can.
   Watch for TS constructors that rely on that (SwitchElm/LogicInputElm, for
   example) and pass the needed information in explicitly.
@@ -132,7 +135,7 @@ tolerance (the C++ results match Node's step for step).
 Ported so far: resistor, capacitor, inductor, switch, ground, wire, voltage
 source (all waveforms), rail, variable rail, potentiometer (with linking),
 labeled node (including bus labels and v(label) references in expressions),
-SPDT/multi-throw switch (with linking), sweep, Zener, LED, transformer (with
+SPDT/multi-throw switch (with linking), sweep, Zener, Schottky, LED, transformer (with
 saturation), analog switches (SPST and SPDT), memristor, transmission line,
 relay (with relay models), relay coil and contact, cross switch, motor
 protection switch, routed wire (with the WireRouter: routing new wires,
@@ -215,7 +218,7 @@ File → Save is refused while editing a model, since it would write the model's
 circuit over the file.
 
 Sparse solver: `core/matrix/` is a port of the TS DMatrixSparseCSC/SparseLU (from
-EJML), used for matrices of 150 or more rows, or always when the circuit asks for it.
+EJML), used for matrices of 6 or more rows, or always when the circuit asks for it.
 `SOLVER=n` makes both trace tools use solver n (0=auto, 1=dense, 2=sparse); with
 sparse forced, every example circuit that runs gives bit-identical traces.
 
@@ -248,4 +251,6 @@ Audio: the core does the sampling, scaling and WAV encoding (matching the TS
 version byte for byte; `AUDIOOUT=file` makes both tools save the WAV that Play
 would play).  The app plays it and decodes audio input files (WAV, MP3, FLAC)
 with miniaudio (`src/third_party/miniaudio`, public domain / MIT-0), which
-compiles into the app, so there is nothing extra to install or ship.
+compiles into the app, so there is nothing extra to install or ship.  Live audio is
+`app/LiveAudioPlayer` (the TS LiveAudio class) and `app/LiveAudioStream.h` (its audio
+worklet: buffering, and matching the simulation's speed).

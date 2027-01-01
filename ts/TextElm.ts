@@ -98,6 +98,8 @@ export class TextElm extends GraphicElm {
 
     getDumpType(): number { return 'x'.charCodeAt(0); }
 
+    canRotateDrag(): boolean { return false; }
+
     drag(xx: number, yy: number): void {
         this.x = xx;
         this.y = yy;

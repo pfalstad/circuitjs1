@@ -103,6 +103,75 @@ Expr::Expr(std::unique_ptr<Expr> e1, std::unique_ptr<Expr> e2, int v) : type(v) 
         children.push_back(std::move(e2));
 }
 
+std::optional<std::vector<double>> Expr::getLinearCoefficients() const {
+    using Coefs = std::optional<std::vector<double>>;
+    const int constant = 9;
+    auto combine = [](Coefs x, const Coefs &y, int sign) -> Coefs {
+        if (!x || !y)
+            return std::nullopt;
+        for (size_t i = 0; i != x->size(); i++)
+            (*x)[i] += sign * (*y)[i];
+        return x;
+    };
+    auto scale = [](Coefs x, double c) {
+        for (double &v : *x)
+            v = v == 0 ? 0 : v * c;
+        return x;
+    };
+    auto isConstant = [](const Coefs &x) {
+        for (int i = 0; i != constant; i++)
+            if ((*x)[i] != 0)
+                return false;
+        return true;
+    };
+    auto child = [this](int i) { return children[i]->getLinearCoefficients(); };
+    Coefs result;
+    switch (type) {
+    case E_VAL:
+        result.emplace(10, 0.0);
+        (*result)[constant] = value;
+        break;
+    case E_UMINUS: {
+        Coefs x = child(0);
+        if (x)
+            result = scale(x, -1);
+        break;
+    }
+    case E_ADD: result = combine(child(0), child(1), 1); break;
+    case E_SUB: result = combine(child(0), child(1), -1); break;
+    case E_MUL: {
+        Coefs x = child(0), y = child(1);
+        if (x && y) {
+            if (isConstant(y))
+                result = scale(x, (*y)[constant]);
+            else if (isConstant(x))
+                result = scale(y, (*x)[constant]);
+        }
+        break;
+    }
+    case E_DIV: {
+        Coefs x = child(0), y = child(1);
+        if (x && y && isConstant(y)) {
+            for (double &v : *x)
+                v = v == 0 ? 0 : v / (*y)[constant];
+            result = x;
+        }
+        break;
+    }
+    default:
+        if (type >= E_A && type < E_A + 9) {
+            result.emplace(10, 0.0);
+            (*result)[type - E_A] = 1;
+        }
+    }
+    // (dividing by zero, for example, is left to eval())
+    if (result)
+        for (double v : *result)
+            if (!std::isfinite(v))
+                return std::nullopt;
+    return result;
+}
+
 double Expr::eval(ExprState &es) const {
     const Expr *left = nullptr;
     const Expr *right = nullptr;

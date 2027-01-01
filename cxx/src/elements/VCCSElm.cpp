@@ -79,7 +79,36 @@ void VCCSElm::setParentList(std::vector<CircuitElm *> &elmList) {
     engine.resolveRefElmsByNode(elmList);
 }
 
+std::optional<std::vector<double>> VCCSElm::getLinear() {
+    if (expr() == nullptr)
+        return std::nullopt;
+    std::optional<std::vector<double>> c = expr()->getLinearCoefficients();
+    if (!c)
+        return std::nullopt;
+    // letters past our inputs aren't inputs (e is 2.718... for example)
+    for (int i = inputCount; i < 9; i++)
+        if ((*c)[i] != 0)
+            return std::nullopt;
+    std::vector<double> result(c->begin(), c->begin() + inputCount);
+    result.push_back((*c)[9]);
+    return result;
+}
+
 void VCCSElm::stamp() {
+    linear = getLinear();
+    if (linear) {
+        const NodeRef &cp = nodes[inputCount], &cm = nodes[inputCount + 1];
+        if (broken) {
+            sim->stampResistor(cp, cm, 1e8);
+            return;
+        }
+        // (a positive output comes out of C+)
+        for (int i = 0; i != inputCount; i++)
+            if ((*linear)[i] != 0)
+                sim->stampVCCurrentSource(cp, cm, nodes[i], CircuitNode::ground, -(*linear)[i]);
+        sim->stampCurrentSource(cp, cm, -(*linear)[inputCount]);
+        return;
+    }
     sim->stampNonLinear(nodes[inputCount]);
     sim->stampNonLinear(nodes[inputCount + 1]);
 }
@@ -91,6 +120,8 @@ double VCCSElm::getConvergeLimit() {
 }
 
 void VCCSElm::doStep() {
+    if (linear)
+        return;
     if (broken) {
         pins[inputCount].current = 0;
         pins[inputCount + 1].current = 0;
@@ -122,6 +153,16 @@ void VCCSElm::stampInputDerivativeVS(VoltageSource *vs, double dx) {
 }
 
 void VCCSElm::stepFinished() {
+    if (linear) {
+        double v = broken ? 0 : (*linear)[inputCount];
+        for (int i = 0; i != inputCount; i++) {
+            double x = exprState().values[i] = nodes[i]->v;
+            if (!broken)
+                v += (*linear)[i] * x;
+        }
+        pins[inputCount].current = v;
+        pins[inputCount + 1].current = -v;
+    }
     exprState().updateLastValues(pins[inputCount].current);
 }
 

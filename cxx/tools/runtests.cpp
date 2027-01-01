@@ -28,6 +28,9 @@
 //                  ../auto-tests/gen/tests.txt)
 //   --steps=N      time steps per batch for tests that don't say, 200 by default, as
 //                  run-tests.ts uses
+//   --record       don't compare; record the test files named in ../auto-tests/cxx/, as this
+//                  version's own copies, used instead of the shared ones from then on.  For
+//                  circuits that can't match the web version (see ../README.md)
 //   -v             print the simulator's console messages
 //
 // TRACE=1 prints the time and node voltages after each batch.
@@ -85,20 +88,27 @@ int main(int argc, char **argv) {
     std::string list;
     std::vector<std::string> tests;
     int steps = 200;
-    bool verbose = false;
+    bool verbose = false, record = false;
     for (int i = 1; i < argc; i++) {
         std::string a = argv[i];
         if (a.rfind("--list=", 0) == 0)
             list = a.substr(7);
         else if (a.rfind("--steps=", 0) == 0)
             steps = std::atoi(a.c_str() + 8);
+        else if (a == "--record")
+            record = true;
         else if (a == "-v")
             verbose = true;
         else if (a.rfind("-", 0) == 0) {
-            std::fprintf(stderr, "usage: runtests [--list=FILE] [--steps=N] [-v] [test files...]\n");
+            std::fprintf(stderr, "usage: runtests [--list=FILE] [--steps=N] [--record] [-v] [test files...]\n");
             return 2;
         } else
             tests.push_back(a);
+    }
+    // (recording every test would stop this version from being checked against the web one)
+    if (record && (tests.empty() || !list.empty())) {
+        std::fprintf(stderr, "runtests: --record needs the test files to record\n");
+        return 2;
     }
     if (list.empty() && tests.empty())
         list = std::string(AUTO_TESTS_DIR) + "tests.txt";
@@ -122,6 +132,7 @@ int main(int argc, char **argv) {
 
     TestManager tm(&app, &sim);
     tm.headless = true;
+    tm.recordOwnCopies = record;
     if (steps > 0)
         tm.stepsPerFrame = steps;
     tm.onResult = [](const TestResult &r) {

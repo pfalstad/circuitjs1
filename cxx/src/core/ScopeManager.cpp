@@ -116,15 +116,14 @@ void ScopeManager::setupScopes() {
     }
 }
 
-bool ScopeManager::canDelayWireProcessing() const {
+std::unordered_set<CircuitElm *> ScopeManager::getCurrentPlotElms() const {
+    std::unordered_set<CircuitElm *> elms;
     for (int i = 0; i != scopeCount; i++)
-        if (scopes[i]->viewingWire())
-            return false;
+        scopes[i]->addCurrentPlotElms(elms);
     for (CircuitElm *ce : sim->elmList)
-        if (ce->isScopeElm() && static_cast<ScopeElm *>(ce)->elmScope != nullptr &&
-                static_cast<ScopeElm *>(ce)->elmScope->viewingWire())
-            return false;
-    return true;
+        if (ce->isScopeElm() && static_cast<ScopeElm *>(ce)->elmScope != nullptr)
+            static_cast<ScopeElm *>(ce)->elmScope->addCurrentPlotElms(elms);
+    return elms;
 }
 
 int ScopeManager::countScopeElms() const {

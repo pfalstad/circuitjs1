@@ -253,6 +253,28 @@ hr {
     filter: brightness(1.1);
 }
 
+/* an audio output's button and volume slider, in the sidebar */
+.audioControls {
+    display: flex;
+    flex-wrap: wrap;     /* the slider goes below the button in a narrow sidebar */
+    align-items: center;
+    gap: 6px;
+}
+
+.audioControls > .topButton {
+    flex: 1 0 auto;
+    margin-left: 0;
+    white-space: nowrap;
+}
+
+.audioControls > input[type="range"] {
+    flex: 1 1 40px;
+    width: 40px;
+    min-width: 40px;
+    margin-left: 0;
+    margin-right: 0;
+}
+
 /* expand/collapse button used in scope/subcircuit panels */
 .expand-but {
     line-height: 0;
@@ -1390,6 +1412,8 @@ html.sidebarCollapsed .sidebarResizer:not(.dragging) {
     flex-wrap: nowrap;
     overflow: hidden;
     box-sizing: border-box;
+    -webkit-user-select: none;  /* Safari */
+    user-select: none;          /* dragging off a button would select the mode label */
 }
 
 .toolbarButton {

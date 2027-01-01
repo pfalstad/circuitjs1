@@ -114,6 +114,9 @@ public:
     bool drawDigital() { return digitalSymbolShown; }
     virtual bool showBulk() { return bulkShown; }
     bool hasBodyTerminal() { return bodyTerminalShown; }
+    // n channel has its source at post 1 and its drain at post 2, and p channel the other way around
+    int sourcePost() { return pnp == -1 ? 2 : 1; }
+    int drainPost() { return pnp == -1 ? 1 : 2; }
     bool doBodyDiode() { return bodyDiodeSimulated; }
     bool showBodyDiode() { return bodyDiodeSymbolShown; }
     void reset() override;
@@ -135,6 +138,8 @@ public:
     void stamp() override;
     bool nonConvergence(double last, double now);
     void stepFinished() override;
+    // (stepFinished() calculates the current)
+    bool isConverged() override;
     void doStep() override { calculate(false); }
     // this is called in doStep to stamp the matrix, and also called in stepFinished() to calculate the current
     void calculate(bool finished);

@@ -56,9 +56,12 @@ export class CommandManager {
         const fromKey = menu == "key";
         const contextPanel = this.app.ui?.contextPanel;
 
-        // copying doesn't change anything, so it's allowed (e.g. when viewing a subcircuit)
+        // copying doesn't change anything, so it's allowed (e.g. when viewing a subcircuit),
+        // and neither do the panning and select mouse modes (e.g. mouseMode=DragAll in the URL)
+        const viewOnly = menu == "main" ? (item == "DragAll" || item == "Select")
+                                        : (item == "copy" || item == "selectAll");
         if ((menu == "edit" || menu == "main" || menu == "scopes") && this.app.ui?.isReadOnly() &&
-                item != "copy" && item != "selectAll") {
+                !viewOnly) {
             window.alert(Locale.LS("Editing disabled.  Re-enable from the Options menu."));
             return;
         }

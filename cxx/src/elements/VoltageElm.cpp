@@ -100,6 +100,8 @@ void VoltageElm::dumpXml(XmlElement *doc, XmlElement *elem) {
         CircuitXMLSerializer::dumpAttr(elem, "dutyCycle", dutyCycle);
     if (riseTime != 0)
         CircuitXMLSerializer::dumpAttr(elem, "riseTime", riseTime);
+    if (noiseSlope != 0)
+        CircuitXMLSerializer::dumpAttr(elem, "noiseSlope", noiseSlope);
     if (internalResistance != 0)
         CircuitXMLSerializer::dumpAttr(elem, "ir", internalResistance);
 }
@@ -113,6 +115,7 @@ void VoltageElm::undumpXml(CircuitXMLDeserializer &xml) {
     phaseShift = positivePhase(xml.parseDoubleAttr("phaseShift", phaseShift));
     dutyCycle = xml.parseDoubleAttr("dutyCycle", dutyCycle);
     riseTime = xml.parseDoubleAttr("riseTime", riseTime);
+    setNoiseSlope(xml.parseDoubleAttr("noiseSlope", 0));
     internalResistance = xml.parseDoubleAttr("ir", 0);
 }
 
@@ -125,6 +128,12 @@ double VoltageElm::positivePhase(double p) {
 void VoltageElm::reset() {
     freqTimeZero = 0;
     curcount = 0;
+    if (noiseFilter)
+        noiseFilter->reset();
+}
+
+void VoltageElm::setNoiseSlope(double slope) {
+    noiseSlope = std::max(-MAX_NOISE_SLOPE, std::min(+MAX_NOISE_SLOPE, slope));
 }
 
 double VoltageElm::triangleFunc(double x) {
@@ -159,7 +168,39 @@ void VoltageElm::doStep() {
 
 void VoltageElm::stepFinished() {
     if (waveform == WF_NOISE)
-        noiseValue = (app->randomDouble() * 2 - 1) * maxVoltage + bias;
+        noiseValue = nextNoise() * maxVoltage + bias;
+}
+
+double VoltageElm::nextNoise() {
+    bool gaussian = isGaussian();
+    // white noise with an rms of 1
+    double white = gaussian ? nextGaussian() : (app->randomDouble() * 2 - 1) * std::sqrt(3.);
+    if (noiseSlope == 0)
+        return gaussian ? limitNoise(white) : white / std::sqrt(3.);
+    double exponent = getNoiseExponent();
+    if (!noiseFilter || noiseFilter->slope != exponent)
+        noiseFilter = std::make_unique<NoiseFilter>(exponent);
+    // filtered noise is roughly gaussian even if the input is uniform
+    return limitNoise(noiseFilter->step(white) / noiseFilter->gain);
+}
+
+// scale gaussian noise with an rms of 1 to put the limits, -1 and 1, at 3 sigma.
+// past 2 sigma, it bends smoothly toward the limit, so the peaks aren't cut off flat.
+// (this lowers the rms by less than 1%)
+double VoltageElm::limitNoise(double x) {
+    x /= 3;
+    const double knee = 2. / 3;
+    double a = std::abs(x);
+    if (a <= knee)
+        return x;
+    return (x < 0 ? -1 : 1) * (knee + (1 - knee) * jsmath::tanh((a - knee) / (1 - knee)));
+}
+
+// gaussian random number with an rms of 1 (Box-Muller)
+double VoltageElm::nextGaussian() {
+    // randomDouble() can be 0 but not 1, so avoid log(0)
+    double r = std::sqrt(-2 * jsmath::log(1 - app->randomDouble()));
+    return r * jsmath::cos(2 * pi * app->randomDouble());
 }
 
 double VoltageElm::getVoltage() {
@@ -485,7 +526,9 @@ void VoltageElm::getInfo(std::vector<std::string> &arr) {
             arr[i++] = "wavelength = " + getUnitText(2.9979e8 / frequency, "m");
     }
     if (waveform == WF_DC && current != 0 && app->showResistanceInVoltageSources)
-        arr[i++] = "(R = " + getUnitText(maxVoltage / current, Locale::ohmString) + ")";
+        arr[i++] = "(R = " + getUnitText(maxVoltage / current - internalResistance, Locale::ohmString) + ")";
+    if (internalResistance > 0)
+        arr[i++] = "Rint = " + getUnitText(internalResistance, Locale::ohmString);
     arr[i++] = "P = " + getUnitText(getPower(), "W");
 }
 
@@ -531,7 +574,20 @@ std::optional<EditInfo> VoltageElm::getEditInfo(int n) {
         return ei;
     }
     int fo = getFrequencyOffset();
-    if (waveform == WF_DC || waveform == WF_NOISE)
+    if (waveform == WF_NOISE) {
+        if (n == fo)
+            return EditInfo("Spectral Slope (dB/octave; 0=white, -3=pink, -6=brown)", noiseSlope,
+                            -MAX_NOISE_SLOPE, MAX_NOISE_SLOPE)
+                .setDimensionless()
+                .setErrorFieldName("Spectral Slope");
+        if (n == fo + 1) {
+            EditInfo ei("", 0, -1, -1);
+            ei.checkbox = Checkbox("Gaussian", isGaussian());
+            return ei;
+        }
+        return std::nullopt;
+    }
+    if (waveform == WF_DC)
         return std::nullopt;
     int n2 = n - fo;
     if (hasTimingOptions()) {
@@ -604,7 +660,17 @@ void VoltageElm::setEditValue(int n, EditInfo &ei) {
     }
     int fo = getFrequencyOffset();
     int n2 = n - fo;
-    if (hasTimingOptions()) {
+    if (waveform == WF_NOISE) {
+        if (n2 == 0) {
+            // a slider can't show an error, so it just stops at the limit
+            if (std::abs(ei.value) > MAX_NOISE_SLOPE && !ei.continuous)
+                ei.setError("must be from -6 to 6");
+            else
+                setNoiseSlope(ei.value);
+        }
+        if (n2 == 1 && ei.checkbox)
+            flags = ei.changeFlag(flags, FLAG_GAUSSIAN_NOISE);
+    } else if (hasTimingOptions()) {
         if (n2 == 0 && ei.choice) {
             int oldFlags = flags;
             flags = (ei.choice->getSelectedIndex() == 1) ? (flags | FLAG_TIME_SPEC) : (flags & ~FLAG_TIME_SPEC);

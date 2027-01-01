@@ -47,6 +47,10 @@ void MonostableElm::setupPins() {
     pins[2] = Pin(this, 1, SIDE_E, "Q");
     pins[2].output = true;
     pins[2].lineOver = true;
+    if (hasReset()) {
+        pins[3] = Pin(this, 1, SIDE_W, "R");
+        pins[3].bubble = true;  // active low
+    }
 }
 
 void MonostableElm::reset() {
@@ -57,7 +61,13 @@ void MonostableElm::reset() {
 
 void MonostableElm::execute() {
     bool trigValue = pins[0].value != invertTrigger();
-    if (trigValue && prevInputValue != trigValue && (retriggerable || !triggered)) {
+    if (hasReset() && !pins[3].value) {
+        // ends the pulse and ignores triggers. The trigger is still tracked below, so
+        // releasing reset while it's active doesn't start a pulse
+        pins[1].value = false;
+        pins[2].value = true;
+        triggered = false;
+    } else if (trigValue && prevInputValue != trigValue && (retriggerable || !triggered)) {
         lastRisingEdge = sim->t;
         pins[1].value = true;
         pins[2].value = false;
@@ -91,6 +101,8 @@ std::optional<EditInfo> MonostableElm::getChipEditInfo(int n) {
         return EditInfo("Period (s)", delay, 0.001, 0.1);
     if (n == 2)
         return EditInfo::createCheckbox("Invert Trigger", invertTrigger());
+    if (n == 3)
+        return EditInfo::createCheckbox("Reset Pin", hasReset()).setStructural();
     return ChipElm::getChipEditInfo(n);
 }
 
@@ -101,8 +113,20 @@ void MonostableElm::setChipEditValue(int n, EditInfo &ei) {
         delay = ei.value;
     if (n == 2) {
         flags = ei.changeFlag(flags, FLAG_INVERT_TRIGGER);
-        setupPins();
-        setPoints();
+        rebuildPins();
+    }
+    if (n == 3) {
+        flags = ei.changeFlag(flags, FLAG_RESET);
+        rebuildPins();
     }
     ChipElm::setChipEditValue(n, ei);
+}
+
+void MonostableElm::rebuildPins() {
+    setupPins();
+    // execute() only sets the outputs when they change, so the new pins need the current state
+    pins[1].value = triggered;
+    pins[2].value = !triggered;
+    allocNodes();
+    setPoints();
 }

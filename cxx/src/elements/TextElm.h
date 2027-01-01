@@ -39,6 +39,7 @@ public:
     void undumpXml(CircuitXMLDeserializer &xml) override;
     int getDumpType() override { return 'x'; }
     void drag(int xx, int yy) override;
+    bool canRotateDrag() override { return false; }
     bool canViewInScope() override { return false; }
     void draw(Graphics &g) override;
     std::string getElmType() override { return "text"; }

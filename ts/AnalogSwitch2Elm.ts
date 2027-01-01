@@ -58,6 +58,12 @@ export class AnalogSwitch2Elm extends AnalogSwitchElm {
 
     getPostCount(): number { return 4; }
 
+    // toolbar drag-and-drop: put the control input on the bottom, like the icon
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        this.flags |= this.FLAG_FLIPPED_Y;
+        super.dragPlace(xa, ya, vertical);
+    }
+
     draw(g: Graphics): void {
         this.setBbox(this.point1, this.point2, this.openhs);
 

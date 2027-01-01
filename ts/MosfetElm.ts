@@ -190,6 +190,10 @@ export class MosfetElm extends CircuitElm {
         this.allocNodes(); // post count may have changed (e.g. bodyTerminalShown)
     }
 
+    // n channel has its source at post 1 and its drain at post 2, and p channel the other way around
+    sourcePost(): number { return this.pnp === -1 ? 2 : 1; }
+    drainPost(): number { return this.pnp === -1 ? 1 : 2; }
+
     hasGateCaps(): boolean {
         return this.model.capGS > 0 || this.model.capGD > 0;
     }
@@ -396,8 +400,10 @@ export class MosfetElm extends CircuitElm {
             g.setFont(CircuitElm.unitsFont);
             this.drawCenteredText(g, s, this.x2 + 2, this.y2, false);
         }
-        this.curcount_source = this.updateDotCountImpl(-(this.ids + this.capCurGS), this.curcount_source);
-        this.curcount_drain = this.updateDotCountImpl(-this.ids + this.capCurGD, this.curcount_drain);
+        // (src is post 1 and drn is post 2, even for p channel)
+        const [capCur1, capCur2] = (this.pnp === -1) ? [this.capCurGD, this.capCurGS] : [this.capCurGS, this.capCurGD];
+        this.curcount_source = this.updateDotCountImpl(-(this.ids + capCur1), this.curcount_source);
+        this.curcount_drain = this.updateDotCountImpl(-this.ids + capCur2, this.curcount_drain);
         this.drawDots(g, this.src[0], this.src[1], this.curcount_source);
         this.drawDots(g, this.src[1], this.drn[1], this.curcount_source);
         this.drawDots(g, this.drn[1], this.drn[0], this.curcount_drain);
@@ -638,13 +644,27 @@ export class MosfetElm extends CircuitElm {
 
         // save gate cap state for next time step
         if (this.model.capGS > 0 && this.geqGS > 0) {
-            this.capVoltGS = this.nodes[0].v - this.nodes[1].v;
+            this.capVoltGS = this.nodes[0].v - this.nodes[this.sourcePost()].v;
             this.capCurGS = this.geqGS * this.capVoltGS + this.ceqGS;
         }
         if (this.model.capGD > 0 && this.geqGD > 0) {
-            this.capVoltGD = this.nodes[0].v - this.nodes[2].v;
+            this.capVoltGD = this.nodes[0].v - this.nodes[this.drainPost()].v;
             this.capCurGD = this.geqGD * this.capVoltGD + this.ceqGD;
         }
+    }
+
+    // (stepFinished() calculates the current)
+    isConverged(): boolean {
+        if (this.failure)
+            return true;
+        if (this.nonConvergence(this.lastv0, this.nodes[0].v) || this.nonConvergence(this.lastv1, this.nodes[1].v) ||
+            this.nonConvergence(this.lastv2, this.nodes[2].v))
+            return false;
+        if (!this.doBodyDiode())
+            return true;
+        const vb = this.nodes[this.bodyTerminal].v;
+        return this.diodeB1.isConverged(this.pnp * (vb - this.nodes[1].v)) &&
+            this.diodeB2.isConverged(this.pnp * (vb - this.nodes[2].v));
     }
 
     doStep(): void {
@@ -767,23 +787,24 @@ export class MosfetElm extends CircuitElm {
         // gate capacitance companion model stamps (backward euler; avoids the
         // oscillatory behavior trapezoidal integration can cause when RC is
         // small relative to the timestep)
-        // Cgs between gate (node 0) and node 1
+        const sourceNode = this.nodes[this.sourcePost()], drainNode = this.nodes[this.drainPost()];
+        // Cgs between gate (node 0) and source
         if (this.model.capGS > 0 && this.geqGS > 0) {
             CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[0], this.geqGS);
-            CircuitElm.sim.stampMatrix(this.nodes[1], this.nodes[1], this.geqGS);
-            CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[1], -this.geqGS);
-            CircuitElm.sim.stampMatrix(this.nodes[1], this.nodes[0], -this.geqGS);
+            CircuitElm.sim.stampMatrix(sourceNode, sourceNode, this.geqGS);
+            CircuitElm.sim.stampMatrix(this.nodes[0], sourceNode, -this.geqGS);
+            CircuitElm.sim.stampMatrix(sourceNode, this.nodes[0], -this.geqGS);
             CircuitElm.sim.stampRightSide(this.nodes[0], -this.ceqGS);
-            CircuitElm.sim.stampRightSide(this.nodes[1], this.ceqGS);
+            CircuitElm.sim.stampRightSide(sourceNode, this.ceqGS);
         }
-        // Cgd between gate (node 0) and node 2
+        // Cgd between gate (node 0) and drain
         if (this.model.capGD > 0 && this.geqGD > 0) {
             CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[0], this.geqGD);
-            CircuitElm.sim.stampMatrix(this.nodes[2], this.nodes[2], this.geqGD);
-            CircuitElm.sim.stampMatrix(this.nodes[0], this.nodes[2], -this.geqGD);
-            CircuitElm.sim.stampMatrix(this.nodes[2], this.nodes[0], -this.geqGD);
+            CircuitElm.sim.stampMatrix(drainNode, drainNode, this.geqGD);
+            CircuitElm.sim.stampMatrix(this.nodes[0], drainNode, -this.geqGD);
+            CircuitElm.sim.stampMatrix(drainNode, this.nodes[0], -this.geqGD);
             CircuitElm.sim.stampRightSide(this.nodes[0], -this.ceqGD);
-            CircuitElm.sim.stampRightSide(this.nodes[2], this.ceqGD);
+            CircuitElm.sim.stampRightSide(drainNode, this.ceqGD);
         }
     }
 
@@ -922,24 +943,18 @@ export class MosfetElm extends CircuitElm {
             if (n === 3) return body;
             return n === 1 ? this.ids - gate - body : -this.ids;
         }
-        if (n === 0) {
-            // gate current from cap currents (cap current flows out of gate)
-            let gateCur = 0;
-            if (this.model.capGS > 0 && this.geqGS > 0)
-                gateCur -= this.geqGS * (this.nodes[0].v - this.nodes[1].v) + this.ceqGS;
-            if (this.model.capGD > 0 && this.geqGD > 0)
-                gateCur -= this.geqGD * (this.nodes[0].v - this.nodes[2].v) + this.ceqGD;
-            return gateCur;
-        }
+        const curGS = (this.model.capGS > 0 && this.geqGS > 0)
+            ? this.geqGS * (this.nodes[0].v - this.nodes[this.sourcePost()].v) + this.ceqGS : 0;
+        const curGD = (this.model.capGD > 0 && this.geqGD > 0)
+            ? this.geqGD * (this.nodes[0].v - this.nodes[this.drainPost()].v) + this.ceqGD : 0;
+        // gate current from cap currents (cap current flows out of gate)
+        if (n === 0)
+            return 0 - curGS - curGD;
         if (n === 3)
             return -this.diodeCurrent1 - this.diodeCurrent2;
-        if (n === 1) {
-            const capCur = (this.model.capGS > 0 && this.geqGS > 0)
-                ? this.geqGS * (this.nodes[0].v - this.nodes[1].v) + this.ceqGS : 0;
+        const capCur = (n === this.sourcePost()) ? curGS : curGD;
+        if (n === 1)
             return this.ids + this.diodeCurrent1 + capCur;
-        }
-        const capCur = (this.model.capGD > 0 && this.geqGD > 0)
-            ? this.geqGD * (this.nodes[0].v - this.nodes[2].v) + this.ceqGD : 0;
         return -this.ids + this.diodeCurrent2 + capCur;
     }
 

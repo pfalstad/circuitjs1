@@ -535,33 +535,50 @@ double EditDialog::parseUnits(std::string s) {
         rmsMult = ROOT2;
     }
     QString qs = QString::fromStdString(s);
-    // rewrite shorthand e.g. "2k2" -> "2.2k"
-    qs.replace(QRegularExpression("([0-9]+)([pPnNuUmMkKgG])([0-9]+)"), "\\1.\\3\\2");
-    // rewrite "meg" -> "M"
-    qs.replace(QRegularExpression("[mM][eE][gG]$"), "M");
-    s = qs.toStdString();
+    // rewrite shorthand e.g. "2k2" -> "2.2k", "4R7" -> "4.7R"
+    static const QRegularExpression shorthand(QStringLiteral("([0-9]+)([pPnNuU\u00b5\u03bcmMkKgGrR])([0-9]+)"));
+    QRegularExpressionMatch sm = shorthand.match(qs);
+    if (sm.hasMatch())
+        qs.replace(sm.capturedStart(), sm.capturedLength(), sm.captured(1) + "." + sm.captured(3) + sm.captured(2));
 
-    // handle scientific notation before checking unit suffixes
-    if (QRegularExpression("^-?[0-9]*\\.?[0-9]+[eE][+-]?[0-9]+$").match(qs).hasMatch())
-        return parseFloatStrict(s) * rmsMult;
-
-    if (s.empty())
-        throw std::runtime_error("empty value");
-    char uc = s.back();
+    // split into the number (maybe in scientific notation) and what follows it
+    static const QRegularExpression number(R"(^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(.*)$)");
+    QRegularExpressionMatch m = number.match(qs);
+    if (!m.hasMatch())
+        throw std::runtime_error("invalid number: \"" + s + "\"");
+    QString suffix = m.captured(2);
     double mult = 1;
-    switch (uc) {
-    case 'f': case 'F': mult = 1e-15; break;
-    case 'p': case 'P': mult = 1e-12; break;
-    case 'n': case 'N': mult = 1e-9; break;
-    case 'u': case 'U': mult = 1e-6; break;
-    case 'm': mult = 1e-3; break;
-    case 'k': case 'K': mult = 1e3; break;
-    case 'M': mult = 1e6; break;
-    case 'G': case 'g': mult = 1e9; break;
+    // an SI prefix, which may have a unit after it ("10u", "10uF", "4.7 kohm", "1 MHz")
+    static const QRegularExpression prefix(
+        QStringLiteral("^(meg|[fpnu\u00b5\u03bcmkg])\\s*(?:[fhvawsr]|ah|sec|hz|ohms?|[\u03a9\u2126])?$"),
+        QRegularExpression::CaseInsensitiveOption);
+    // text after a number that can't be just a unit: it starts with punctuation ("1:10", "1,5k"), a
+    // prefix or a multiplication sign ("5x10^3"), is an unfinished exponent ("5e") or an unsupported
+    // prefix ("10T"), has another number in it ("5V1", "5V 1k"), or is peak-to-peak
+    static const QRegularExpression notAUnit(
+        QStringLiteral("^(?:[^a-z%\\x{80}-\\x{ffff}]|[fpnu\u00b5\u03bcmkgx\u00d7\u00b7\u2212]|[et]$|[a-z]\\d)|\\s[\\d.]|p-?p$"),
+        QRegularExpression::CaseInsensitiveOption);
+    static const QRegularExpression isAUnit("^(?:kg|nm|farad)", QRegularExpression::CaseInsensitiveOption);
+    QRegularExpressionMatch pm = prefix.match(suffix);
+    if (pm.hasMatch()) {
+        QString p = pm.captured(1);
+        switch (p.size() == 1 ? p[0].unicode() : 0) {
+        case 'f': case 'F': mult = 1e-15; break;
+        case 'p': case 'P': mult = 1e-12; break;
+        case 'n': case 'N': mult = 1e-9; break;
+        case 'u': case 'U':
+        case 0xb5: case 0x3bc: mult = 1e-6; break;
+        case 'm': mult = 1e-3; break;
+        case 'k': case 'K': mult = 1e3; break;
+        case 'G': case 'g': mult = 1e9; break;
+        default: mult = 1e6; break;  // "M" or "meg"
+        }
+    } else if (notAUnit.match(suffix).hasMatch() && !isAUnit.match(suffix).hasMatch()) {
+        // anything else is a unit without a prefix ("60 Hz", "0.5 V/ns"), unless it looks like more
+        // than that.  Don't use just the number then: it would be 1 for "1,5k" and 5 for "5Vpp"
+        throw std::runtime_error("invalid value: \"" + s + "\"");
     }
-    if (mult != 1)
-        s = trim(s.substr(0, s.size() - 1));
-    return parseFloatStrict(s) * mult * rmsMult;
+    return parseFloatStrict(m.captured(1).toStdString()) * mult * rmsMult;
 }
 
 void EditDialog::syncFromWidget(Field &f) {
@@ -602,15 +619,19 @@ bool EditDialog::apply() {
             try {
                 ei.value = parseUnitsEi(f);
             } catch (std::exception &) {
-                // ignored
+                // (unless it's what we showed for the current value, e.g. NaN)
+                if (ei.textf->value != unitString(ei))
+                    ei.setError("Invalid value");
             }
         }
-        if (ei.positive && ei.value <= 0)
-            ei.setError("must be > 0");
-        if (ei.nonNegative && ei.value < 0)
-            ei.setError("must be >= 0");
-        if (ei.integer && ei.value != std::trunc(ei.value))
-            ei.setError("must be an integer");
+        if (!ei.error) {
+            if (ei.positive && ei.value <= 0)
+                ei.setError("must be > 0");
+            if (ei.nonNegative && ei.value < 0)
+                ei.setError("must be >= 0");
+            if (ei.integer && (!std::isfinite(ei.value) || ei.value != std::trunc(ei.value)))
+                ei.setError("must be an integer");
+        }
         // choices, checkboxes and buttons are handled via itemStateChanged, not apply.
         // (Re-running their setEditValue here is redundant and can have side effects,
         // e.g. GateElm's checkboxes rebuild the dialog, which discarded later fields.)

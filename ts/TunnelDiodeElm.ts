@@ -108,7 +108,7 @@ export class TunnelDiodeElm extends CircuitElm {
 
     doStep(): void {
         let voltdiff = this.nodes[0].v - this.nodes[1].v;
-        if (Math.abs(voltdiff - this.lastvoltdiff) > .01)
+        if (Math.abs(voltdiff - this.lastvoltdiff) > 1e-4)
             CircuitElm.sim.converged = false;
         voltdiff = this.limitStep(voltdiff, this.lastvoltdiff);
         this.lastvoltdiff = voltdiff;
@@ -119,10 +119,16 @@ export class TunnelDiodeElm extends CircuitElm {
             pip * (voltdiff / pvp) * Math.exp(1 - voltdiff / pvp) +
             piv * Math.exp(voltdiff - pvv) - i0;
 
-        const geq = pip * Math.exp(-pvpp / pvt) * Math.exp(voltdiff / pvt) / pvt +
+        let geq = pip * Math.exp(-pvpp / pvt) * Math.exp(voltdiff / pvt) / pvt +
             pip * Math.exp(1 - voltdiff / pvp) / pvp
             - Math.exp(1 - voltdiff / pvp) * pip * voltdiff / (pvp * pvp) +
             Math.exp(voltdiff - pvv) * piv;
+        // The slope is negative between the peak and the valley.  If we have to jump across there
+        // because there's no solution near the peak anymore, that sends us back to the peak again and
+        // again.  So if we're having trouble, don't let it be negative.  (this doesn't change the
+        // solution, just how we get there)
+        if (CircuitElm.sim.subIterations > 10)
+            geq = Math.max(geq, 1e-6);
         const nc = i - geq * voltdiff;
         CircuitElm.sim.stampConductance(this.nodes[0], this.nodes[1], geq);
         CircuitElm.sim.stampCurrentSource(this.nodes[0], this.nodes[1], nc);

@@ -52,6 +52,8 @@ public:
     void startIteration() override;
     bool nonLinear() override { return ind.nonLinear(); }
     void calculateCurrent() override;
+    // doStep() doesn't use the node voltages (except to pass them to Inductor, which doesn't)
+    bool isConverged() override { return true; }
     void doStep() override;
     int getInternalNodeCount() override { return (seriesResistance > 0) ? 1 : 0; }
     int getShortcut() override { return 'L'; }

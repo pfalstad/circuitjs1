@@ -28,6 +28,7 @@
 #include "elements/ScopeElm.h"
 #include "elements/SubcircuitElm.h"
 
+#include <QSet>
 #include <algorithm>
 #include <set>
 #include <cmath>
@@ -181,8 +182,44 @@ bool MouseManager::doSwitch(int x, int y) {
     se->toggle();
     if (se->momentary)
         heldSwitchElm = se;
-    if (!mouseElm->isLogicInputElm())
+    if (se->toggleNeedsAnalyze())
         sim->needAnalyze();
+    return true;
+}
+
+// are we in draw mode with the mouse on the body of a part, so that dragging should move
+// the part instead of drawing a new one?  Not if the user could be making a connection
+// (at a post, or partway along a wire or lead, which gets split), or if either the part
+// or the thing being drawn is just graphics, which can overlap other things.
+bool MouseManager::canGrabInDrawMode(int gx, int gy) {
+    // things that are often drawn on top of parts
+    static const QSet<QString> OVERLAY_CLASSES{"TextElm", "BoxElm", "LineElm", "LinkElm", "ScopeElm"};
+    CircuitElm *me = mouseElm;
+    if (sim->mouseMode != SimApp::MODE_ADD_ELM || me == nullptr || sim->isReadOnly() ||
+        sim->scopeManager->scopeSelected != -1 || mousePost != -1)
+        return false;
+    if (me->isWireElm() || me->isGraphicElm() || me->isScopeElm() || OVERLAY_CLASSES.contains(sim->mouseModeStr))
+        return false;
+    // a new part would start at the nearest grid point, so check for connections there
+    int x = snapGrid(gx), y = snapGrid(gy);
+    if (me->getLeadPost(x, y) >= 0)
+        return false;
+    // the bounding box also takes in the empty space beside the leads, where wires often
+    // start (next to a gate's output, say), so only count the part between the leads
+    double dx = me->x2 - me->x, dy = me->y2 - me->y;
+    auto along = [&](double px, double py) { return (px - me->x) * dx + (py - me->y) * dy; };
+    // (see getLeadPost() for how unset leads are recognized)
+    if ((me->leadsSet || me->lead1 != Point()) && along(gx, gy) < along(me->lead1.x, me->lead1.y))
+        return false;
+    if ((me->leadsSet || me->lead2 != Point()) && me->getPostCount() > 1 &&
+        along(gx, gy) > along(me->lead2.x, me->lead2.y))
+        return false;
+    for (CircuitElm *ce : *sim->uiElmList)
+        for (int i = 0; i < ce->getPostCount(); i++) {
+            Point p = ce->getPost(i);
+            if (p.x == x && p.y == y)
+                return false;
+        }
     return true;
 }
 
@@ -295,6 +332,13 @@ void MouseManager::onMouseDown(QMouseEvent *e) {
         mouseElm->isScopeElm() && !anySelectedButMouse())
         scopeDragger.pressUndocked(static_cast<ScopeElm *>(mouseElm));
 
+    // in draw mode, dragging the body of an existing part moves it rather than drawing a new one
+    if (plainPress && canGrabInDrawMode(gx, gy)) {
+        tempMouseMode = SimApp::MODE_SELECT;
+        if (!mouseElmWasSelected)
+            clearSelection();
+    }
+
     if (tempMouseMode != SimApp::MODE_SELECT && tempMouseMode != SimApp::MODE_DRAG_SELECTED)
         clearSelection();
     sim->pushUndo();
@@ -362,7 +406,12 @@ void MouseManager::onMouseMove(QMouseEvent *e) {
     mouseSelect(mouseCursorX, mouseCursorY, e->modifiers() & Qt::ShiftModifier);
     bool overLink = mouseElm != nullptr && mouseElm->isLinkElm() && sim->mouseMode != SimApp::MODE_ADD_ELM;
     bool overTimeStep = mouseElm == nullptr && sim->isOverTimeStep(mouseCursorX, mouseCursorY);
-    sim->canvasWidget()->setCursor((overLink || overTimeStep) ? Qt::PointingHandCursor : Qt::ArrowCursor);
+    // (clicking a switch flips it, so don't suggest it can be moved)
+    bool canGrab = !(e->modifiers() & (Qt::ShiftModifier | Qt::AltModifier | Qt::ControlModifier | Qt::MetaModifier)) &&
+                   !(mouseElm != nullptr && mouseElm->isSwitchElm()) &&
+                   canGrabInDrawMode(inverseTransformX(mouseCursorX), inverseTransformY(mouseCursorY));
+    sim->canvasWidget()->setCursor((overLink || overTimeStep) ? Qt::PointingHandCursor
+                                   : canGrab ? Qt::SizeAllCursor : Qt::ArrowCursor);
 }
 
 void MouseManager::shiftChanged(bool shift) {
@@ -1344,6 +1393,7 @@ void MouseManager::cancelToolbarDrag() {
     toolbarDragActive = false;
     tempMouseMode = sim->mouseMode;
     dragging = false;
+    sim->updateToolbar();
     sim->repaint();
 }
 
@@ -1379,6 +1429,7 @@ void MouseManager::toolbarDragMove(QPoint pos, bool vertical) {
                                                         toolbarDragAnchorX, toolbarDragAnchorY);
         tempMouseMode = SimApp::MODE_ADD_ELM;
         dragging = true;
+        sim->updateToolbar();
     }
     // (re)place the element at the anchor point; gives it a fixed default length/
     // orientation since there's no drag-to-size gesture on the circuit area here

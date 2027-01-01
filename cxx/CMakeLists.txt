@@ -16,21 +16,15 @@ if(MSVC)
     add_compile_definitions(_USE_MATH_DEFINES NOMINMAX)
 else()
     add_compile_options(-Wall -Wextra -Wno-unused-parameter)
-    # JS never fuses a*b+c; doing so here makes results differ from the TS version in the last bit
+    # JS never fuses a*b+c; doing so here makes results differ from the TS version in the
+    # last bit, and between machines with and without FMA (the tests in ../auto-tests/cxx
+    # depend on that, for V8's math functions too)
     add_compile_options(-ffp-contract=off)
 endif()
 
 # simulator core: no UI dependencies
 file(GLOB CORE_SOURCES CONFIGURE_DEPENDS src/core/*.cpp src/core/matrix/*.cpp src/elements/*.cpp)
 add_library(circuitcore STATIC ${CORE_SOURCES} src/third_party/v8/ieee754.cc)
-
-# V8's math functions, built the way Node/Chrome build them.  On arm64, clang's default
-# is to fuse a*b+c inside these functions, and the results differ in the last bit if we
-# don't do the same.
-option(JSMATH_FP_CONTRACT "allow FMA contraction in V8's math functions (matches Node on arm64)" ON)
-if(JSMATH_FP_CONTRACT AND NOT MSVC)
-    set_source_files_properties(src/third_party/v8/ieee754.cc PROPERTIES COMPILE_OPTIONS "-ffp-contract=on")
-endif()
 target_include_directories(circuitcore PUBLIC src)
 
 # headless trace tool, compared against tools/simtrace.ts by tools/compare.py

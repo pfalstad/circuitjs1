@@ -36,6 +36,7 @@ public:
     void setupPins() override;
     std::string getChipName() override { return "CCCS"; }
     void stamp() override;
+    bool isConverged() override;
     void doStep() override;
     // our output is a current source from O- to O+ (v0 is not negated as it is in VCCSElm)
     void stampInputDerivative(const NodeRef &pos, const NodeRef &neg, double dx) override;
@@ -54,10 +55,14 @@ public:
     void getInfo(std::vector<std::string> &arr) override;
 
 protected:
+    std::optional<std::vector<double>> getLinear() override;
     // our pin inputs are currents, handled by their own loop below, so the generic
     // expression-input machinery only covers the v()/i() references
     int getPinExprInputCount() override { return 0; }
 
 private:
+    // true if the output current needs to be recalculated from the final input currents
+    bool outputStale = false;
+    bool currentsConverged();
     void setCurrentExprValue(int n, double cur);
 };

@@ -70,11 +70,68 @@ void CCCSElm::stamp() {
             sim->stampVoltageSource(nodes[i], nodes[i + 1], vn1, 0);
         }
     }
+    linear = getLinear();
+    if (linear) {
+        const NodeRef &op = nodes[inputCount], &om = nodes[inputCount + 1];
+        if (broken) {
+            sim->stampResistor(op, om, 1e8);
+            return;
+        }
+        for (int i = 0; i != inputPairCount; i++)
+            if ((*linear)[i] != 0 && pins[i * 2 + 1].voltSource != nullptr)
+                sim->stampCCCS(om, op, pins[i * 2 + 1].voltSource, (*linear)[i]);
+        sim->stampCurrentSource(om, op, (*linear)[inputPairCount]);
+        return;
+    }
     sim->stampNonLinear(nodes[inputCount]);
     sim->stampNonLinear(nodes[inputCount + 1]);
 }
 
+std::optional<std::vector<double>> CCCSElm::getLinear() {
+    if (expr() == nullptr)
+        return std::nullopt;
+    std::optional<std::vector<double>> c = expr()->getLinearCoefficients();
+    if (!c)
+        return std::nullopt;
+    int n = inputPairCount;
+    // i is the same as a
+    if (n > 0 && n < 9) {
+        (*c)[0] += (*c)[8];
+        (*c)[8] = 0;
+    }
+    for (int i = n; i < 9; i++)
+        if ((*c)[i] != 0)
+            return std::nullopt;
+    std::vector<double> result(c->begin(), c->begin() + n);
+    result.push_back((*c)[9]);
+    return result;
+}
+
+bool CCCSElm::isConverged() {
+    // (doStep() also needs to update the input currents if they come from other elements, and
+    // check the v()/i() references)
+    if (broken || isSpiceStyle() || engine.getRefCount() > 0)
+        return false;
+    if (!currentsConverged())
+        return false;
+    outputStale = true;
+    return true;
+}
+
+bool CCCSElm::currentsConverged() {
+    double convergeLimit = getConvergeLimit() * 0.1;
+    for (int i = 0; i <= inputPairCount; i++) {
+        double cur = pins[i * 2 + 1].current;
+        if (std::abs(cur - lastCurrents[i]) > convergeLimit)
+            return false;
+    }
+    return true;
+}
+
 void CCCSElm::doStep() {
+    if (linear)
+        return;
+    outputStale = false;
     if (broken) {
         pins[inputCount].current = 0;
         pins[inputCount + 1].current = 0;
@@ -86,12 +143,8 @@ void CCCSElm::doStep() {
             pins[i * 2 + 1].current = voltageSources[i]->getCurrent();
     }
     // check convergence
-    double convergeLimit = getConvergeLimit() * 0.1;
-    for (int i = 0; i <= inputPairCount; i++) {
-        double cur = pins[i * 2 + 1].current;
-        if (std::abs(cur - lastCurrents[i]) > convergeLimit)
-            sim->converged = false;
-    }
+    if (!currentsConverged())
+        sim->converged = false;
     for (int i = 0; i <= inputPairCount; i++)
         lastCurrents[i] = pins[i * 2 + 1].current;
     // check convergence on the v()/i() references
@@ -139,6 +192,27 @@ void CCCSElm::stampInputDerivativeVS(VoltageSource *ivs, double dx) {
 }
 
 void CCCSElm::stepFinished() {
+    if (linear) {
+        double v = broken ? 0 : (*linear)[inputPairCount];
+        for (int i = 0; i != inputPairCount; i++) {
+            if (isSpiceStyle() && voltageSources[i] != nullptr)
+                pins[i * 2 + 1].current = voltageSources[i]->getCurrent();
+            double x = pins[i * 2 + 1].current;
+            setCurrentExprValue(i, x);
+            if (!broken)
+                v += (*linear)[i] * x;
+        }
+        pins[inputCount].current = v;
+        pins[inputCount + 1].current = -v;
+    }
+    if (outputStale && expr() != nullptr) {
+        for (int i = 0; i != inputPairCount; i++)
+            setCurrentExprValue(i, pins[i * 2 + 1].current);
+        double v0 = expr()->eval(exprState());
+        pins[inputCount].current = v0;
+        pins[inputCount + 1].current = -v0;
+    }
+    outputStale = false;
     exprState().updateLastValues(pins[inputCount].current);
 }
 

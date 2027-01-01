@@ -23,6 +23,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <memory>
 #include <sstream>
@@ -148,13 +149,31 @@ void TestManager::runTestList(const std::string &file) {
     runNextTest();
 }
 
+// where our own copy of a test goes: auto-tests/x is auto-tests/cxx/x.  Empty if the file
+// isn't in auto-tests, or is such a copy already
+static std::string ownCopyOf(const std::string &path) {
+    std::error_code ec;
+    std::string p = std::filesystem::absolute(path, ec).lexically_normal().generic_string();
+    const std::string dir = "/auto-tests/";
+    size_t i = p.rfind(dir);
+    if (ec || i == std::string::npos)
+        return "";
+    i += dir.size();
+    return p.compare(i, 4, "cxx/") == 0 ? "" : p.substr(0, i) + "cxx/" + p.substr(i);
+}
+
 void TestManager::loadTestCircuit(const std::string &name) {
     std::string path = isAbsolute(name) ? name : testListDir + name;
+    ownCopyPath = ownCopyOf(path);
+    std::error_code ec;
+    if (!recordOwnCopies && !ownCopyPath.empty() && std::filesystem::exists(ownCopyPath, ec))
+        path = ownCopyPath;
     std::string text;
     if (!readFile(path, text)) {
         addResult({name, false, {"could not load: " + path}, {}});
         return;
     }
+    testText = text;
     testLen = -1;
     testSpf = 0;
     testNoReset = false;
@@ -319,7 +338,7 @@ bool TestManager::fireSwitchEvents(const std::vector<SwitchEvent> &events) {
         if (ce != nullptr && ce->isSwitchElm()) {
             static_cast<SwitchElm *>(ce)->toggle();
             // as the mouse and keyboard handlers do
-            if (!ce->isLogicInputElm())
+            if (static_cast<SwitchElm *>(ce)->toggleNeedsAnalyze())
                 analyze = true;
             fired = true;
         } else
@@ -347,7 +366,45 @@ int TestManager::plotSampleCount(const ScopePlot &plot) const {
     return n;
 }
 
+// save the test that just ran with what the scopes show now in place of what they showed in
+// the web version
+void TestManager::writeOwnCopy() {
+    std::vector<std::string> failures;
+    std::string data = dumpScopeData();
+    if (app->stopMessage)
+        failures.push_back("simulation stopped: " + *app->stopMessage);
+    else if (ownCopyPath.empty())
+        failures.push_back("not recorded: not a shared test in auto-tests");
+    else if (data.empty())
+        failures.push_back("not recorded: no scope data");
+    else if (currentErrors.empty()) {
+        std::istringstream in(testText);
+        std::string out, line;
+        bool written = false;
+        while (std::getline(in, line)) {
+            if (line.find("<scopedata ") == std::string::npos)
+                out += line + "\n";
+            else if (!written) {
+                out += data;
+                written = true;
+            }
+        }
+        std::error_code ec;
+        std::filesystem::create_directories(dirOf(ownCopyPath), ec);
+        std::ofstream f(ownCopyPath, std::ios::binary);
+        f << out;
+        f.close();
+        if (!written || !f)
+            failures.push_back("could not record " + ownCopyPath);
+    }
+    addResult({currentTestName, failures.empty() && currentErrors.empty(), failures, currentErrors});
+}
+
 void TestManager::compareAndReport() {
+    if (recordOwnCopies) {
+        writeOwnCopy();
+        return;
+    }
     std::vector<std::string> failures;
     ScopeManager *sm = app->scopeManager;
     if (refData.empty())

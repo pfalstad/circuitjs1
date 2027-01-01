@@ -54,7 +54,7 @@
 #include "core/LZString.h"
 #include "core/Storage.h"
 
-static const char *versionString = "5.0.5cxx (alpha)";
+static const char *versionString = "5.1.0cxx (alpha)";
 
 static QString LSq(const char *s) { return QString::fromStdString(Locale::LS(s)); }
 
@@ -115,7 +115,7 @@ void CirSim::doDCAnalysis() {
 void CirSim::doRecover() {
     if (!recovery || !maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     resetEditingContext();
     readCircuit(*recovery);
     filePath.clear();
@@ -191,7 +191,7 @@ void CirSim::importCircuitFromText(const std::string &text, bool subcircuitsOnly
     }
     if (!maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     resetEditingContext();
     readCircuit(text);
     filePath.clear();

@@ -22,6 +22,7 @@
 #include <cmath>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include "CircuitNode.h"
@@ -46,7 +47,8 @@ class RegistryModel;
 
 // every concrete element class puts this in its body; it stands in for constructor.name
 #define ELM_CLASS(name) \
-    std::string getClassName() const override { return #name; }
+    std::string getClassName() const override { return #name; } \
+    int getStepMethods() const override { return stepMethodsOf<name>(); }
 
 // circuit element class
 class CircuitElm : public Editable {
@@ -70,6 +72,22 @@ public:
     static SimApp *app;
     static SimulationManager *sim;
     static CircuitElm *mouseElmRef;
+
+    // see getStepMethods()
+    static constexpr int HAS_CALCULATE_CURRENT = 1;
+    static constexpr int HAS_START_ITERATION = 2;
+    static constexpr int HAS_DO_STEP = 4;
+    static constexpr int HAS_STEP_FINISHED = 8;
+    // &T::doStep has the type of the class that T gets it from, so it tells us whether that's
+    // CircuitElm.  (TS: this.doStep !== CircuitElm.prototype.doStep)
+    template <class T>
+    static constexpr int stepMethodsOf() {
+        using Base = void (CircuitElm::*)();
+        return (std::is_same_v<decltype(&T::calculateCurrent), Base> ? 0 : HAS_CALCULATE_CURRENT) |
+               (std::is_same_v<decltype(&T::startIteration), Base> ? 0 : HAS_START_ITERATION) |
+               (std::is_same_v<decltype(&T::doStep), Base> ? 0 : HAS_DO_STEP) |
+               (std::is_same_v<decltype(&T::stepFinished), Base> ? 0 : HAS_STEP_FINISHED);
+    }
 
     static constexpr int SCALE_AUTO = 0;
     static constexpr int SCALE_1 = 1;
@@ -181,6 +199,12 @@ public:
     // stamp matrix values for non-linear elements
     virtual void doStep() {}
 
+    // Called after each iteration, with the new node voltages.  Return true if they're close enough to
+    // the ones doStep() used, so there's no need to call it again in this time step.  If that's true of
+    // all elements, we're done.  It has to agree with the check in doStep().  If there's anything else
+    // doStep() needs to do with the final voltages, return false.
+    virtual bool isConverged() { return false; }
+
     virtual void deleteElm();
 
     virtual void startIteration() {}
@@ -190,6 +214,14 @@ public:
 
     // calculate current in response to node voltages changing
     virtual void calculateCurrent() {}
+
+    // does this element do anything in these methods?  (if not, we don't bother to call them)
+    bool hasCalculateCurrent() const { return (getStepMethods() & HAS_CALCULATE_CURRENT) != 0; }
+    bool hasStartIteration() const { return (getStepMethods() & HAS_START_ITERATION) != 0; }
+    virtual bool hasDoStep() const { return (getStepMethods() & HAS_DO_STEP) != 0; }
+    bool hasStepFinished() const { return (getStepMethods() & HAS_STEP_FINISHED) != 0; }
+    // which of those methods the class overrides (HAS_* flags); defined by ELM_CLASS
+    virtual int getStepMethods() const = 0;
 
     // calculate post locations and other convenience values used for drawing.  Called when element is moved
     virtual void setPoints();
@@ -219,6 +251,8 @@ public:
     virtual void drag(int xx, int yy);
     virtual int getDragLength() { return 64; }
     virtual bool getDragVertical(bool requestedVertical) { return requestedVertical; }
+    // can Shift rotate this while it's being dragged off the toolbar?
+    virtual bool canRotateDrag() { return !getDragVertical(false); }
     virtual void dragPlace(int xa, int ya, bool vertical);
     void swapDragEndpoints();
 

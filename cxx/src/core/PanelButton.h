@@ -21,12 +21,19 @@
 
 #include <functional>
 #include <string>
+#include <vector>
 
 // a button an element puts in the side panel (TS: a <button> added with
 // addWidgetToVerticalPanel(), e.g. the audio output's "Play Audio").  The UI shows it
 // with a widget of its own (SimApp::addButton()).
 struct PanelButton {
     std::string label;
+    // all the labels it can have, if it changes.  The UI makes the button wide enough for any of
+    // them, so that nothing moves when it does
+    std::vector<std::string> labels;
     std::function<void()> onClick;
+    // if set, there's a volume slider beside the button, from 0 to 1
+    std::function<void(double)> onVolume;
+    double volume = 1;
     void *widget = nullptr;  // the UI's widget for this button
 };

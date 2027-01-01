@@ -198,6 +198,7 @@ You can add query parameters to link to change the applications startup behaviou
 .../circuitjs.html?mouseWheelEdit=<true|false> // allow changing of values by mouse wheel
 .../circuitjs.html?mouseMode=<item> // set the initial mouse mode.  can also initially perform other UI actions, such as opening the 'about' menu, running 'importfromlocalfile', etc.
 .../circuitjs.html?hideInfoBox=<true|false>
+.../circuitjs.html?hideLock=<true|false> // hide the lock icon shown when editing is disabled
 ```
 The simulator can also interface with your javascript code.  See [ts/jsinterface.html](http://www.falstad.com/circuit/jsinterface.html) for an example.
 

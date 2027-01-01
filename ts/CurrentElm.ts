@@ -83,6 +83,14 @@ export class CurrentElm extends CircuitElm {
     getDumpType(): number { return 'i'.charCodeAt(0); }
     isCurrentElm(): boolean { return true; }
 
+    // like voltage sources, these are placed vertically via toolbar drag-and-drop, pointing up
+    getDragVertical(requestedVertical: boolean): boolean { return true; }
+    dragPlace(xa: number, ya: number, vertical: boolean): void {
+        super.dragPlace(xa, ya, vertical);
+        if (this.getDragVertical(vertical))
+            this.swapDragEndpoints();
+    }
+
     setPoints(): void {
         super.setPoints();
         this.calcLeads(26);
@@ -141,6 +149,8 @@ export class CurrentElm extends CircuitElm {
     //   vd < 0.95*Vmax  ->  i ~= currentValue  (tanh arg ~= -2.5)
     //   vd > Vmax       ->  i ~= 0              (tanh arg ~= +2.5)
     // tanh is centered at 0.975*Vmax with scale vt = vWidth/5.
+    isConverged(): boolean { return this.broken || !this.isVoltageLimited(); }
+
     doStep(): void {
         if (this.broken || !this.isVoltageLimited())
             return;
@@ -177,7 +187,7 @@ export class CurrentElm extends CircuitElm {
 
         const i     = this.currentValue * 0.5 * (1.0 - tanhArg);
         const sech2 = 1.0 - tanhArg * tanhArg;
-        const g     = -this.currentValue * 0.5 * sech2 / vt * vd;
+        const g     = -this.currentValue * 0.5 * sech2 / vt;
 
         // Norton companion: parallel resistor (1/|g|) + adjusted current source.
         // Gmin floor keeps the Norton resistance finite when sech^2 is

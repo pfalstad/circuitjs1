@@ -38,6 +38,11 @@
 // The random numbers (noise sources, and op-amps and gates settling) come from a generator
 // seeded the same way each time, for the same reason.
 //
+// The tests are shared with the web version, but a few circuits magnify differences in the last
+// bit between our math functions and the browser's into different waveforms.  Those have a
+// copy recorded by this version in auto-tests/cxx/, at the same path as in auto-tests/, which
+// is used instead.  runtests --record makes one.
+//
 // The frame loop (CirSim::updateCircuit(), or tools/runtests) calls runPending() after each
 // frame: the end of a test is handled there, after the frame is drawn, as TS's setTimeout().
 
@@ -93,6 +98,8 @@ public:
     bool testNoReset = false;
     // don't show alerts (results go to the console and the callbacks)
     bool headless = false;
+    // instead of comparing, record what the scopes show in our own copy of each test
+    bool recordOwnCopies = false;
 
     // test list mode
     std::vector<std::string> testList;
@@ -164,7 +171,11 @@ public:
 private:
     std::vector<std::function<void()>> pending;
 
+    // the current test's file, as loaded, and where our own copy of it goes
+    std::string testText, ownCopyPath;
+
     void loadTestCircuit(const std::string &name);
+    void writeOwnCopy();
     void addResult(TestResult r);
     void finish();
     void report(const std::string &msg);

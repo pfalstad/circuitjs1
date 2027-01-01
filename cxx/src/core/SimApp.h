@@ -51,7 +51,7 @@ public:
     std::vector<CircuitElm *> elmList;
 
     // Removed elements aren't freed right away: the simulator's lists (sim->elmList,
-    // sim->elmArr, scopeElmArr, node links) and other caches keep pointing at them until
+    // sim->doStepElms etc., scopeElmArr, node links) and other caches keep pointing at them until
     // the circuit is stamped again, which doesn't happen while the simulator is stopped.
     // So take an element out of elmList, then addToFreeList() it, and
     // SimulationManager::stampCircuit() frees it once those lists have been rebuilt.
@@ -112,7 +112,16 @@ public:
     virtual void removeButton(struct PanelButton *) {}
     virtual void updateButton(struct PanelButton *) {}
     // play 16-bit mono samples (TS: an <audio> element playing a WAV blob)
-    virtual void playAudio(const std::vector<short> &, int) {}
+    // at a volume from 0 to 1
+    virtual void playAudio(const std::vector<short> &, int, double) {}
+    // change the volume of whatever is playing
+    virtual void setAudioVolume(double) {}
+    virtual void stopAudio() {}
+    // start playing samples at this rate as the simulation makes them, at a volume from 0 to 1;
+    // null if we can't (the headless tools can't)
+    virtual std::unique_ptr<class LiveAudio> startLiveAudio(int rate, double volume);
+    // show a message for a while, without interrupting anything
+    virtual void showToast(const std::string &msg, int ms) {}
     // let the user save a file (the audio output's last played WAV)
     virtual void saveFile(const std::vector<unsigned char> &, const std::string &) {}
     // ask the user for an audio file and decode its first channel; false if there's none
@@ -203,8 +212,8 @@ public:
     // called when the grid size option changes
     void setGrid() { gridSize = options.smallGrid ? 8 : 16; }
 
-    // scopes can ask us to calculate wire currents once per frame instead of every step
-    virtual bool canDelayWireProcessing();
+    // the elements whose current is needed every time step, because it's plotted in a scope
+    virtual std::unordered_set<CircuitElm *> getCurrentPlotElms();
 
     virtual void onTimeStep();
     virtual void callAnalyzeHook() {}

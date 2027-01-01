@@ -18,19 +18,20 @@
 */
 
 import { RatingMonitor } from "./Rating";
+import type { AudioOutputElm } from "./AudioOutputElm";
 import type { OpAmpElm } from "./OpAmpElm";
 import { Point } from "./Point";
 import { CircuitNode } from "./CircuitNode";
 import { CircuitNodeLink } from "./CircuitNodeLink";
-import { CircuitMatrix } from "./CircuitMatrix";
+import { CircuitMatrix, FrozenMatrixError } from "./CircuitMatrix";
 import { VoltageSource } from "./VoltageSource";
 import { CirSim } from "./CirSim";
 import { Locale } from "./Locale";
 
-import { DMatrixSparseCSC } from "./matrix/DMatrixSparseCSC";
 import { SparseLU } from "./matrix/SparseLU";
 import { HookRegistry } from "./HookRegistry";
 import { parseIntStrict } from "./NumberParse";
+import type { CircuitElm } from "./CircuitElm";
 
 // declared before SimulationManager so they can be referenced in static members
 export class WireSegment {
@@ -183,16 +184,22 @@ export class SimulationManager {
 
     // mapping from elements to connected routed wires
     routedWireMap: Map<any, RoutedWireConnection[]> = new Map();
-    elmArr: any[] = [];  // CircuitElm[]
+    // elements that do something at each point in a time step.  Many, like wires and resistors, don't
+    startIterationElms: CircuitElm[] = [];
+    doStepElms: CircuitElm[] = [];
+    stepFinishedElms: CircuitElm[] = [];
+    // the last one that returned false from isConverged()
+    private unconvergedElm: CircuitElm | null = null;
     t: number = 0;
 
     // Solver type: 0=Auto, 1=Dense, 2=Sparse
     static readonly SOLVER_AUTO   = 0;
     static readonly SOLVER_DENSE  = 1;
     static readonly SOLVER_SPARSE = 2;
-    static readonly SPARSE_THRESHOLD = 150;
+    // SOLVER_AUTO uses the sparse solver for matrices with at least this many rows.  (Found by timing
+    // both on the matrices of the example circuits)
+    static readonly SPARSE_MIN_SIZE = 6;
     solverType: number = SimulationManager.SOLVER_AUTO;
-    usingSparse: boolean = false;
 
     // current timestep (time between iterations)
     timeStep: number = 0;
@@ -1147,6 +1154,16 @@ export class SimulationManager {
 	    m.nodeList.push(cn);
 	}
 
+	// list the elements that setNodeVoltages() needs to call calculateCurrent() for
+	for (const m of this.matrices) {
+	    const elms = new Set<any>();
+	    for (const cn of m.nodeList)
+		for (const cnl of cn.links)
+		    if (cnl.elm.hasCalculateCurrent())
+			elms.add(cnl.elm);
+	    m.currentElms = [...elms];
+	}
+
 	// ground node: row=0, no matrix
 	CircuitNode.ground.row = 0;
 	CircuitNode.ground.matrix = null;
@@ -1358,10 +1375,21 @@ export class SimulationManager {
 	    m.nonLinear = false;
 	}
 
-	// set nonLinear flag per matrix
+	// find the matrices that nonlinear elements could stamp in doStep().  The others are only
+	// factored once, below
 	if (this.circuitNonLinear) {
-	    for (i = 0; i !== this.matrices!.length; i++)
-		this.matrices![i].nonLinear = true;
+	    for (const ce of this.elmList) {
+		if (!ce.nonLinear())
+		    continue;
+		for (const cn of ce.nodes)
+		    if (cn?.matrix)
+			cn.matrix.nonLinear = true;
+	    }
+	    for (i = 0; i !== this.voltageSourceCount; i++) {
+		const vs = this.voltageSources[i];
+		if (vs.elm.nonLinear())
+		    vs.matrix!.nonLinear = true;
+	    }
 	}
 
 	this.connectUnconnectedNodes();
@@ -1374,25 +1402,8 @@ export class SimulationManager {
 	}
 
 	// save original matrices for restoring during nonlinear iterations
-	let maxMatrixSize = 0;
-	for (let mi = 0; mi !== this.matrices.length; mi++) {
-	    const m = this.matrices[mi];
-	    const sz = m.size;
-	    if (sz > maxMatrixSize) maxMatrixSize = sz;
-	    for (i = 0; i !== sz; i++)
-		m.origRightSide[i] = m.rightSide[i];
-	    for (i = 0; i !== sz; i++)
-		for (let j2 = 0; j2 !== sz; j2++)
-		    m.origMatrix[i][j2] = m.matrix[i][j2];
-	    //SimulationManager.console("matrix " + mi + " size: " + sz);
-	}
-	// determine which solver to use (AUTO uses the largest matrix size to decide)
-	if (this.solverType === SimulationManager.SOLVER_SPARSE)
-	    this.usingSparse = true;
-	else if (this.solverType === SimulationManager.SOLVER_DENSE)
-	    this.usingSparse = false;
-	else // SOLVER_AUTO
-	    this.usingSparse = (maxMatrixSize >= SimulationManager.SPARSE_THRESHOLD);
+	for (let mi = 0; mi !== this.matrices.length; mi++)
+	    this.matrices[mi].saveOriginal();
 	// if a matrix is linear, we can do the lu_factor here instead of
 	// needing to do it every frame
 	for (let mi = 0; mi !== this.matrices.length; mi++) {
@@ -1401,26 +1412,16 @@ export class SimulationManager {
 		if (!SimulationManager.lu_factor(m.matrix, m.size, m.permute, m)) {
 		    this.stop("Singular matrix!", null);
 		}
+		m.frozen = true;
 	    }
 	}
 
-	// copy elmList to an array to avoid a bunch of calls to canCast() when doing simulation
-	this.elmArr = new Array(this.elmList.length);
-	let scopeElmCount = 0;
-	for (i = 0; i !== this.elmList.length; i++) {
-	    this.elmArr[i] = this.elmList[i];
-	    if (this.elmArr[i].isScopeElm())
-		scopeElmCount++;
-	}
-
-	// copy ScopeElms to an array to avoid a second pass over entire list of elms during simulation
-	const scopeElmArr: any[] = new Array(scopeElmCount);
-	let j2 = 0;
-	for (i = 0; i !== this.elmList.length; i++) {
-	    if (this.elmArr[i].isScopeElm())
-		scopeElmArr[j2++] = this.elmArr[i];
-	}
-	this.app.scopeElmArr = scopeElmArr;
+	// make lists of the elements we need to call while running, so we can skip the rest
+	this.startIterationElms = this.elmList.filter(ce => ce.hasStartIteration());
+	this.doStepElms = this.elmList.filter(ce => ce.hasDoStep());
+	this.unconvergedElm = null;
+	this.stepFinishedElms = this.elmList.filter(ce => ce.hasStepFinished());
+	this.app.scopeElmArr = this.elmList.filter(ce => ce.isScopeElm());
 
 	this.needsStamp = false;
     }
@@ -1670,6 +1671,20 @@ export class SimulationManager {
     converged: boolean = false;
     subIterations: number = 0;
 
+    // time steps per second of real time that the speed bar asks for
+    getSpeedBarStepRate(): number { return Math.trunc(160 * this.app.getIterCount()); }
+
+    // time steps per second of real time that we're trying for.  It's no more than real time if we're
+    // playing live audio
+    getStepRate(): number {
+	const rate = this.getSpeedBarStepRate();
+	return this.getAudioOutputs().some(ce => ce.isLive()) ? Math.min(rate, 1 / this.maxTimeStep) : rate;
+    }
+
+    getAudioOutputs(): AudioOutputElm[] {
+	return this.stepFinishedElms.filter(ce => ce.isAudioOutputElm()) as AudioOutputElm[];
+    }
+
     runCircuit(didAnalyze: boolean): void {
 	if (this.matrices == null || this.elmList.length === 0) {
 	    this.matrices = null;
@@ -1679,13 +1694,18 @@ export class SimulationManager {
 	//const maxIter = this.app.getIterCount();
 	let debugprint = this.app.dumpMatrix;
 	this.app.dumpMatrix = false;
-	const steprate = Math.trunc(160 * this.app.getIterCount());
+	const steprate = this.getStepRate();
 	let tm = Date.now();
-	let lit = this.lastIterTime;
-	if (lit === 0) {
+	if (this.lastIterTime === 0) {
 	    this.lastIterTime = tm;
 	    return;
 	}
+
+	// time from the start of the last run to the start of this one, which is how much we need to
+	// simulate now.  (If it were from the end of the last run, it would be about 0 when that run
+	// took longer than a frame, so we'd do nothing and wait for the next one)
+	const startTime = tm;
+	const elapsed = startTime - this.lastIterTime;
 
 	// while testing, run a fixed number of steps (a batch), so the results don't depend on
 	// the clock
@@ -1694,10 +1714,11 @@ export class SimulationManager {
 
 	// Check if we don't need to run simulation (for very slow simulation speeds).
 	// If the circuit changed, do at least one iteration to make sure everything is consistent.
-	if (fixedSteps === 0 && 1000 >= steprate * (tm - this.lastIterTime) && !didAnalyze)
+	if (fixedSteps === 0 && 1000 >= steprate * elapsed && !didAnalyze)
 	    return;
 
-	const delayWireProcessing = this.app.scopeManager.canDelayWireProcessing();
+	// wire currents are only needed once per frame, to draw them, except for those plotted in a scope
+	const plottedWires = this.findWireSegmentsFor(this.app.scopeManager.getCurrentPlotElms());
 
 	const timeStepCountAtFrameStart = this.timeStepCount;
 
@@ -1727,8 +1748,8 @@ export class SimulationManager {
 	    }
 
 	    let i: number, j: number, subiter: number;
-	    for (i = 0; i !== this.elmArr.length; i++)
-		this.elmArr[i].startIteration();
+	    for (i = 0; i !== this.startIterationElms.length; i++)
+		this.startIterationElms[i].startIteration();
 	    this.app.ui.steps++;
 	    const subiterCount = (this.adjustTimeStep && this.timeStep / 2 > this.minTimeStep) ? 100 : 5000;
 	    for (subiter = 0; subiter !== subiterCount; subiter++) {
@@ -1740,22 +1761,19 @@ export class SimulationManager {
 		    for (i = 0; i !== m.size; i++)
 			m.rightSide[i] = m.origRightSide[i];
 		    if (m.nonLinear) {
-			if (this.usingSparse) {
-			    // the sparse lu_factor leaves m.matrix alone, so only stamped entries can differ
-			    const st = m.stamped;
-			    for (let k = 0; k !== st.length; k++) {
-				const r = st[k] % m.size, c = (st[k] - r) / m.size;
-				m.matrix[r][c] = m.origMatrix[r][c];
-			    }
-			} else {
-			    for (i = 0; i !== m.size; i++)
-				for (j = 0; j !== m.size; j++)
-				    m.matrix[i][j] = m.origMatrix[i][j];
-			}
+			m.restore();
 		    }
 		}
-		for (i = 0; i !== this.elmArr.length; i++)
-		    this.elmArr[i].doStep();
+		i = 0;
+		try {
+		    for (; i !== this.doStepElms.length; i++)
+			this.doStepElms[i].doStep();
+		} catch (e) {
+		    // an element that does this needs to return true from nonLinear()
+		    if (e instanceof FrozenMatrixError)
+			this.stop("Linear element changed the matrix in doStep()", this.doStepElms[i]);
+		    throw e;
+		}
 		const printit = debugprint;
 		debugprint = false;
 		for (let mi = 0; mi !== this.matrices!.length; mi++) {
@@ -1781,9 +1799,9 @@ export class SimulationManager {
 			    SimulationManager.console(x);
 			}
 		    }
+		    if (this.converged && subiter > 0)
+			continue;
 		    if (m.nonLinear) {
-			if (this.converged && subiter > 0)
-			    continue;
 			if (!SimulationManager.lu_factor(m.matrix, m.size, m.permute, m))
 			    this.stop("Singular matrix!", null);
 		    }
@@ -1794,8 +1812,15 @@ export class SimulationManager {
 		    SimulationManager.console("done");
 		if (!this.circuitNonLinear)
 		    break;
-		if (this.converged && subiter > 0 && !this.leaveUnstablePoint())
+		if (this.converged && subiter > 0) {
+		    // we didn't solve anything this time
+		    if (!this.leaveUnstablePoint())
+			break;
+		} else if (this.allConverged(subiter)) {
+		    // count the iteration we didn't need to do
+		    subiter++;
 		    break;
+		}
 	    }
 	    if (subiter === subiterCount) {
 		// convergence failed
@@ -1814,7 +1839,7 @@ export class SimulationManager {
 		this.stampCircuit();
 		continue;
 	    }
-	    if (subiter > 5 || this.timeStep < this.maxTimeStep)
+	    if (this.timeStep < this.maxTimeStep)
 		SimulationManager.console("converged after " + subiter + " iterations, timeStep = " + this.timeStep);
 	    if (subiter < 3)
 		goodIterations++;
@@ -1826,10 +1851,9 @@ export class SimulationManager {
 		this.timeStepAccum -= this.maxTimeStep;
 		this.timeStepCount++;
 	    }
-	    for (i = 0; i !== this.elmArr.length; i++)
-		this.elmArr[i].stepFinished();
-	    if (!delayWireProcessing)
-		this.calcWireCurrents();
+	    for (i = 0; i !== this.stepFinishedElms.length; i++)
+		this.stepFinishedElms[i].stepFinished();
+	    this.calcWireCurrentsForList(plottedWires);
 	    this.app.onTimeStep();
 	    this.stepsSinceReset++;
 	    const testBreak = testHooks != null && testHooks.checkTime();
@@ -1847,7 +1871,6 @@ export class SimulationManager {
 		this.stampCircuit();
 
 	    tm = Date.now();
-	    lit = tm;
 
 	    // Check whether enough time has elapsed to perform an *additional* iteration after
 	    // those we have already completed.  But limit total computation time to 50ms (20fps) by default
@@ -1856,14 +1879,13 @@ export class SimulationManager {
 	    if (fixedSteps > 0) {
 		if (this.stepsSinceReset % fixedSteps === 0)
 		    break;
-	    } else if ((this.timeStepCount - timeStepCountAtFrameStart) * 1000 >= steprate * (tm - this.lastIterTime) || (tm - this.app.ui.lastFrameTime > frameTimeLimit))
+	    } else if ((this.timeStepCount - timeStepCountAtFrameStart) * 1000 >= steprate * elapsed || (tm - this.app.ui.lastFrameTime > frameTimeLimit))
 		break;
 	    if (!this.app.simRunning)
 		break;
 	} // for (iter = 1; ; iter++)
-	this.lastIterTime = lit;
-	if (delayWireProcessing)
-	    this.calcWireCurrents();
+	this.lastIterTime = startTime;
+	this.calcWireCurrents();
 //	System.out.println((System.currentTimeMillis()-lastFrameTime)/(double) iter);
     }
 
@@ -1898,6 +1920,24 @@ export class SimulationManager {
 	return false;
     }
 
+    // check if all elements have converged after an iteration, so we don't need another one just to find
+    // that out
+    private allConverged(subiter: number): boolean {
+	// what this would be in the next iteration's doStep()
+	this.subIterations = subiter+1;
+	// start with the one that wasn't converged last time, since it may never be
+	if (this.unconvergedElm != null && !this.unconvergedElm.isConverged())
+	    return false;
+	this.unconvergedElm = null;
+	for (let i = 0; i !== this.doStepElms.length; i++) {
+	    if (!this.doStepElms[i].isConverged()) {
+		this.unconvergedElm = this.doStepElms[i];
+		return false;
+	    }
+	}
+	return true;
+    }
+
     // set node voltages given right side found by solving one matrix
     applySolvedRightSide(m: CircuitMatrix): void {
 	let j: number;
@@ -1923,16 +1963,10 @@ export class SimulationManager {
 
     // set node voltages in each element given an array of node voltages for one matrix
     setNodeVoltages(m: CircuitMatrix, nv: number[]): void {
-	let j: number, k: number;
-	for (j = 0; j !== m.nodeList.length; j++) {
-	    const cn = m.nodeList[j];
-	    const res = nv[cn.row-1];
-	    cn.v = res;
-	    for (k = 0; k !== cn.links.length; k++) {
-		const cnl = cn.links[k];
-		cnl.elm.calculateCurrent();
-	    }
-	}
+	for (const cn of m.nodeList)
+	    cn.v = nv[cn.row-1];
+	for (const ce of m.currentElms)
+	    ce.calculateCurrent();
     }
 
     // we removed wires from the matrix to speed things up.  in order to display wire currents,
@@ -1940,6 +1974,43 @@ export class SimulationManager {
     calcWireCurrents(): void {
 	this.calcWireCurrentsForList(this.outerWireInfoList);
 	this.calcWireCurrentsForList(this.wireInfoList);
+    }
+
+    // find the wire segments needed to calculate the currents of some elements: their own (if they're
+    // wires, or have wires inside), and all those that they depend on.  They're returned in
+    // the order they need to be calculated in
+    findWireSegmentsFor(elms: Set<any>): WireSegment[] {
+	if (elms.size === 0)
+	    return [];
+	const all = this.outerWireInfoList.concat(this.wireInfoList);
+	const byElm: Map<any, WireSegment[]> = new Map();
+	for (const ws of all) {
+	    const l = byElm.get(ws.wire);
+	    if (l === undefined)
+		byElm.set(ws.wire, [ws]);
+	    else
+		l.push(ws);
+	}
+	const needed = new Set<WireSegment>();
+	const todo: WireSegment[] = [];
+	const need = (ws: WireSegment): void => {
+	    if (!needed.has(ws)) {
+		needed.add(ws);
+		todo.push(ws);
+	    }
+	};
+	for (const ce of elms)
+	    byElm.get(ce)?.forEach(need);
+	while (todo.length > 0) {
+	    const ws = todo.pop()!;
+	    for (const ce of ws.neighbors ?? [])
+		byElm.get(ce)?.forEach(need);
+	    if (ws.post !== 0) {
+		ws.labelNeighbors?.forEach(need);
+		byElm.get(ws.pinElm)?.forEach(need);
+	    }
+	}
+	return needed.size === 0 ? [] : all.filter(ws => needed.has(ws));
     }
 
     calcWireCurrentsForList(list: WireSegment[]): void {
@@ -2010,17 +2081,25 @@ export class SimulationManager {
 		a[i][j] = inva[i][j];
     }
 
-    // Dispatching lu_factor: uses sparse or dense solver based on solverType setting
+    // decide which solver to use for a matrix, when it's first factored
+    static chooseSolver(cm: CircuitMatrix): void {
+	const type = SimulationManager.theSim?.solverType ?? SimulationManager.SOLVER_DENSE;
+	if (type === SimulationManager.SOLVER_SPARSE)
+	    cm.useSparse = true;
+	else if (type === SimulationManager.SOLVER_DENSE)
+	    cm.useSparse = false;
+	else // SOLVER_AUTO
+	    cm.useSparse = cm.size >= SimulationManager.SPARSE_MIN_SIZE;
+	cm.solverChosen = true;
+    }
+
+    // Dispatching lu_factor: uses the sparse or dense solver, as chosen for this matrix
     static lu_factor(a: number[][], n: number, ipvt: number[], cm: CircuitMatrix): boolean {
-	const sm = SimulationManager.theSim;
-	if (sm !== null && sm.usingSparse) {
-	    if (!cm.stampedSorted) {
-		cm.stamped.sort((x, y) => x - y);
-		cm.stampedSorted = true;
-	    }
-	    const sparse = DMatrixSparseCSC.convertEntries(a, cm.stamped, DMatrixSparseCSC.EPS);
+	if (!cm.solverChosen)
+	    SimulationManager.chooseSolver(cm);
+	if (cm.useSparse) {
 	    if (cm.sparseLU === null) cm.sparseLU = new SparseLU();
-	    return cm.sparseLU.setA(sparse);
+	    return cm.sparseLU.setA(cm.toSparse(), cm.getColumnOrder());
 	}
 	return SimulationManager.lu_factor_dense(a, n, ipvt);
     }
@@ -2110,10 +2189,9 @@ export class SimulationManager {
 	return true;
     }
 
-    // Dispatching lu_solve: uses sparse or dense solver based on solverType setting
+    // Dispatching lu_solve: uses whichever solver lu_factor used
     static lu_solve(a: number[][], n: number, ipvt: number[], b: number[], cm: CircuitMatrix): void {
-	const sm = SimulationManager.theSim;
-	if (sm !== null && sm.usingSparse && cm.sparseLU !== null) {
+	if (cm.useSparse && cm.sparseLU !== null) {
 	    cm.sparseLU.solve(b, b);
 	    return;
 	}

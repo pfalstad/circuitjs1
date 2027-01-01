@@ -27,8 +27,10 @@
 #include "CircuitElm.h"
 #include "JsNumber.h"
 #include "SimApp.h"
+#include "../elements/AudioOutputElm.h"
 #include "../elements/GroundElm.h"
 #include "../elements/LabeledNodeElm.h"
+#include "../elements/OpAmpElm.h"
 #include "../elements/RoutedWireElm.h"
 #include "../elements/SubcircuitElm.h"
 #include "../elements/WireElm.h"
@@ -1027,6 +1029,15 @@ void SimulationManager::calculateClosures() {
         m->nodeList.push_back(cn);
     }
 
+    // list the elements that setNodeVoltages() needs to call calculateCurrent() for
+    for (auto &m : matrices) {
+        std::unordered_set<CircuitElm *> seen;
+        for (CircuitNode *cn : m->nodeList)
+            for (const CircuitNodeLink &cnl : cn->links)
+                if (cnl.elm->hasCalculateCurrent() && seen.insert(cnl.elm).second)
+                    m->currentElms.push_back(cnl.elm);
+    }
+
     // ground node: row=0, no matrix
     CircuitNode::ground->row = 0;
     CircuitNode::ground->matrix = nullptr;
@@ -1223,10 +1234,21 @@ void SimulationManager::stampCircuit() {
         m.nonLinear = false;
     }
 
-    // set nonLinear flag per matrix
+    // find the matrices that nonlinear elements could stamp in doStep().  The others are only
+    // factored once, below
     if (circuitNonLinear) {
-        for (auto &m : matrices)
-            m->nonLinear = true;
+        for (CircuitElm *ce : elmList) {
+            if (!ce->nonLinear())
+                continue;
+            for (const NodeRef &cn : ce->nodes)
+                if (cn && cn->matrix != nullptr)
+                    cn->matrix->nonLinear = true;
+        }
+        for (int i = 0; i != voltageSourceCount; i++) {
+            VoltageSource *vs = voltageSources[i].get();
+            if (vs->elm->nonLinear())
+                vs->matrix->nonLinear = true;
+        }
     }
 
     connectUnconnectedNodes();
@@ -1243,21 +1265,8 @@ void SimulationManager::stampCircuit() {
         return;
 
     // save original matrices for restoring during nonlinear iterations
-    int maxMatrixSize = 0;
-    for (auto &mp : matrices) {
-        CircuitMatrix &m = *mp;
-        if (m.size > maxMatrixSize)
-            maxMatrixSize = m.size;
-        m.origRightSide = m.rightSide;
-        m.origMatrix = m.matrix;
-    }
-    // determine which solver to use (AUTO uses the largest matrix size to decide)
-    if (solverType == SOLVER_SPARSE)
-        usingSparse = true;
-    else if (solverType == SOLVER_DENSE)
-        usingSparse = false;
-    else  // SOLVER_AUTO
-        usingSparse = (maxMatrixSize >= SPARSE_THRESHOLD);
+    for (auto &mp : matrices)
+        mp->saveOriginal();
     // if a matrix is linear, we can do the lu_factor here instead of
     // needing to do it every frame
     for (auto &mp : matrices) {
@@ -1267,22 +1276,35 @@ void SimulationManager::stampCircuit() {
                 stop("Singular matrix!", nullptr);
                 return;
             }
+            m.frozen = true;
         }
     }
 
-    // copy elmList to an array to avoid a bunch of calls to canCast() when doing simulation
-    elmArr = elmList;
-
-    // copy ScopeElms to an array to avoid a second pass over entire list of elms during simulation
+    // make lists of the elements we need to call while running, so we can skip the rest
+    clearStepLists();
     app->scopeElmArr.clear();
-    for (CircuitElm *ce : elmArr)
+    for (CircuitElm *ce : elmList) {
+        if (ce->hasStartIteration())
+            startIterationElms.push_back(ce);
+        if (ce->hasDoStep())
+            doStepElms.push_back(ce);
+        if (ce->hasStepFinished())
+            stepFinishedElms.push_back(ce);
         if (ce->isScopeElm())
             app->scopeElmArr.push_back(ce);
+    }
 
     // the lists that referred to removed elements have been rebuilt, so they can be freed
     app->processFreeList();
 
     needsStamp = false;
+}
+
+void SimulationManager::clearStepLists() {
+    startIterationElms.clear();
+    doStepElms.clear();
+    stepFinishedElms.clear();
+    unconvergedElm = nullptr;
 }
 
 // make list of posts we need to draw.  posts shared by 2 elements should be hidden, all
@@ -1495,6 +1517,26 @@ void SimulationManager::stampRightSideVS(VoltageSource *vs, double x) {
     vs->matrix->rightSide[vs->row - 1] += x;
 }
 
+double SimulationManager::getSpeedBarStepRate() {
+    return std::trunc(160 * app->getIterCount());
+}
+
+double SimulationManager::getStepRate() {
+    double rate = getSpeedBarStepRate();
+    for (AudioOutputElm *ce : getAudioOutputs())
+        if (ce->isLive())
+            return std::min(rate, 1 / maxTimeStep);
+    return rate;
+}
+
+std::vector<AudioOutputElm *> SimulationManager::getAudioOutputs() {
+    std::vector<AudioOutputElm *> list;
+    for (CircuitElm *ce : stepFinishedElms)
+        if (ce->isAudioOutputElm())
+            list.push_back(static_cast<AudioOutputElm *>(ce));
+    return list;
+}
+
 void SimulationManager::runCircuit(bool didAnalyze) {
     if (!matricesValid || elmList.empty()) {
         matricesValid = false;
@@ -1502,13 +1544,18 @@ void SimulationManager::runCircuit(bool didAnalyze) {
     }
     bool debugprint = app->dumpMatrix;
     app->dumpMatrix = false;
-    double steprate = std::trunc(160 * app->getIterCount());
+    double steprate = getStepRate();
     double tm = app->currentTimeMillis();
-    double lit = lastIterTime;
-    if (lit == 0) {
+    if (lastIterTime == 0) {
         lastIterTime = tm;
         return;
     }
+
+    // time from the start of the last run to the start of this one, which is how much we need to
+    // simulate now.  (If it were from the end of the last run, it would be about 0 when that run
+    // took longer than a frame, so we'd do nothing and wait for the next one)
+    double startTime = tm;
+    double elapsed = startTime - lastIterTime;
 
     // while testing, run a fixed number of steps (a batch), so the results don't depend on
     // the clock
@@ -1517,10 +1564,11 @@ void SimulationManager::runCircuit(bool didAnalyze) {
 
     // Check if we don't need to run simulation (for very slow simulation speeds).
     // If the circuit changed, do at least one iteration to make sure everything is consistent.
-    if (fixedSteps == 0 && 1000 >= steprate * (tm - lastIterTime) && !didAnalyze)
+    if (fixedSteps == 0 && 1000 >= steprate * elapsed && !didAnalyze)
         return;
 
-    bool delayWireProcessing = app->canDelayWireProcessing();
+    // wire currents are only needed once per frame, to draw them, except for those plotted in a scope
+    std::vector<WireSegment *> plottedWires = findWireSegmentsFor(app->getCurrentPlotElms());
 
     long timeStepCountAtFrameStart = timeStepCount;
 
@@ -1549,7 +1597,7 @@ void SimulationManager::runCircuit(bool didAnalyze) {
             }
         }
 
-        for (CircuitElm *ce : elmArr)
+        for (CircuitElm *ce : startIterationElms)
             ce->startIteration();
         app->steps++;
         int subiterCount = (adjustTimeStep && timeStep / 2 > minTimeStep) ? 100 : 5000;
@@ -1557,24 +1605,23 @@ void SimulationManager::runCircuit(bool didAnalyze) {
         for (subiter = 0; subiter != subiterCount; subiter++) {
             converged = true;
             subIterations = subiter;
+            stabilityChecks.clear();
             for (auto &mp : matrices) {
                 CircuitMatrix &m = *mp;
                 for (int i = 0; i != m.size; i++)
                     m.rightSide[i] = m.origRightSide[i];
-                if (m.nonLinear) {
-                    if (usingSparse) {
-                        // the sparse lu_factor leaves m.matrix alone, so only stamped entries can differ
-                        for (int k : m.stamped)
-                            m.matrix[k % m.size][k / m.size] = m.origMatrix[k % m.size][k / m.size];
-                    } else {
-                        for (int i = 0; i != m.size; i++)
-                            for (int j = 0; j != m.size; j++)
-                                m.matrix[i][j] = m.origMatrix[i][j];
-                    }
+                if (m.nonLinear)
+                    m.restore();
+            }
+            for (CircuitElm *ce : doStepElms) {
+                try {
+                    ce->doStep();
+                } catch (FrozenMatrixError &) {
+                    // an element that does this needs to return true from nonLinear()
+                    stop("Linear element changed the matrix in doStep()", ce);
+                    return;
                 }
             }
-            for (CircuitElm *ce : elmArr)
-                ce->doStep();
             if (app->stopMessage)
                 return;
             bool printit = debugprint;
@@ -1603,9 +1650,9 @@ void SimulationManager::runCircuit(bool didAnalyze) {
                         console(x);
                     }
                 }
+                if (converged && subiter > 0)
+                    continue;
                 if (m.nonLinear) {
-                    if (converged && subiter > 0)
-                        continue;
                     if (!lu_factor(m.matrix, m.size, m.permute, m)) {
                         stop("Singular matrix!", nullptr);
                         return;
@@ -1618,8 +1665,15 @@ void SimulationManager::runCircuit(bool didAnalyze) {
                 console("done");
             if (!circuitNonLinear)
                 break;
-            if (converged && subiter > 0)
+            if (converged && subiter > 0) {
+                // we didn't solve anything this time
+                if (!leaveUnstablePoint())
+                    break;
+            } else if (allConverged(subiter)) {
+                // count the iteration we didn't need to do
+                subiter++;
                 break;
+            }
         }
         if (subiter == subiterCount) {
             // convergence failed
@@ -1639,7 +1693,7 @@ void SimulationManager::runCircuit(bool didAnalyze) {
             stampCircuit();
             continue;
         }
-        if (subiter > 5 || timeStep < maxTimeStep)
+        if (timeStep < maxTimeStep)
             console("converged after " + std::to_string(subiter) + " iterations, timeStep = " + jsNumberToString(timeStep));
         if (subiter < 3)
             goodIterations++;
@@ -1653,13 +1707,13 @@ void SimulationManager::runCircuit(bool didAnalyze) {
         }
         // (a stop() here abandons the rest of the time step, as the exception it throws in the
         // TS version does)
-        for (CircuitElm *ce : elmArr) {
+        for (CircuitElm *ce : stepFinishedElms) {
             ce->stepFinished();
             if (app->stopMessage)
                 return;
         }
-        if (!delayWireProcessing)
-            calcWireCurrents();
+        for (WireSegment *ws : plottedWires)
+            calcWireCurrent(*ws);
         app->onTimeStep();
         if (app->stopMessage)
             return;
@@ -1673,7 +1727,6 @@ void SimulationManager::runCircuit(bool didAnalyze) {
         }
 
         tm = app->currentTimeMillis();
-        lit = tm;
 
         // Check whether enough time has elapsed to perform an *additional* iteration after
         // those we have already completed.  But limit total computation time to 50ms (20fps) by default
@@ -1682,15 +1735,54 @@ void SimulationManager::runCircuit(bool didAnalyze) {
         if (fixedSteps > 0) {
             if (stepsSinceReset % fixedSteps == 0)
                 break;
-        } else if ((timeStepCount - timeStepCountAtFrameStart) * 1000 >= steprate * (tm - lastIterTime) ||
+        } else if ((timeStepCount - timeStepCountAtFrameStart) * 1000 >= steprate * elapsed ||
                    (tm - app->lastFrameTime > frameTimeLimit))
             break;
         if (!app->simRunning)
             break;
     }
-    lastIterTime = lit;
-    if (delayWireProcessing)
-        calcWireCurrents();
+    lastIterTime = startTime;
+    calcWireCurrents();
+}
+
+bool SimulationManager::allConverged(int subiter) {
+    // what this would be in the next iteration's doStep()
+    subIterations = subiter + 1;
+    // start with the one that wasn't converged last time, since it may never be
+    if (unconvergedElm != nullptr && !unconvergedElm->isConverged())
+        return false;
+    unconvergedElm = nullptr;
+    for (CircuitElm *ce : doStepElms) {
+        if (!ce->isConverged()) {
+            unconvergedElm = ce;
+            return false;
+        }
+    }
+    return true;
+}
+
+// we've converged; see if that was to an equilibrium that a real circuit would move away from.
+// If so, get one op-amp to leave it and return true, to keep iterating
+bool SimulationManager::leaveUnstablePoint() {
+    std::vector<CircuitMatrix *> factored;
+    for (OpAmpElm *ce : stabilityChecks) {
+        VoltageSource *vs = ce->voltSource;
+        CircuitMatrix *m = vs->matrix;
+        // the last iteration stamped the matrix but didn't factor it, since it had converged.
+        // (the next one starts again from origMatrix, so it's ok to overwrite it)
+        if (std::find(factored.begin(), factored.end(), m) == factored.end()) {
+            if (!lu_factor(m->matrix, m->size, m->permute, *m))
+                return false;
+            factored.push_back(m);
+        }
+        // how much does the output move if we add a small voltage to it?
+        std::vector<double> b(m->size, 0.0);
+        b[vs->row - 1] = 1;
+        lu_solve(m->matrix, m->size, m->permute, b, *m);
+        if (ce->checkStability(b[ce->nodes[2]->row - 1]))
+            return true;
+    }
+    return false;
 }
 
 // set node voltages given right side found by solving one matrix
@@ -1715,11 +1807,10 @@ void SimulationManager::applySolvedRightSide(CircuitMatrix &m) {
 
 // set node voltages in each element given an array of node voltages for one matrix
 void SimulationManager::setNodeVoltages(CircuitMatrix &m, const std::vector<double> &nv) {
-    for (CircuitNode *cn : m.nodeList) {
+    for (CircuitNode *cn : m.nodeList)
         cn->v = nv[cn->row - 1];
-        for (const CircuitNodeLink &cnl : cn->links)
-            cnl.elm->calculateCurrent();
-    }
+    for (CircuitElm *ce : m.currentElms)
+        ce->calculateCurrent();
 }
 
 // we removed wires from the matrix to speed things up.  in order to display wire currents,
@@ -1729,37 +1820,81 @@ void SimulationManager::calcWireCurrents() {
     calcWireCurrentsForList(wireInfoList);
 }
 
-void SimulationManager::calcWireCurrentsForList(std::vector<std::unique_ptr<WireSegment>> &list) {
-    for (auto &wsp : list) {
-        WireSegment &ws = *wsp;
-        double cur = 0;
+std::vector<WireSegment *> SimulationManager::findWireSegmentsFor(const std::unordered_set<CircuitElm *> &elms) {
+    std::vector<WireSegment *> result;
+    if (elms.empty())
+        return result;
+    std::vector<WireSegment *> all;
+    for (auto *list : {&outerWireInfoList, &wireInfoList})
+        for (auto &ws : *list)
+            all.push_back(ws.get());
+    std::unordered_map<CircuitElm *, std::vector<WireSegment *>> byElm;
+    for (WireSegment *ws : all)
+        byElm[ws->wire].push_back(ws);
+    std::unordered_set<WireSegment *> needed;
+    std::vector<WireSegment *> todo;
+    auto need = [&](WireSegment *ws) {
+        if (needed.insert(ws).second)
+            todo.push_back(ws);
+    };
+    auto needElm = [&](CircuitElm *ce) {
+        auto it = byElm.find(ce);
+        if (it != byElm.end())
+            for (WireSegment *ws : it->second)
+                need(ws);
+    };
+    for (CircuitElm *ce : elms)
+        needElm(ce);
+    while (!todo.empty()) {
+        WireSegment *ws = todo.back();
+        todo.pop_back();
+        for (CircuitElm *ce : ws->neighbors)
+            needElm(ce);
+        if (ws->post != 0) {
+            for (WireSegment *ln : ws->labelNeighbors)
+                need(ln);
+            needElm(ws->pinElm);
+        }
+    }
+    for (WireSegment *ws : all)
+        if (needed.count(ws))
+            result.push_back(ws);
+    return result;
+}
 
-        if (ws.post == 0) {
-            // resolve from endpoint0 (position-based neighbors)
-            Point p = ws.wire->getPost(ws.bit);
+void SimulationManager::calcWireCurrentsForList(std::vector<std::unique_ptr<WireSegment>> &list) {
+    for (auto &ws : list)
+        calcWireCurrent(*ws);
+}
+
+void SimulationManager::calcWireCurrent(WireSegment &ws) {
+    double cur = 0;
+
+    if (ws.post == 0) {
+        // resolve from endpoint0 (position-based neighbors)
+        Point p = ws.wire->getPost(ws.bit);
+        for (CircuitElm *ce : ws.neighbors)
+            cur += ce->getCurrentIntoNode(ce->getNodeAtPoint(p));
+    } else {
+        if (ws.endpoint1 && startsWith(*ws.endpoint1, "label:")) {
+            // label neighbors: use their already-computed current
+            for (WireSegment *ln : ws.labelNeighbors)
+                cur += ln->current;
+            // a pin of the viewed subcircuit: plus the current coming in from outside
+            if (ws.pinElm != nullptr)
+                cur -= ws.pinElm->getCurrentIntoNode(ws.pinPost);
+        } else {
+            // position-based neighbors at endpoint1
+            Point p = *ws.wire->getConnectedPost(ws.bit);
             for (CircuitElm *ce : ws.neighbors)
                 cur += ce->getCurrentIntoNode(ce->getNodeAtPoint(p));
-        } else {
-            if (ws.endpoint1 && startsWith(*ws.endpoint1, "label:")) {
-                // label neighbors: use their already-computed current
-                for (WireSegment *ln : ws.labelNeighbors)
-                    cur += ln->current;
-                // a pin of the viewed subcircuit: plus the current coming in from outside
-                if (ws.pinElm != nullptr)
-                    cur -= ws.pinElm->getCurrentIntoNode(ws.pinPost);
-            } else {
-                // position-based neighbors at endpoint1
-                Point p = *ws.wire->getConnectedPost(ws.bit);
-                for (CircuitElm *ce : ws.neighbors)
-                    cur += ce->getCurrentIntoNode(ce->getNodeAtPoint(p));
-            }
         }
-        // get correct current polarity
-        if (ws.post != 0)
-            cur = -cur;
-        ws.wire->setWireCurrent(ws.bit, cur);
-        ws.current = cur;
     }
+    // get correct current polarity
+    if (ws.post != 0)
+        cur = -cur;
+    ws.wire->setWireCurrent(ws.bit, cur);
+    ws.current = cur;
 }
 
 void SimulationManager::invertMatrix(std::vector<std::vector<double>> &a, int n) {
@@ -1784,17 +1919,24 @@ void SimulationManager::invertMatrix(std::vector<std::vector<double>> &a, int n)
             a[i][j] = inva[i][j];
 }
 
-// Dispatching lu_factor: uses sparse or dense solver based on solverType setting
+void SimulationManager::chooseSolver(CircuitMatrix &cm) {
+    int type = theSim != nullptr ? theSim->solverType : SOLVER_DENSE;
+    if (type == SOLVER_SPARSE)
+        cm.useSparse = true;
+    else if (type == SOLVER_DENSE)
+        cm.useSparse = false;
+    else  // SOLVER_AUTO
+        cm.useSparse = cm.size >= SPARSE_MIN_SIZE;
+    cm.solverChosen = true;
+}
+
+// Dispatching lu_factor: uses the sparse or dense solver, as chosen for this matrix
 bool SimulationManager::lu_factor(std::vector<std::vector<double>> &a, int n, std::vector<int> &ipvt, CircuitMatrix &cm) {
-    SimulationManager *sm = theSim;
-    if (sm != nullptr && sm->usingSparse) {
-        if (!cm.stampedSorted) {
-            std::sort(cm.stamped.begin(), cm.stamped.end());
-            cm.stampedSorted = true;
-        }
-        DMatrixSparseCSC sparse = DMatrixSparseCSC::convert(a, cm.stamped, DMatrixSparseCSC::EPS);
+    if (!cm.solverChosen)
+        chooseSolver(cm);
+    if (cm.useSparse) {
         if (!cm.sparseLU) cm.sparseLU = std::make_unique<SparseLU>();
-        return cm.sparseLU->setA(sparse);
+        return cm.sparseLU->setA(cm.toSparse(), cm.getColumnOrder());
     }
     return lu_factor_dense(a, n, ipvt);
 }
@@ -1876,11 +2018,10 @@ bool SimulationManager::lu_factor_dense(std::vector<std::vector<double>> &a, int
     return true;
 }
 
-// Dispatching lu_solve: uses sparse or dense solver based on solverType setting
+// Dispatching lu_solve: uses whichever solver lu_factor used
 void SimulationManager::lu_solve(std::vector<std::vector<double>> &a, int n, std::vector<int> &ipvt,
                                  std::vector<double> &b, CircuitMatrix &cm) {
-    SimulationManager *sm = theSim;
-    if (sm != nullptr && sm->usingSparse && cm.sparseLU) {
+    if (cm.useSparse && cm.sparseLU) {
         cm.sparseLU->solve(b, b);
         return;
     }

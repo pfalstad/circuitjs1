@@ -56,6 +56,7 @@ public:
     void setPoints() override;
     void reset() override;
     void stamp() override;
+    bool isConverged() override { return diode.isConverged(nodes[0]->v - nodes[diodeEndNode]->v); }
     void doStep() override;
     void calculateCurrent() override;
     void newModelCreated(DiodeModel *dm);
@@ -63,7 +64,7 @@ public:
     virtual void setLastModelName(const std::string &n) { lastModelName = n; }
     void stepFinished() override;
     void draw(Graphics &g) override;
-    void drawDiode(Graphics &g);
+    virtual void drawDiode(Graphics &g);
     std::string getElmType() override { return "diode"; }
     void getInfo(std::vector<std::string> &arr) override;
     int getShortcut() override { return 'd'; }

@@ -137,6 +137,7 @@ public:
     }
     virtual void drawLabel(Graphics &g, int x, int y) {}
     void drag(int xx, int yy) override;
+    bool canRotateDrag() override { return false; }
     // false for chips whose drawing depends on the default pin positions
     virtual bool allowsPinLayout() { return true; }
     // whether a pin layout model fits this chip's current pins

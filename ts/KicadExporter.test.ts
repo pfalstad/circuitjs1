@@ -15,6 +15,7 @@ import { SweepElm } from "./SweepElm";
 import { VoltageElm } from "./VoltageElm";
 import { DCVoltageElm } from "./DCVoltageElm";
 import { DiodeElm } from "./DiodeElm";
+import { SchottkyElm } from "./SchottkyElm";
 import { NandGateElm } from "./NandGateElm";
 import { XorGateElm } from "./XorGateElm";
 import { LogicInputElm } from "./LogicInputElm";
@@ -76,7 +77,7 @@ describe("KiCad export", () => {
         for (const c of [
             CircuitElm, ResistorElm, GroundElm, WireElm, BusLogicInputElm, BusSplitterElm,
             Counter2Elm, ChipElm, RailElm, ACRailElm, VarRailElm, SweepElm,
-            VoltageElm, DCVoltageElm, DiodeElm, NandGateElm, XorGateElm, LogicInputElm,
+            VoltageElm, DCVoltageElm, DiodeElm, SchottkyElm, NandGateElm, XorGateElm, LogicInputElm,
             AndGateElm, SevenSegElm, RelayElm, TextElm, AnalogSwitchElm, AnalogSwitch2Elm,
             NDarlingtonElm, CounterElm, LatchElm, VCVSElm, DFlipFlopElm, LabeledNodeElm,
             NoiseElm, OpAmpElm, RelayCoilElm, RelayContactElm, TriodeElm, TransistorElm,
@@ -132,6 +133,13 @@ describe("KiCad export", () => {
         const syms = symbols(exportKicadSchematic([d], "test").text);
         // Device:D has its cathode on the left at angle 0, so a diode drawn left to right is turned around
         expect(syms[0][3]).toBe(180);
+    });
+
+    it("exports a Schottky diode with its own symbol and its model", () => {
+        const text = exportKicadSchematic([place(new SchottkyElm(0, 0), 0, 0, 64, 0)], "test").text;
+        expect(symbols(text)[0].slice(0, 4)).toEqual(["Device:D_Schottky", ...symbols(exportKicadSchematic([place(new DiodeElm(0, 0), 0, 0, 64, 0)], "test").text)[0].slice(1, 4)]);
+        expect(text).toContain(KICAD_SYMBOLS.DS.def);
+        expect(text).toMatch(/"Value" "D_Schottky"/);
     });
 
     it("exports an AC rail as a source to ground", () => {
@@ -292,6 +300,8 @@ describe("KiCad export", () => {
         // its parts can't be made here, but only its type matters
         const q = Object.assign(Object.create(NDarlingtonElm.prototype), { pnp: 1 });
         expect(describePart(q)).toMatchObject({ sym: "DARL_NPN", pins: ["1", "2", "3"], value: "TIP120" });
+        const p = Object.assign(Object.create(NDarlingtonElm.prototype), { pnp: -1 });
+        expect(describePart(p)).toMatchObject({ sym: "DARL_PNP", pins: ["1", "2", "3"] });
     });
 
     it("exports a counter as a 74HC161, or as a box when no part fits", () => {
@@ -478,6 +488,18 @@ describe("KiCad export", () => {
         // with its body on its source
         expect(prop(m, "Sim.Pins")).toBe("1=S 2=G 3=D 1=B");
         expect(prop(m, "Sim.Params")).toMatch(/^vto=\S+ kp=/);
+        // the same for the opposite polarity, but with the threshold negative, and the source at the other post
+        const qp = exportKicadSchematic(grounded(place(new TransistorElm(0, 0, true), 0, 0, 64, 0)), "test").text;
+        expect(prop(qp, "Sim.Device")).toBe("PNP");
+        expect(prop(qp, "Sim.Type")).toBe("GUMMELPOON");
+        expect(prop(qp, "Sim.Params")).toBe(prop(q, "Sim.Params"));
+        const mp = exportKicadSchematic(grounded(place(new MosfetElm(0, 0, true), 0, 0, 64, 0), 1), "test").text;
+        expect(prop(m, "Sim.Device")).toBe("NMOS");
+        expect(prop(mp, "Sim.Device")).toBe("PMOS");
+        expect(prop(mp, "Sim.Type")).toBe("MOS1");
+        // (KiCad's PMOS symbol has its drain at pin 1)
+        expect(prop(mp, "Sim.Pins")).toBe("1=D 2=G 3=S 3=B");
+        expect(prop(mp, "Sim.Params")).toBe(prop(m, "Sim.Params")!.replace("vto=", "vto=-"));
     });
 
     it("gives a capacitor its initial voltage, and a series resistance a model", () => {

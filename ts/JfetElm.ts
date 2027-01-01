@@ -72,9 +72,11 @@ export class JfetElm extends MosfetElm {
         g.fillPolygon(this.arrowPoly);
         this.setPowerColor(g, true);
         g.fillPolygon(this.gatePoly);
-        this.curcountd = this.updateDotCountImpl(-this.ids, this.curcountd);
+        // the gate current goes to the source, which is post 1 (src) for n channel and post 2 (drn) for p channel
+        const [gateCur1, gateCur2] = (this.pnp === -1) ? [0, this.gateCurrent] : [this.gateCurrent, 0];
+        this.curcountd = this.updateDotCountImpl(gateCur2 - this.ids, this.curcountd);
         this.curcountg = this.updateDotCountImpl(this.gateCurrent, this.curcountg);
-        this.curcounts = this.updateDotCountImpl(-this.gateCurrent - this.ids, this.curcounts);
+        this.curcounts = this.updateDotCountImpl(-gateCur1 - this.ids, this.curcounts);
         if (this.curcountd !== 0 || this.curcounts !== 0) {
             this.drawDots(g, this.src[0], this.src[1], this.curcounts);
             this.drawDots(g, this.src[1], this.src[2], this.addCurCount(this.curcounts, 8));
@@ -108,9 +110,8 @@ export class JfetElm extends MosfetElm {
     getCurrentIntoNode(n: number): number {
         if (n === 0)
             return -this.gateCurrent;
-        if (n === 1)
-            return this.gateCurrent + this.ids;
-        return -this.ids;
+        const gateCur = (n === this.sourcePost()) ? this.gateCurrent : 0;
+        return (n === 1) ? gateCur + this.ids : gateCur - this.ids;
     }
 
     setPoints(): void {
@@ -143,18 +144,23 @@ export class JfetElm extends MosfetElm {
     stamp(): void {
         super.stamp();
         if (this.pnp < 0)
-            this.diode.stamp(this.nodes[1], this.nodes[0]);
+            this.diode.stamp(this.nodes[this.sourcePost()], this.nodes[0]);
         else
-            this.diode.stamp(this.nodes[0], this.nodes[1]);
+            this.diode.stamp(this.nodes[0], this.nodes[this.sourcePost()]);
+    }
+
+    isConverged(): boolean {
+        return super.isConverged() &&
+            this.diode.isConverged(this.pnp * (this.nodes[0].v - this.nodes[this.sourcePost()].v));
     }
 
     doStep(): void {
         super.doStep();
-        this.diode.doStep(this.pnp * (this.nodes[0].v - this.nodes[1].v));
+        this.diode.doStep(this.pnp * (this.nodes[0].v - this.nodes[this.sourcePost()].v));
     }
 
     calculateCurrent(): void {
-        this.gateCurrent = this.pnp * this.diode.calculateCurrent(this.pnp * (this.nodes[0].v - this.nodes[1].v));
+        this.gateCurrent = this.pnp * this.diode.calculateCurrent(this.pnp * (this.nodes[0].v - this.nodes[this.sourcePost()].v));
     }
 
     showBulk(): boolean { return false; }

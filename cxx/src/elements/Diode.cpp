@@ -103,6 +103,14 @@ void Diode::stamp(const NodeRef &n0, const NodeRef &n1) {
     sim->stampNonLinear(nodes[1]);
 }
 
+bool Diode::isConverged(double voltdiff) {
+    // (limitStep() won't do anything if the change is less than 2*vscale)
+    if (!(std::abs(voltdiff - lastvoltdiff) <= std::min(.01, 2 * vscale)))
+        return false;
+    lastvoltdiff = voltdiff;
+    return true;
+}
+
 void Diode::doStep(double voltdiff) {
     // used to have .1 here, but needed .01 for peak detector
     if (std::abs(voltdiff - lastvoltdiff) > .01)

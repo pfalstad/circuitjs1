@@ -530,6 +530,12 @@ export class EditDialog extends Dialog {
         return EditDialog.parseUnits(s);
     }
 
+    // text after a number that can't be just a unit: it starts with punctuation ("1:10", "1,5k"), a
+    // prefix or a multiplication sign ("5x10^3"), is an unfinished exponent ("5e") or an unsupported
+    // prefix ("10T"), has another number in it ("5V1", "5V 1k"), or is peak-to-peak
+    private static readonly NOT_A_UNIT =
+        /^(?:[^a-z%\u0080-\uffff]|[fpnuµμmkgx×·−]|[et]$|[a-z]\d)|\s[\d.]|p-?p$/i;
+
     static parseUnits(s: string): number {
         s = s.trim();
         let rmsMult = 1;
@@ -537,30 +543,35 @@ export class EditDialog extends Dialog {
             s = s.slice(0, -3).trim();
             rmsMult = ROOT2;
         }
-        // rewrite shorthand e.g. "2k2" → "2.2k"
-        s = s.replace(/([0-9]+)([pPnNuUmMkKgG])([0-9]+)/, "$1.$3$2");
-        // rewrite "meg" → "M"
-        s = s.replace(/[mM][eE][gG]$/, "M");
+        // rewrite shorthand e.g. "2k2" → "2.2k", "4R7" → "4.7R"
+        s = s.replace(/([0-9]+)([pPnNuUµμmMkKgGrR])([0-9]+)/, "$1.$3$2");
 
-        // handle scientific notation before checking unit suffixes
-        if (/^-?[0-9]*\.?[0-9]+[eE][+-]?[0-9]+$/.test(s))
-            return parseFloatStrict(s) * rmsMult;
-
-        const uc = s.charAt(s.length - 1);
+        // split into the number (maybe in scientific notation) and what follows it
+        const m = s.match(/^([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(.*)$/);
+        if (m === null)
+            throw new Error("invalid number: " + JSON.stringify(s));
+        const suffix = m[2];
         let mult = 1;
-        switch (uc) {
-            case 'f': case 'F': mult = 1e-15; break;
-            case 'p': case 'P': mult = 1e-12; break;
-            case 'n': case 'N': mult = 1e-9;  break;
-            case 'u': case 'U': mult = 1e-6;  break;
-            case 'm':           mult = 1e-3;  break;
-            case 'k': case 'K': mult = 1e3;   break;
-            case 'M':           mult = 1e6;   break;
-            case 'G': case 'g': mult = 1e9;   break;
+        // an SI prefix, which may have a unit after it ("10u", "10uF", "4.7 kohm", "1 MHz")
+        const prefixed = suffix.match(/^(meg|[fpnuµμmkg])\s*(?:[fhvawsr]|ah|sec|hz|ohms?|[\u03a9\u2126])?$/i);
+        if (prefixed !== null) {
+            switch (prefixed[1]) {
+                case 'f': case 'F': mult = 1e-15; break;
+                case 'p': case 'P': mult = 1e-12; break;
+                case 'n': case 'N': mult = 1e-9;  break;
+                case 'u': case 'U':
+                case 'µ': case 'μ': mult = 1e-6;  break;
+                case 'm':           mult = 1e-3;  break;
+                case 'k': case 'K': mult = 1e3;   break;
+                case 'G': case 'g': mult = 1e9;   break;
+                default:            mult = 1e6;   break;  // "M" or "meg"
+            }
+        } else if (EditDialog.NOT_A_UNIT.test(suffix) && !/^(?:kg|nm|farad)/i.test(suffix)) {
+            // anything else is a unit without a prefix ("60 Hz", "0.5 V/ns"), unless it looks like more
+            // than that.  Don't use just the number then: it would be 1 for "1,5k" and 5 for "5Vpp"
+            throw new Error("invalid value: " + JSON.stringify(s));
         }
-        if (mult !== 1)
-            s = s.slice(0, -1).trim();
-        return parseFloatStrict(s) * mult * rmsMult;
+        return parseFloatStrict(m[1]) * mult * rmsMult;
     }
 
     apply(): boolean {
@@ -573,15 +584,19 @@ export class EditDialog extends Dialog {
                 try {
                     ei.value = this.parseUnitsEi(ei);
                 } catch (ex) {
-                    if (i >= this.ratingStart) ei.setError("Invalid value");
+                    // (unless it's what we showed for the current value, e.g. NaN)
+                    if ((ei.textf as HTMLInputElement).value !== this.unitString(ei))
+                        ei.setError("Invalid value");
                 }
             }
-            if (ei.positive && ei.value <= 0)
-                ei.setError("must be > 0");
-            if (ei.nonNegative && ei.value < 0)
-                ei.setError("must be >= 0");
-            if (ei.integer && !Number.isInteger(ei.value))
-                ei.setError("must be an integer");
+            if (ei.error === null) {
+                if (ei.positive && ei.value <= 0)
+                    ei.setError("must be > 0");
+                if (ei.nonNegative && ei.value < 0)
+                    ei.setError("must be >= 0");
+                if (ei.integer && !Number.isInteger(ei.value))
+                    ei.setError("must be an integer");
+            }
             // choices, checkboxes and buttons are handled via itemStateChanged, not apply.
             // (Re-running their setEditValue here is redundant and can have side effects,
             // e.g. GateElm's checkboxes rebuild the dialog, which discarded later fields.)

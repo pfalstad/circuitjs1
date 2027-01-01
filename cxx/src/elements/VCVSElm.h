@@ -39,4 +39,8 @@ public:
     bool hasCurrentOutput() override { return false; }
     void setVoltageSource(int j, VoltageSource *vs) override;
     void setCurrent(VoltageSource *vs, double c) override;
+
+protected:
+    // (not supported for voltage sources)
+    std::optional<std::vector<double>> getLinear() override { return std::nullopt; }
 };

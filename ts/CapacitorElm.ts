@@ -246,6 +246,9 @@ export class CapacitorElm extends CircuitElm {
         if (this.compResistance > 0)
             this.current = voltdiff/this.compResistance + this.curSourceValue;
     }
+    // doStep() doesn't use the node voltages
+    isConverged(): boolean { return true; }
+
     doStep(): void {
         if (this.failure || this.doDcAnalysis())
             return;

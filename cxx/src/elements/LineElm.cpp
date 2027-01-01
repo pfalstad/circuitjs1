@@ -79,14 +79,13 @@ void LineElm::draw(Graphics &g) {
     // arrowhead size grows with thickness; shorten the line so a thick
     // stroke doesn't poke out past the arrow's tip
     double alen = std::min(6.0 + 3 * thickness, len / 2);
-    // a thick stroke (round ends) and arrowheads reach past the end points
-    double pad = (thickness > 1) ? thickness / 2.0 : 0;
+    // a thick stroke (round ends) and arrowheads reach past the end points; and a horizontal
+    // or vertical line needs some width to be picked with the mouse
+    double pad = std::max(3.0, thickness / 2.0);
     if (aStart || aEnd)
         pad = std::max(pad, alen * .45);  // arrowhead half-width, see arrowHead()
-    if (pad > 0) {
-        pad = std::ceil(pad);
-        adjustBbox(std::min(x, x2) - pad, std::min(y, y2) - pad, std::max(x, x2) + pad, std::max(y, y2) + pad);
-    }
+    pad = std::ceil(pad);
+    adjustBbox(std::min(x, x2) - pad, std::min(y, y2) - pad, std::max(x, x2) + pad, std::max(y, y2) + pad);
     double sx = x, sy = y, ex = x2, ey = y2;
     if (len > 0) {
         double ux = (x2 - x) / len, uy = (y2 - y) / len;

@@ -83,6 +83,8 @@
 #include "core/RelayModel.h"
 #include "core/SubcircuitModel.h"
 #include "AudioPlayer.h"
+#include "LiveAudioPlayer.h"
+#include "elements/AudioOutputElm.h"
 #include "CommandPalette.h"
 #include "CommandPaletteRegistry.h"
 #include "core/PanelButton.h"
@@ -572,7 +574,7 @@ bool CirSim::isDarkTheme() {
     return QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
 }
 
-void CirSim::showToast(const QString &msg) {
+void CirSim::showToast(const QString &msg, int ms) {
     if (toastLabel == nullptr) {
         toastLabel = new QLabel(canvas);
         toastLabel->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -587,7 +589,7 @@ void CirSim::showToast(const QString &msg) {
     toastLabel->move((canvas->width() - toastLabel->width()) / 2, canvas->height() - toastLabel->height() - 30);
     toastLabel->show();
     toastLabel->raise();
-    toastTimer->start(3000);
+    toastTimer->start(ms);
 }
 
 // whether "/" opens the command palette (it does unless it's assigned to something else)
@@ -723,7 +725,7 @@ void CirSim::readSetupFile(const QString &file, const QString &title) {
     QString path = resourceDir() + "/circuits/" + file;
     if (!maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     if (!loadFile(path))
         return;
     filePath.clear();  // don't save over the examples
@@ -813,14 +815,14 @@ void CirSim::openFile() {
                                                 tr("Circuits (*.txt *.circuitjs);;All Files (*)"));
     if (path.isEmpty())
         return;
-    pushUndo();
+    pushUndo(true);
     loadFile(path);
 }
 
 void CirSim::newBlankCircuit() {
     if (!maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     resetEditingContext();
     readCircuit("");
     filePath.clear();
@@ -964,7 +966,7 @@ void CirSim::followLink(const std::string &url, int opens, const std::string &ti
     }
     if (!maybeSave())
         return;
-    pushUndo();
+    pushUndo(true);
     if (!loadFile(local))
         return;
     filePath.clear();  // don't save over the examples
@@ -1289,7 +1291,10 @@ void CirSim::updateCircuit(QPainter &painter) {
         lastTime = 0;
     }
 
-    speedMeter.update(simRunning, sysTime, sim->t, jsNumberToString(getIterCount()) + " " + jsNumberToString(sim->maxTimeStep));
+    speedMeter.update(simRunning, sysTime, sim->t, jsNumberToString(sim->getStepRate()) + " " + jsNumberToString(sim->maxTimeStep),
+                      sim->getStepRate() * sim->maxTimeStep);
+    for (AudioOutputElm *ce : sim->getAudioOutputs())
+        ce->updateLive(sim->getSpeedBarStepRate() * sim->maxTimeStep, speedMeter.speed);
 
     if (sysTime - secTime >= 1000) {
         framerate = frames;
@@ -1558,11 +1563,14 @@ void CirSim::drawBottomArea(Graphics &g) {
         }
     } else {
         info[0] = "t = " + CircuitElm::getTimeText(sim->t);
-        // show the measured speed compared to real time, if it's not much slower
+        // show the measured speed compared to real time, if it's not much slower, or if it's
+        // as fast as it can go, so turning up the speed won't help
         // (two digits, since it varies a little from one update to the next)
         double speed = speedMeter.speed;
-        if (speed >= 0.1)
-            info[0] += " (" + CircuitElm::showFormat.format(QString::number(speed, 'g', 2).toDouble()) + "x)";
+        bool maxed = speedMeter.maxed;
+        if (speed >= 0.1 || maxed)
+            info[0] += " (" + (speed < 0.01 ? "<0.01" : CircuitElm::showFormat.format(QString::number(speed, 'g', 2).toDouble())) +
+                       (maxed ? "x max)" : "x)");
         timeStepLine = 1;
         info[1] = Locale::LS("time step = ") + CircuitElm::getTimeText(sim->timeStep);
     }
@@ -1637,8 +1645,9 @@ void CirSim::handleKey(QKeyEvent *e) {
             mouse.shiftChanged(true);
             qint64 now = QDateTime::currentMSecsSinceEpoch();
             // Second Shift tap within 400 ms of the first, with nothing else pressed in
-            // between, opens the palette.
-            if (lastShiftKeyUpMs > 0 && now - lastShiftKeyUpMs < 400 && !keyPressedSinceShiftUp) {
+            // between, opens the palette (but not while dragging, when Shift does other things).
+            if (lastShiftKeyUpMs > 0 && now - lastShiftKeyUpMs < 400 && !keyPressedSinceShiftUp &&
+                !mouse.isDragging()) {
                 openCommandPalette();
                 lastShiftKeyUpMs = 0;
             }
@@ -1695,7 +1704,7 @@ void CirSim::handleKey(QKeyEvent *e) {
                 SwitchElm *se = dynamic_cast<SwitchElm *>(ce);
                 if (se != nullptr && se->keyShortcut && *se->keyShortcut == ks) {
                     se->toggle();
-                    if (!se->isLogicInputElm())
+                    if (se->toggleNeedsAnalyze())
                         needAnalyze();
                     toggled = true;
                 }
@@ -1760,8 +1769,8 @@ void CirSim::passKeyToCircuit(QKeyEvent *e) {
 void CirSim::handleKeyRelease(QKeyEvent *e) {
     if (e->key() == Qt::Key_Shift && !e->isAutoRepeat()) {
         mouse.shiftChanged(false);
-        // (if Shift was used with something else, this wasn't a tap)
-        lastShiftKeyUpMs = shiftUsedWithOther ? 0 : QDateTime::currentMSecsSinceEpoch();
+        // (if Shift was used with something else, or while dragging, this wasn't a tap)
+        lastShiftKeyUpMs = shiftUsedWithOther || mouse.isDragging() ? 0 : QDateTime::currentMSecsSinceEpoch();
         keyPressedSinceShiftUp = false;
     }
     if (e->isAutoRepeat() || isReadOnly())
@@ -2000,11 +2009,29 @@ void CirSim::updateButton(PanelButton *b) {
         sidebar->updateButton(b);
 }
 
-void CirSim::playAudio(const std::vector<short> &samples, int sampleRate) {
+void CirSim::playAudio(const std::vector<short> &samples, int sampleRate, double volume) {
     if (!audioPlayer)
         audioPlayer = std::make_unique<AudioPlayer>();
+    audioPlayer->setVolume(volume);
     if (!audioPlayer->play(samples, sampleRate))
         alert(Locale::LS("Can't play audio"));
+}
+
+void CirSim::stopAudio() {
+    if (audioPlayer)
+        audioPlayer->stop();
+}
+
+std::unique_ptr<LiveAudio> CirSim::startLiveAudio(int rate, double volume) {
+    auto player = std::make_unique<LiveAudioPlayer>(rate, volume);
+    if (!player->start())
+        return nullptr;
+    return player;
+}
+
+void CirSim::setAudioVolume(double volume) {
+    if (audioPlayer)
+        audioPlayer->setVolume(volume);
 }
 
 void CirSim::saveFile(const std::vector<unsigned char> &bytes, const std::string &suggestedName) {

@@ -123,6 +123,11 @@ public:
 
     double eval(ExprState &es) const;
 
+    // if this is a linear function of the inputs (a, b, ...) and nothing else, returns the coefficient
+    // of each, by index in ExprState::values, and then the constant (10 numbers).  Otherwise returns
+    // nothing
+    std::optional<std::vector<double>> getLinearCoefficients() const;
+
 private:
     double pwl(ExprState &es) const;
     static double posmod(double x, double y);
