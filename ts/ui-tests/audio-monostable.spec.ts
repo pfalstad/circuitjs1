@@ -37,11 +37,11 @@ for (const width of [1400, 640]) {
     });
 }
 
-test.describe("full volume", () => {
+test.describe("default volume", () => {
     test.use({ circuit: audio() });
-    test("isn't saved, since it's the default", async ({ sim, page }) => {
-        await expect(page.locator(".audioControls input")).toHaveValue("1");
-        expect(await sim.dump()).not.toContain("vo=");
+    test("is half, and is saved", async ({ sim, page }) => {
+        await expect(page.locator(".audioControls input")).toHaveValue("0.5");
+        expect(await sim.dump()).toContain('vo="0.5"');
     });
 });
 
