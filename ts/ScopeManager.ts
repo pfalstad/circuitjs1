@@ -165,17 +165,15 @@ export class ScopeManager {
         }
     }
 
-    // we need to calculate wire currents for every iteration if someone is viewing a wire in the
-    // scope.  Otherwise we can do it only once per frame.
-    canDelayWireProcessing(): boolean {
-        let i;
-        for (i = 0; i !== this.scopeCount; i++)
-            if (this.scopes[i].viewingWire())
-                return false;
+    // get the elements whose current is needed every time step, because it's plotted in a scope
+    getCurrentPlotElms(): Set<CircuitElm> {
+        const elms = new Set<CircuitElm>();
+        for (let i = 0; i !== this.scopeCount; i++)
+            this.scopes[i].addCurrentPlotElms(elms);
         for (const ce of this.sim.elmList)
-            if ((ce as CircuitElm).isScopeElm() && (ce as any).elmScope !== null && (ce as any).elmScope.viewingWire())
-                return false;
-        return true;
+            if ((ce as CircuitElm).isScopeElm() && (ce as any).elmScope !== null)
+                (ce as any).elmScope.addCurrentPlotElms(elms);
+        return elms;
     }
 
     countScopeElms(): number {

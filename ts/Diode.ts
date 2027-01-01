@@ -143,6 +143,15 @@ export class Diode {
         this.sim.stampNonLinear(this.nodes[1]);
     }
 
+    // see CircuitElm.isConverged()
+    isConverged(voltdiff: number): boolean {
+        // (limitStep() won't do anything if the change is less than 2*vscale)
+        if (!(Math.abs(voltdiff - this.lastvoltdiff) <= Math.min(.01, 2*this.vscale)))
+            return false;
+        this.lastvoltdiff = voltdiff;
+        return true;
+    }
+
     doStep(voltdiff: number): void {
         // used to have .1 here, but needed .01 for peak detector
         if (Math.abs(voltdiff - this.lastvoltdiff) > .01)

@@ -76,6 +76,9 @@ export class CCVSElm extends VCCSElm {
 
     getChipName(): string { return "CCVS"; }
 
+    // (not supported for voltage sources)
+    protected getLinear(): number[] | null { return null; }
+
     stamp(): void {
         const sim = SimulationManager.theSim;
         if (this.isSpiceStyle()) {

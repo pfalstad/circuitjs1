@@ -434,6 +434,7 @@ tests/scope-trigger.txt
 tests/scope.txt
 tests/shared-sliders.txt
 tests/sipo.txt
+tests/sptarget-builtin.txt
 tests/square67.txt
 tests/sram.txt
 tests/subc-lrc-3level.txt

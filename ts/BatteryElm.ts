@@ -262,6 +262,9 @@ export class BatteryElm extends CircuitElm {
             this.curSourceValue = -this.capVoltDiff / this.compResistance - this.capCurrent;
     }
 
+    // doStep() doesn't use the node voltages
+    isConverged(): boolean { return true; }
+
     doStep(): void {
         CircuitElm.sim.updateVoltageSource(this.nodes[0], this.nodes[2], this.voltSource, this.getVoltageForSoc(this.soc));
         CircuitElm.sim.stampCurrentSource(this.nodes[3], this.nodes[1], this.curSourceValue);

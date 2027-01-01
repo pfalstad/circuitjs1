@@ -27,6 +27,8 @@ const SYMMETRIC = ["w", "r", "g", "c", "l", "s", "S", "p", "pt", "O", "M", "x", 
 const NOT_LOADED = ["Scope", "o", "h", "adj", "test", "switchevent", "scopedata"];
 // digital elements, which have no equivalent for negative voltages
 const WRAPPED = ["And", "Or", "Nor", "Nand", "I", "Timer", "DFlipFlop", "ctr", "cl", "dmux", "ssd", "LEDArray"];
+// elements made of other elements, which are wrapped instead
+const WRAPPED_INSIDE = ["nor"];
 
 const num = (e: Element, attr: string, def: number) => parseFloat(e.getAttribute(attr) ?? String(def));
 const negate = (e: Element, attr: string, def: number) => e.setAttribute(attr, String(-num(e, attr, def)));
@@ -79,7 +81,7 @@ function mirrorElement(e: Element): void {
         e.setAttribute(attr, e.getAttribute(attr) + "-mirrored");
         if (tag === "ccm")
             [...e.children].forEach(mirrorElement);
-    } else if (!SYMMETRIC.includes(tag) && !WRAPPED.includes(tag))
+    } else if (!SYMMETRIC.includes(tag) && !WRAPPED.includes(tag) && !WRAPPED_INSIDE.includes(tag))
         throw new Error(`don't know how to mirror ${tag}`);
     if (tag === "c")
         negate(e, "iv", 1e-3);
@@ -125,9 +127,12 @@ function wrap(ce: any): void {
         stampRightSideVS: o => (n: any, v: any) => o(n, neg(v)),
         stampCurrentSource: o => (a: any, b: any, v: any) => o(a, b, neg(v)),
     };
-    for (const name of ["stamp", "doStep", "startIteration", "stepFinished", "calculateCurrent"]) {
+    for (const name of ["stamp", "doStep", "startIteration", "stepFinished", "calculateCurrent",
+                        "isConverged", "checkStability"]) {
+        if (ce[name] === undefined)
+            continue;
         const orig = ce[name].bind(ce);
-        ce[name] = () => {
+        ce[name] = (...params: any[]) => {
             const ns = nodes();
             ns.forEach(n => n.v = -n.v);
             for (const s in stamps)
@@ -139,7 +144,7 @@ function wrap(ce: any): void {
                 };
             }
             try {
-                orig();
+                return orig(...params);
             } finally {
                 for (const s in stamps)
                     delete sim[s];
@@ -209,6 +214,8 @@ export function runCircuitTest(app: any, text: string, mirrored: boolean, sample
         elms.forEach((ce, i) => {
             if (WRAPPED.includes(tags[i]!))
                 wrap(ce);
+            if (WRAPPED_INSIDE.includes(tags[i]!))
+                ce.compElmList.forEach(wrap);
             // a crystal's capacitors start out charged to 1mV, like any others
             if (tags[i] === "cr")
                 for (const e of ce.compElmList)
@@ -260,7 +267,7 @@ export function runCircuitTest(app: any, text: string, mirrored: boolean, sample
         run.samples.push(elms.map((ce, i) => {
             const posts = [...Array(ce.getPostCount()).keys()].map(n => post(i, n));
             return { name: `${tags[i]} ${i}`, volts: [...posts.map(n => ce.nodes[n].v), ...scopeVolts(ce)],
-                     currents: [...posts.map(n => ce.getCurrentIntoNode(n)), ...scopeCurrents(ce)], region: region(ce, tags[i]!), power: WRAPPED.includes(tags[i]!) ? 0 : power(ce) };
+                     currents: [...posts.map(n => ce.getCurrentIntoNode(n)), ...scopeCurrents(ce)], region: region(ce, tags[i]!), power: WRAPPED.includes(tags[i]!) || WRAPPED_INSIDE.includes(tags[i]!) ? 0 : power(ce) };
         }));
     };
     let next = 0;

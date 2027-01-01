@@ -149,6 +149,8 @@ export class CurrentElm extends CircuitElm {
     //   vd < 0.95*Vmax  ->  i ~= currentValue  (tanh arg ~= -2.5)
     //   vd > Vmax       ->  i ~= 0              (tanh arg ~= +2.5)
     // tanh is centered at 0.975*Vmax with scale vt = vWidth/5.
+    isConverged(): boolean { return this.broken || !this.isVoltageLimited(); }
+
     doStep(): void {
         if (this.broken || !this.isVoltageLimited())
             return;

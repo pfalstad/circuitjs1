@@ -645,7 +645,7 @@ export class UIManager {
         this.verticalPanel.appendChild(l);
 
         // was max of 140
-        this.speedBar = new Scrollbar(Scrollbar.HORIZONTAL, 3, 1, 0, 260);
+        this.speedBar = new Scrollbar(Scrollbar.HORIZONTAL, 3, 1, 0, 360);
         this.verticalPanel.appendChild(this.speedBar.element);
 
         l = document.createElement('div');
@@ -988,8 +988,11 @@ export class UIManager {
             this.lastTime = 0;
         }
 
-        this.speedMeter.update(this.app.simRunning, sysTime, this.app.sim.t,
-            this.app.getIterCount() + " " + this.app.sim.maxTimeStep);
+        const sim = this.app.sim;
+        this.speedMeter.update(this.app.simRunning, sysTime, sim.t,
+            sim.getStepRate() + " " + sim.maxTimeStep, sim.getStepRate() * sim.maxTimeStep);
+        for (const ce of sim.getAudioOutputs())
+            ce.updateLive(sim.getSpeedBarStepRate() * sim.maxTimeStep, this.speedMeter.speed);
 
         if (sysTime - this.secTime >= 1000) {
             this.framerate = this.frames;
@@ -1298,11 +1301,14 @@ export class UIManager {
                 }
             } else {
                 info[0] = "t = " + CircuitElm.getTimeText(this.app.sim.t);
-                // show the measured speed compared to real time, if it's not much slower
+                // show the measured speed compared to real time, if it's not much slower, or if it's
+                // as fast as it can go, so turning up the speed won't help
                 // (two digits, since it varies a little from one update to the next)
                 const speed = this.speedMeter.speed;
-                if (speed >= 0.1)
-                    info[0] += " (" + CircuitElm.showFormat.format(Number(speed.toPrecision(2))) + "x)";
+                const maxed = this.speedMeter.maxed;
+                if (speed >= 0.1 || maxed)
+                    info[0] += " (" + (speed < 0.01 ? "<0.01" : CircuitElm.showFormat.format(Number(speed.toPrecision(2)))) +
+                        (maxed ? "x max)" : "x)");
                 timeStepLine = 1;
                 info[1] = Locale.LS("time step = ") + CircuitElm.getTimeText(this.app.sim.timeStep);
             }
