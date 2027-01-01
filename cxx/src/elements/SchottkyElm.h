@@ -35,7 +35,7 @@ public:
     SchottkyElm(int xa, int ya, int xb, int yb, int f, StringTokenizer &st);
 
     int getDumpType() override { return 0; }
-    std::string getXmlDumpType() override { return "Schottky"; }
+    std::string getXmlDumpType() override { return "sch"; }
     void setPoints() override;
     void drawDiode(Graphics &g) override;
     std::string getElmType() override { return "Schottky diode"; }

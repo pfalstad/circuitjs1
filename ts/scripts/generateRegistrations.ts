@@ -97,6 +97,10 @@ const app = makeHeadlessApp();
 const classes = new Map<string, any>();
 for (const name of allNames)
     classes.set(name, (await import("../" + fileOf(name)))[name]);
+// elements with sliders (LDRElm, say) draw them when they're built.  (Set after the imports,
+// since having a window makes some modules expect a whole browser.)
+(globalThis as any).getComputedStyle = () => ({ getPropertyValue: () => "" });
+(globalThis as any).window = { devicePixelRatio: 1 };
 for (const [name, cls] of classes)
     ElementFactory.registerClass(name, cls);
 for (const name of elmFiles)

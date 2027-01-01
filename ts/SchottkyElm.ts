@@ -39,7 +39,7 @@ export class SchottkyElm extends DiodeElm {
     }
 
     getDumpType(): number { return 0; }
-    getXmlDumpType(): string { return "Schottky"; }
+    getXmlDumpType(): string { return "sch"; }
 
     // the ends of the cathode, bent into an S.  Each is the bend and then the tip
     private hooks: Point[][];
